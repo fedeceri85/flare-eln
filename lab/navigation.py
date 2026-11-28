@@ -232,7 +232,7 @@ def build_navigation(context):
         primary = {"label": label, "name": "save_mouse" if action == "edit_mouse" else "", "value": "1"}
     return {
         "links": links, "breadcrumbs": breadcrumbs, "section": section,
-        "back_url": back_url if name not in {"home", "login"} else "",
+        "back_url": back_url if name not in {"home", "login"} and action != "procedure_page" else "",
         "back_label": f"Back to {back_label}", "primary": primary,
         "scope": "Animal details" if name == "edit_mouse" else title,
     }
