@@ -30,6 +30,7 @@ class AIRequestContext:
     page: PageContext
     session: object | None = None
     attachment: RequestAttachment | None = None
+    conversation_id: str = ""
 
 
 def resolve_page_context(page_path: str) -> PageContext:

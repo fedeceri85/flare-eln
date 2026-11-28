@@ -32,9 +32,12 @@ def filter_experiments(filters: ExperimentSearchInput):
             experiments = experiments.filter(**{lookup: value})
 
     # Service experiments live under the lab-wide Services project, which has
-    # its own page; hide them unless service experiments are requested.
+    # its own page; hide them from broad searches. A caller that has already
+    # pinned an exact project returned by search_projects/page context is
+    # deliberately scoped, so do not add a contradictory non-service filter.
     if filters.is_service is None:
-        experiments = experiments.filter(project__is_service=False)
+        if filters.project_id is None:
+            experiments = experiments.filter(project__is_service=False)
 
     return experiments.order_by("project__name", "name", "experiment_id")
 
@@ -47,8 +50,9 @@ def search_experiments(filters: ExperimentSearchInput):
     project_id to pin one project returned by search_projects. Returns at most
     20 experiments and has_more, not a complete count. Each result includes the
     experiment details, its project, recording type, recording count and a link
-    to its recordings page. Lab-wide service experiments are excluded unless
-    is_service is true. This tool never changes records.
+    to its recordings page. Lab-wide service experiments are excluded from
+    broad searches unless is_service is true, but are included when project_id
+    explicitly pins the Services project. This tool never changes records.
     """
 
     matches = filter_experiments(filters)

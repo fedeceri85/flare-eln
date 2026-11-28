@@ -93,6 +93,11 @@ class ExperimentSearchTests(TestCase):
         self.assertIn(self.tone.pk, default)
         self.assertNotIn(self.service_experiment.pk, default)
 
+    def test_exact_service_project_scope_includes_its_experiments(self):
+        results = self.ids(project_id=self.services.pk)
+        self.assertIn(self.service_experiment.pk, results)
+        self.assertNotIn(self.tone.pk, results)
+
     def test_date_bounds_are_inclusive(self):
         exact = self.ids(start_date_from="2026-02-01", start_date_to="2026-02-01")
         self.assertIn(self.tone.pk, exact)

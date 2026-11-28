@@ -23,6 +23,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.usage import RunUsage
 
 from flare_ai.attachments import (
     MAX_ATTACHMENT_BYTES,
@@ -33,7 +34,7 @@ from flare_ai.attachments import (
     attachment_upload_was_too_large,
 )
 from flare_ai.context import resolve_page_context
-from flare_ai.views import SESSION_KEY, STARTER_QUESTIONS
+from flare_ai.views import MAX_AUTOMATIC_CONTINUATIONS, SESSION_KEY, STARTER_QUESTIONS
 from lab.models import Experiment, Project, UsageEvent
 
 
@@ -202,6 +203,99 @@ class ChatEndpointTests(TestCase):
             ]
 
         self.assertEqual(events[-1]["tools"], [])
+
+    def test_pending_tool_call_continues_with_history_and_no_new_user_prompt(self):
+        self.grant_access()
+        call = ToolCallPart(tool_name="search_mice", args={}, tool_call_id="call-1")
+        first = FakeStreamResult(messages=[ModelResponse(parts=[TextPart("Checking"), call], finish_reason="tool_call")])
+        first.usage = lambda: RunUsage(requests=1)
+        final = FakeStreamResult(messages=[
+            ModelRequest(parts=[ToolReturnPart(tool_name="search_mice", content="found", tool_call_id="call-1")]),
+            ModelResponse(parts=[TextPart("Found animals")], finish_reason="stop"),
+        ], history=first.all_messages())
+        agent = FakeAgent()
+        with patch.object(agent, "run_stream_sync", side_effect=[first, final]) as run, patch("flare_ai.views.get_agent", return_value=agent):
+            response = self.post_stream()
+            events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
+        self.assertEqual(run.call_count, 2)
+        self.assertIsNone(run.call_args_list[1].args[0])
+        self.assertEqual(run.call_args_list[1].kwargs["message_history"], first.all_messages())
+        self.assertEqual(run.call_args_list[1].kwargs["usage"].requests, 1)
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["tools"], [{"name": "search_mice", "count": 1}])
+        self.assertEqual(events[-1]["response_status"], {"state": "complete", "finish_reason": "stop"})
+
+    def test_tool_result_is_followed_by_hidden_nudge_without_repeating_tool(self):
+        self.grant_access()
+        call = ToolCallPart(tool_name="search_mice", args={}, tool_call_id="call-1")
+        first = FakeStreamResult(messages=[
+            ModelResponse(parts=[call], finish_reason="tool_call"),
+            ModelRequest(parts=[ToolReturnPart(tool_name="search_mice", content="found", tool_call_id="call-1")]),
+        ])
+        first.usage = lambda: RunUsage(requests=1)
+        final = FakeStreamResult(messages=[ModelResponse(parts=[TextPart("Found animals")], finish_reason="stop")], history=first.all_messages())
+        agent = FakeAgent()
+        with patch.object(agent, "run_stream_sync", side_effect=[first, final]) as run, patch("flare_ai.views.get_agent", return_value=agent):
+            response = self.post_stream()
+            events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("Continue the user's request using the tool results", run.call_args_list[1].args[0])
+        self.assertIn("do not assume", run.call_args_list[1].args[0])
+        self.assertEqual(run.call_args_list[1].kwargs["message_history"], first.all_messages())
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["tools"], [{"name": "search_mice", "count": 1}])
+
+    def test_tool_result_followed_by_question_needs_no_nudge(self):
+        self.grant_access()
+        fake = FakeAgent(messages=[
+            ModelResponse(parts=[ToolCallPart(tool_name="search_mice", tool_call_id="call-1")], finish_reason="tool_call"),
+            ModelRequest(parts=[ToolReturnPart(tool_name="search_mice", content="Which one?", tool_call_id="call-1")]),
+            ModelResponse(parts=[TextPart("Which animal do you mean?")], finish_reason="stop"),
+        ])
+        with patch("flare_ai.views.get_agent", return_value=fake):
+            response = self.post_stream()
+            events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
+        self.assertEqual(len(fake.calls), 1)
+        self.assertEqual(events[-1]["type"], "done")
+
+    def test_pending_tool_continuation_is_bounded(self):
+        self.grant_access()
+        agent = FakeAgent()
+        responses = []
+        for index in range(MAX_AUTOMATIC_CONTINUATIONS + 1):
+            response = FakeStreamResult(messages=[ModelResponse(parts=[
+                ToolCallPart(tool_name="search_mice", args={}, tool_call_id=f"call-{index}"),
+            ], finish_reason="tool_call")])
+            response.usage = lambda: RunUsage(requests=1)
+            responses.append(response)
+        with patch.object(agent, "run_stream_sync", side_effect=responses) as run, patch("flare_ai.views.get_agent", return_value=agent):
+            response = self.post_stream()
+            events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
+        self.assertEqual(run.call_count, MAX_AUTOMATIC_CONTINUATIONS + 1)
+        self.assertEqual(events[-1]["type"], "error")
+        self.assertEqual(events[-1]["code"], "continuation_limit")
+        self.assertTrue(events[-1]["preserve_partial"])
+        self.assertEqual(events[-1]["response_status"], {"state": "complete", "finish_reason": "tool_call"})
+
+    def test_several_successive_tool_results_can_complete(self):
+        self.grant_access()
+        agent = FakeAgent()
+        responses, history = [], []
+        for index in range(4):
+            tool_id = f"call-{index}"
+            current = [ModelResponse(parts=[ToolCallPart(tool_name="search_mice", args={}, tool_call_id=tool_id)], finish_reason="tool_call"),
+                       ModelRequest(parts=[ToolReturnPart(tool_name="search_mice", content="found", tool_call_id=tool_id)])]
+            result = FakeStreamResult(messages=current, history=history)
+            result.usage = lambda: RunUsage(requests=1)
+            responses.append(result)
+            history = result.all_messages()
+        responses.append(FakeStreamResult(messages=[ModelResponse(parts=[TextPart("Finished")], finish_reason="stop")], history=history))
+        with patch.object(agent, "run_stream_sync", side_effect=responses) as run, patch("flare_ai.views.get_agent", return_value=agent):
+            response = self.post_stream()
+            events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
+        self.assertEqual(run.call_count, 5)
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["tools"], [{"name": "search_mice", "count": 4}])
 
     def test_usage_events_are_limited_per_user_and_day(self):
         self.grant_access()

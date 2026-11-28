@@ -427,6 +427,14 @@ lab/templates/lab/edit_recording.html; lab/views/recording_images.py.
 ## spreadsheet_import
 ### Import recordings and animals from Excel or CSV
 
+You can also attach an Excel or CSV file in AI chat and ask the assistant to
+prepare an import. Confirm the existing experiment, protocol, protocol start
+date and species, and say whether procedures should be added. Each specified
+procedure applies to every animal in the import. Answer questions about
+uncertain mappings, crossings and animals, and choose whether to create one
+recording per row or combine rows by recording date and crossing. Open the provided draft link and
+review the wizard before submitting; the assistant never submits an import.
+
 Open an Experiment's Recordings page → **Import from spreadsheet**. It needs a
 recording type. Choose `.xlsx` or UTF-8 CSV → **Preview spreadsheet**. Limits:
 10 MB upload, 50 MB expanded workbook, 20 worksheets, 5,000 rows/100 columns per

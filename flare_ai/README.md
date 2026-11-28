@@ -74,12 +74,11 @@ may use temporary disk storage while handling larger accepted files; that
 temporary file is closed at the end of the request. No database row or
 permanent application file is created.
 
-In this release the assistant cannot inspect the attached content. It receives
-the metadata only and must say so explicitly rather than inventing an analysis.
-The browser keeps the selected `File` in memory for the life of the open drawer
-and resends it with follow-up prompts; closing the drawer, removing it, or
-navigating discards it. Because `File` objects cannot be stored in
-`sessionStorage`, the attachment is never persisted between sessions.
+The assistant can read CSV and XLSX content. For an import request it can stage
+parsed spreadsheet data in the user's conversation session while asking for an
+experiment, then create an owner-scoped spreadsheet import draft. Staging expires
+after one hour and import drafts expire after 24 hours; raw uploads are not saved.
+The user reviews and submits the import in the existing wizard.
 
 ## Tools
 
@@ -91,6 +90,10 @@ navigating discards it. Because `File` objects cannot be stored in
 - `prepare_animal_form(draft: AnimalFormDraftInput)` validates a review-only
   Add animals payload, stores it temporarily in the user's session and returns
   a relative review URL. It never submits the form or creates animals.
+- `stage_spreadsheet`, `prepare_spreadsheet_import`, `inspect_spreadsheet_import`
+  and `configure_spreadsheet_import` prepare an existing experiment's import
+  draft. They do not create animals, recordings or procedures, approve updates,
+  or submit an import.
 
 All ORM lookup paths are defined by server code. The model supplies validated
 values and never supplies SQL or arbitrary Django lookup expressions. Search

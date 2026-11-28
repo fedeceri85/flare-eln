@@ -264,6 +264,44 @@ const toolsBoxOf = (ui, index) => {
     return item.children.find((child) => child.className === 'flare-ai-tools');
 };
 
+test('response status appears in a collapsed inline details element beside tools', async () => {
+    const events = [...TOOLS_EVENTS.slice(0, -1), {
+        ...TOOLS_EVENTS.at(-1), response_status: {state: 'complete', finish_reason: 'tool_call'},
+    }];
+    const ui = fixture({events});
+    ui.submit('Check the animals');
+    await ui.settle();
+    const item = ui.parts.messages.children[1];
+    const details = item.children.find(child => child.className === 'flare-ai-response-details');
+    assert.equal(details.tagName, 'details');
+    assert.equal(details.children[0].textContent, 'Response status');
+    assert.equal(details.children[1].textContent, 'State: complete · Finish reason: tool_call');
+    assert.ok(toolsBoxOf(ui, 1));
+});
+
+test('response status is available without tool calls', async () => {
+    const ui = fixture({events: [{type: 'delta', text: 'Hello'}, {type: 'done', response_status: {state: 'complete', finish_reason: null}}]});
+    ui.submit('Hello');
+    await ui.settle();
+    const details = ui.parts.messages.children[1].children.find(child => child.className === 'flare-ai-response-details');
+    assert.equal(details.children[1].textContent, 'State: complete · Finish reason: unavailable');
+});
+
+test('a continuation limit preserves streamed text and asks the user to continue', async () => {
+    const ui = fixture({events: [
+        {type: 'delta', text: 'Partial answer'},
+        {type: 'error', code: 'continuation_limit', preserve_partial: true, message: 'Ask it to continue.'},
+    ]});
+    ui.submit('Find this');
+    await ui.settle();
+    const item = ui.parts.messages.children[1];
+    assert.ok(item.classList.contains('flare-ai-message-error'));
+    assert.equal(ui.parts.retry.hidden, true);
+    const content = item.children[1];
+    assert.match(JSON.stringify(content.children), /Partial answer/);
+    assert.match(JSON.stringify(content.children), /Ask it to continue/);
+});
+
 test('a done event with tools renders a collapsed tools toggle', async () => {
     const ui = fixture({events: TOOLS_EVENTS});
     ui.submit('What mice are there?');

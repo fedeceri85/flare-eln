@@ -285,6 +285,16 @@
                 }
                 item.append(toolsBox);
             }
+            if (message.role === "assistant" && message.responseStatus) {
+                const details = document.createElement("details");
+                details.className = "flare-ai-response-details";
+                const summary = document.createElement("summary");
+                summary.textContent = "Response status";
+                const info = document.createElement("div");
+                info.textContent = `State: ${message.responseStatus.state || "unavailable"} · Finish reason: ${message.responseStatus.finish_reason || "unavailable"}`;
+                details.append(summary, info);
+                item.append(details);
+            }
             messagesElement.append(item);
         }
 
@@ -305,7 +315,7 @@
         suggestionsElement.hidden = !state.suggestions.length;
 
         const last = state.messages.at(-1);
-        const canRetry = last && ["interrupted", "error"].includes(last.state);
+        const canRetry = last && ["interrupted", "error"].includes(last.state) && !last.continuationLimit;
         retryButton.hidden = !canRetry;
         messagesElement.scrollTop = messagesElement.scrollHeight;
     };
@@ -430,6 +440,7 @@
                         render();
                     } else if (event.type === "done") {
                         assistant.state = "complete";
+                        assistant.responseStatus = event.response_status || {state: null, finish_reason: null};
                         if (Array.isArray(event.tools)) {
                             assistant.tools = event.tools
                                 .filter((tool) => tool && typeof tool.name === "string")
@@ -442,8 +453,11 @@
                             state.suggestions = event.suggestions.filter((value) => typeof value === "string");
                         }
                     } else if (event.type === "error") {
-                        assistant.text = event.message;
+                        assistant.text = event.preserve_partial && assistant.text
+                            ? `${assistant.text.trimEnd()}\n\n${event.message}` : event.message;
                         assistant.state = "error";
+                        assistant.continuationLimit = event.code === "continuation_limit";
+                        assistant.responseStatus = event.response_status || {state: null, finish_reason: null};
                     }
                     save();
                 }

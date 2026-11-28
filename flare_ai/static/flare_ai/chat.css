@@ -299,7 +299,10 @@
     overflow-wrap: anywhere;
 }
 
-.flare-ai-tools { margin-top: 8px; }
+.flare-ai-tools, .flare-ai-response-details { display: inline-block; vertical-align: top; margin-top: 8px; }
+.flare-ai-response-details { margin-left: 8px; color: #526474; font-size: .78rem; }
+.flare-ai-response-details summary { cursor: pointer; padding: 2px 4px; }
+.flare-ai-response-details div { padding: 4px; }
 
 .flare-ai-tools-toggle {
     display: inline-flex;

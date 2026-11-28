@@ -1,5 +1,6 @@
 import json
 import logging
+from time import monotonic
 from uuid import UUID
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
-from pydantic_ai.messages import BaseToolCallPart, ImageUrl, ModelMessagesTypeAdapter
+from pydantic_ai.messages import BaseToolCallPart, BaseToolReturnPart, ImageUrl, ModelMessagesTypeAdapter, ModelRequest, ModelResponse, RetryPromptPart, repair_messages
 from pydantic_ai.usage import UsageLimits
 
 from lab.usage import record_daily_ai_usage
@@ -31,6 +32,8 @@ SESSION_KEY = "flare_ai_conversations"
 MAX_TURNS = 10
 MAX_CONVERSATIONS = 5
 MAX_MESSAGE_LENGTH = 4000
+MAX_AUTOMATIC_CONTINUATIONS = 12
+MAX_MODEL_REQUESTS = 24
 GREETING_MESSAGE = "Hello"
 STARTER_QUESTIONS = [
     "What can you help me with?",
@@ -99,6 +102,25 @@ def _tools_used(result):
     return [{"name": name, "count": count} for name, count in counts.items()]
 
 
+def _pending_tool_call(messages):
+    """Only resume an actual unhandled tool call at the end of the run."""
+    last = messages[-1] if messages else None
+    return (isinstance(last, ModelResponse) and last.state == "complete"
+            and last.finish_reason == "tool_call" and bool(last.tool_calls))
+
+
+def _finished_tool_call(messages):
+    """Detect a tool result that ended the run before the model could respond."""
+    if len(messages) < 2 or not isinstance(messages[-1], ModelRequest) or not isinstance(messages[-2], ModelResponse):
+        return False
+    response, results = messages[-2:]
+    if response.finish_reason != "tool_call":
+        return False
+    calls = {call.tool_call_id for call in response.tool_calls}
+    returned = {part.tool_call_id for part in results.parts if isinstance(part, (BaseToolReturnPart, RetryPromptPart))}
+    return bool(calls) and calls <= returned
+
+
 @login_required(login_url="lab:login")
 @require_POST
 def chat_stream(request):
@@ -157,6 +179,7 @@ def chat_stream(request):
         page=resolve_page_context(page_path),
         session=request.session,
         attachment=attachment,
+        conversation_id=conversation_id,
     )
 
     # Build the user prompt: text-only or multi-modal (text + image(s)).
@@ -171,28 +194,70 @@ def chat_stream(request):
             user_prompt = [message, *[ImageUrl(url=u) for u in image_urls]]
 
     def stream():
+        response_status = None
         try:
             yield _event("start", conversation_id=conversation_id)
             try:
                 if not greeting:
                     record_daily_ai_usage(request.user)
-                with get_agent().run_stream_sync(
-                    user_prompt,
-                    message_history=history,
-                    conversation_id=conversation_id,
-                    deps=deps,
-                    usage_limits=UsageLimits(request_limit=24),
-                    timeout=300,
-                ) as result:
-                    for delta in result.stream_text(delta=True):
-                        if delta:
-                            yield _event("delta", text=delta)
-                    turn = result.new_messages_json().decode("utf-8")
-                    try:
-                        tools = _tools_used(result)
-                    except Exception:
-                        logger.exception("FLARE AI tool extraction failed; continuing without tool details.")
-                        tools = []
+                agent = get_agent()
+                run_history, prompt, usage = history, user_prompt, None
+                tool_counts = {}
+                deadline = monotonic() + 300
+                for attempt in range(MAX_AUTOMATIC_CONTINUATIONS + 1):
+                    with agent.run_stream_sync(
+                        prompt,
+                        message_history=run_history,
+                        conversation_id=conversation_id,
+                        deps=deps,
+                        usage_limits=UsageLimits(request_limit=MAX_MODEL_REQUESTS),
+                        timeout=max(0.001, deadline - monotonic()),
+                        **({"usage": usage} if usage is not None else {}),
+                    ) as result:
+                        for delta in result.stream_text(delta=True):
+                            if delta:
+                                yield _event("delta", text=delta)
+                        turn = result.new_messages_json().decode("utf-8")
+                        try:
+                            for tool in _tools_used(result):
+                                tool_counts[tool["name"]] = tool_counts.get(tool["name"], 0) + tool["count"]
+                            messages = result.all_messages()
+                            last_response = next((m for m in reversed(result.new_messages()) if isinstance(m, ModelResponse)), None)
+                            if last_response:
+                                response_status = {"state": last_response.state, "finish_reason": last_response.finish_reason}
+                            pending = _pending_tool_call(messages)
+                            finished = _finished_tool_call(messages)
+                        except Exception:
+                            logger.exception("FLARE AI tool extraction failed; continuing without tool details.")
+                            pending = finished = False
+                        if pending or finished:
+                            usage = result.usage()
+                            if attempt == MAX_AUTOMATIC_CONTINUATIONS or usage.requests >= MAX_MODEL_REQUESTS or monotonic() >= deadline:
+                                partial = repair_messages(messages[len(history):])
+                                stored = request.session.get(SESSION_KEY, {})
+                                if not isinstance(stored, dict):
+                                    stored = {}
+                                stored.pop(conversation_id, None)
+                                stored[conversation_id] = [*turns, ModelMessagesTypeAdapter.dump_json(partial).decode("utf-8")][-MAX_TURNS:]
+                                while len(stored) > MAX_CONVERSATIONS:
+                                    stored.pop(next(iter(stored)))
+                                request.session[SESSION_KEY] = stored
+                                request.session.save()
+                                yield _event("error", code="continuation_limit", preserve_partial=True,
+                                    message="The assistant paused after several tool calls. Ask it to continue.",
+                                    response_status=response_status)
+                                return
+                            run_history = messages
+                            prompt = None if pending else (
+                                "Continue the user's request using the tool results. "
+                                "If clarification or approval is needed, ask the user; do not assume it."
+                            )
+                            yield _event("delta", text="\n\n")
+                            continue
+                        if attempt:
+                            turn = ModelMessagesTypeAdapter.dump_json(messages[len(history):]).decode("utf-8")
+                        break
+                tools = [{"name": name, "count": count} for name, count in tool_counts.items()]
 
                 stored = request.session.get(SESSION_KEY, {})
                 if not isinstance(stored, dict):
@@ -210,6 +275,7 @@ def chat_stream(request):
                     conversation_id=conversation_id,
                     suggestions=STARTER_QUESTIONS if greeting else [],
                     tools=tools,
+                    response_status=response_status,
                 )
             except GeneratorExit:
                 raise
@@ -219,6 +285,7 @@ def chat_stream(request):
                     "error",
                     code="assistant_unavailable",
                     message="The assistant could not complete this request. Please try again.",
+                    response_status=response_status,
                 )
         finally:
             if attachment is not None:
