@@ -1,5 +1,8 @@
 28/11/2026
+- Added an “Add crossing” shortcut next to the crossing selector in the animal genetics editors (add animal, edit selected animals, and the import genetics step) that opens the Lines & Crossings “Create crossing” form in a new tab; shown to staff only.
 - Table column titles now stay visible while scrolling long pages: on the Procedures page, the Recordings page, and the animal Genotype details tab (view and edit), the header row docks just below the page toolbar instead of scrolling away, and it stays column-aligned with the table while scrolling horizontally.
+- Added "Notes" to the bulk editing Procedures function.
+- Changed "Culled" to "Deceased"
 
 26/11/2026
 - Added PDF upload support.

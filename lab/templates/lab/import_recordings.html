@@ -147,6 +147,7 @@
             {% include 'lab/components/error_summary.html' %}
             <section class="form-card">
                 <h2>Crossings</h2>
+                <p class="import-help">Create missing lines and crossings before continuing. {% if request.user.is_staff %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask an administrator to add your line before proceeding.{% endif %}</p>
                 {% if form.crossing_rows %}<div class="table-scroll"><table class="data-table procedure-matrix import-crossing-table">
                     <thead><tr><th scope="col">Source strain description</th><th scope="col">Existing crossing</th></tr></thead>
                     <tbody>{% for row in form.crossing_rows %}<tr>
@@ -158,7 +159,6 @@
                     <summary>Shared crossing override{% if form.crossing_id.value %} <span class="import-cell-note import-inline-note">· set</span>{% endif %}</summary>
                     {% include 'lab/components/form_field.html' with field=form.crossing_id only %}
                 </details>
-                <p class="import-help">Create missing lines and crossings through Lines & Crossings before continuing.</p>
                 <div class="actions"><button class="button" name="next_step" value="genetics" type="submit">Save mappings and refresh genotype fields</button></div>
             </section>
             <section class="form-card import-table-panel">

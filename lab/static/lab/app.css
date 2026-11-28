@@ -1095,6 +1095,8 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .shared-genetics > .shared-crossing-column,
 .shared-genetics > .shared-genotype-column { min-width: 0; }
 .shared-crossing-column > .bulk-toggle { margin-bottom: 8px; }
+.add-crossing-help { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
+.add-crossing-link { color: var(--blue); }
 .shared-mouse-details .shared-genotype-column > .genotype-subset { margin-top: 0; }
 .shared-genotype-column > .bulk-toggle + .genotype-subset { margin-top: 8px; }
 .shared-mouse-details .genotype-subset {
@@ -1795,6 +1797,8 @@ input[type="checkbox"] { accent-color: var(--blue); }
 
 /* Crossing and shared results sit directly above the individual genotype table. */
 .genotype-global-editor .shared-genetics { margin: 0 0 18px; padding: 0 0 18px; border-top: 0; border-bottom: 1px solid var(--border); }
+/* Single-animal edit: keep the "Add crossing" shortcut directly under the crossing field — no divider line, and the field must not stretch the full row. */
+.genotype-global-editor .shared-genetics.shared-genetics-single { grid-template-columns: minmax(0, 440px); justify-content: start; border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 .genotype-global-editor .genotype-subset { margin-top: 0; }
 .genotype-individual-choice { display: flex; align-items: center; gap: 6px; margin: 5px 0 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
 .genotype-individual-choice input { flex: 0 0 auto; width: auto; }

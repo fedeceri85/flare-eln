@@ -7,4 +7,5 @@
         <span class="shared-input-label">{{ item.field.label_tag }}</span>
         {% include "lab/components/field_control.html" with field=item.field hide_help=True only %}
     </div>
+    {% if extra %}{% include extra %}{% endif %}
 </div>

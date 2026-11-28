@@ -43,11 +43,11 @@ class SpreadsheetImportTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def draft(self, text="Date,Mouse ID,Folder,Frames\n28.04.26,OFFICIAL-1,/a,10\n28.04.26,OFFICIAL-1,/b,10\n"):
+    def draft(self, text="Date,Mouse ID,Folder,Frames\n28.04.26,OFFICIAL-1,/a,10\n28.04.26,OFFICIAL-1,/b,10\n", owner=None):
         source = read_upload(SimpleUploadedFile("data.csv", text.encode()))
         table = table_from_sheet(source[0], 1)
         draft = SpreadsheetImportDraft.objects.create(
-            owner=self.user, experiment=self.experiment, filename="data.csv", source=source,
+            owner=owner or self.user, experiment=self.experiment, filename="data.csv", source=source,
             configuration=new_definition(self.experiment, table["columns"]),
             state={"sheet": "CSV", "header_row": 1, "selected_rows": [r["number"] for r in table["rows"]]},
         )
@@ -64,6 +64,18 @@ class SpreadsheetImportTests(TestCase):
 
     def url(self, draft=None):
         return reverse("lab:import_recordings_draft" if draft else "lab:import_recordings", args=[self.project.pk, self.experiment.pk, *([draft.pk] if draft else [])])
+
+    def test_add_crossing_link_on_genetics_step_shown_only_to_staff(self):
+        staff = get_user_model().objects.create_user(username="import-staff", is_staff=True)
+        self.client.force_login(staff)
+        response = self.client.get(self.url(self.draft(owner=staff)), {"step": "genetics"})
+        self.assertContains(response, "add-crossing-link")
+        self.assertContains(response, "Add crossing")
+        self.assertContains(response, "target=\"_blank\"")
+        self.client.force_login(self.user)
+        response = self.client.get(self.url(self.draft()), {"step": "genetics"})
+        self.assertNotContains(response, "add-crossing-link")
+        self.assertContains(response, "Ask an administrator to add your line before proceeding.")
 
     def test_colour_import_creates_animals_and_requires_approval_for_existing(self):
         for heading in ("Colour", "Color", "Coat colour", "Coat color"):
