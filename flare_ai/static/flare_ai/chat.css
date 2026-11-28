@@ -1,14 +1,14 @@
 .flare-ai-launcher {
     position: fixed;
     right: 24px;
-    bottom: 15px;
+    bottom: 5px;
     z-index: 70;
     display: inline-flex;
     align-items: center;
     gap: 9px;
     border: 1px solid #45416f;
     border-radius: 999px;
-    padding: 8px 16px 8px 9px;
+    padding: 6px 16px 6px 9px;
     background: #555080;
     color: #fff;
     box-shadow: 0 4px 12px #2925442e;

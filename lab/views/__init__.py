@@ -8,7 +8,7 @@ from .recording_images import recording_document_file, recording_images, recordi
 from .settings import (
     settings_page, import_templates, rename_import_template, delete_import_template,
     genotype_categories, edit_genotype_category, recording_types, edit_recording_type,
-    edit_recording_field, delete_recording_type,
+    edit_recording_field, delete_recording_type, visualisation_settings,
 )
 
 from .common import (
@@ -275,4 +275,5 @@ __all__ = [
     'severity_exceeded_filter_enabled',
     'show_current_year_enabled',
     'url_with_query_params',
+    'visualisation_settings',
 ]

@@ -1,7 +1,7 @@
 """Administrator forms for recording schemas and genotype vocabulary."""
 from django import forms
 
-from ..models import GenotypeCategory, RecordingField, RecordingType
+from ..models import GenotypeCategory, RecordingField, RecordingType, WorkspaceSettings
 
 
 class GenotypeCategoryForm(forms.ModelForm):
@@ -56,3 +56,28 @@ class RecordingFieldForm(forms.ModelForm):
         if RecordingField.objects.filter(recording_type=self.instance.recording_type, key=key).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("This key is already used by another field in this recording type.")
         return key
+
+
+class VisualisationSettingsForm(forms.Form):
+    """Toggle shared workspace visualisation preferences."""
+
+    separate_animals_by_dob = forms.BooleanField(
+        required=False,
+        label="Visually separated animals in Procedure tables",
+        help_text=(
+            "Tint each Procedure-table row by the animal's date of birth while "
+            "the table is ordered by Date added or DOB."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.instance = kwargs.pop("instance", None)
+        super().__init__(*args, **kwargs)
+        if self.instance:
+            self.initial["separate_animals_by_dob"] = self.instance.separate_animals_by_dob
+
+    def save(self):
+        instance = self.instance or WorkspaceSettings.singleton()
+        instance.separate_animals_by_dob = bool(self.cleaned_data.get("separate_animals_by_dob"))
+        instance.save()
+        return instance

@@ -295,6 +295,20 @@ button.button {
     white-space: normal;
 }
 
+/* Visual separation: tint Procedure-table rows by the animal's DOB.
+   build_procedure_matrix_table sets these row classes only when the shared
+   "separate animals by DOB" setting is enabled and the table is ordered by
+   Date added or DOB. The tr:hover td rule has higher specificity, so the
+   hover colour still wins on hover. */
+.procedures-dob-0 td { background: #eef2ff; }
+.procedures-dob-1 td { background: #ffffff; }
+.procedures-dob-2 td { background: #e9f8ee; }
+.procedures-dob-3 td { background: #fdeef4; }
+.procedures-dob-4 td { background: #f1ecfb; }
+.procedures-dob-5 td { background: #fefbe0; }
+.procedures-dob-6 td { background: #e8f6f6; }
+.procedures-dob-7 td { background: #fbeee9; }
+
 .data-table.procedure-matrix th,
 .data-table.procedure-matrix td {
     padding: 6px;

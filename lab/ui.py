@@ -687,8 +687,15 @@ def build_procedure_matrix_table(
     current_sort,
     current_direction,
     query_params,
+    separate_by_dob=False,
 ):
     procedure_types = list(procedure_types)
+    mice = list(mice)
+    dob_index = None
+    if separate_by_dob and current_sort in {"date_added", "date_of_birth"}:
+        distinct_dobs = sorted({mouse.date_of_birth for mouse in mice if mouse.date_of_birth})
+        if distinct_dobs:
+            dob_index = {dob: position % 8 for position, dob in enumerate(distinct_dobs)}
     columns = [
         {
             "class": "select-cell",
@@ -747,7 +754,10 @@ def build_procedure_matrix_table(
                 }
             )
 
-        rows.append({"cells": cells})
+        row = {"cells": cells}
+        if dob_index is not None and mouse.date_of_birth in dob_index:
+            row["class"] = f"procedures-dob-{dob_index[mouse.date_of_birth]}"
+        rows.append(row)
 
     return {
         "class": "sticky-first procedure-matrix",

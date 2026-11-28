@@ -1234,3 +1234,33 @@ class UsageEvent(models.Model):
 
     def __str__(self):
         return f"{self.get_event_type_display()} - {self.username}"
+
+
+class WorkspaceSettings(models.Model):
+    """Singleton row (id=1) holding shared workspace preferences.
+
+    Values are configured through the admin Settings page and apply to
+    every signed-in user (mirrors the ``AIProviderSettings`` singleton).
+    """
+
+    separate_animals_by_dob = models.BooleanField(
+        default=False,
+        verbose_name="Visually separate animals in Procedure tables by DOB",
+    )
+
+    class Meta:
+        verbose_name = "Workspace Settings"
+        verbose_name_plural = "Workspace Settings"
+
+    def __str__(self):
+        return "Workspace Settings"
+
+    def save(self, *args, **kwargs):
+        """Force singleton: always use id=1."""
+        self.id = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def singleton(cls):
+        instance, _ = cls.objects.get_or_create(id=1)
+        return instance

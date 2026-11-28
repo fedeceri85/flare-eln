@@ -1,4 +1,5 @@
 28/11/2026
+- Added a "Visualisation" settings category with a "Visually separated animals in Procedure tables" toggle (default off, staff-only). When enabled, the Procedures table tints each row by the animal's date of birth while sorted by Date added or DOB, so animals born on the same day share a colour.
 - Added an “Add crossing” shortcut next to the crossing selector in the animal genetics editors (add animal, edit selected animals, and the import genetics step) that opens the Lines & Crossings “Create crossing” form in a new tab; shown to staff only.
 - Table column titles now stay visible while scrolling long pages: on the Procedures page, the Recordings page, and the animal Genotype details tab (view and edit), the header row docks just below the page toolbar instead of scrolling away, and it stays column-aligned with the table while scrolling horizontally.
 - Added "Notes" to the bulk editing Procedures function.

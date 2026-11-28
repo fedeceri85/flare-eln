@@ -17,6 +17,7 @@ from ..models import (
     Procedure,
     ProcedureType,
     Protocol,
+    WorkspaceSettings,
 )
 from ..ui import (
     MOUSE_FILTER_SPECS,
@@ -147,6 +148,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
             sort,
             direction,
             query_params,
+            separate_by_dob=WorkspaceSettings.singleton().separate_animals_by_dob,
         ),
         "filter_form": build_filter_form(
             MOUSE_FILTER_SPECS,

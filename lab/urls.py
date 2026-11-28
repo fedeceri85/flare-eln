@@ -45,6 +45,7 @@ urlpatterns = [
     path("settings/import-templates/", protected(views.import_templates), name="import_templates"),
     path("settings/import-templates/<int:pk>/rename/", protected(views.rename_import_template), name="rename_import_template"),
     path("settings/import-templates/<int:pk>/delete/", protected(views.delete_import_template), name="delete_import_template"),
+    path("settings/visualisation/", protected(views.visualisation_settings), name="visualisation_settings"),
     path(
         "login/",
         auth_views.LoginView.as_view(

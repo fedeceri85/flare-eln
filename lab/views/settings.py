@@ -10,8 +10,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..forms.import_templates import ImportTemplateNameForm
-from ..forms.settings import GenotypeCategoryForm, RecordingFieldForm, RecordingTypeForm
-from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate
+from ..forms.settings import GenotypeCategoryForm, RecordingFieldForm, RecordingTypeForm, VisualisationSettingsForm
+from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, WorkspaceSettings
 
 
 def administrator_required(view):
@@ -34,6 +34,7 @@ def settings_page(request):
         cards.extend([
             {"title": "Genotype categories", "description": "Manage genotype labels, ordering and availability.", "url": reverse("lab:genotype_categories")},
             {"title": "Recording types", "description": "Manage experiment types and their recording fields.", "url": reverse("lab:recording_types")},
+            {"title": "Visualisation", "description": "Control how animals are grouped in Procedure tables.", "url": reverse("lab:visualisation_settings")},
         ])
         if getattr(settings, "FLARE_AI_ENABLED", False):
             cards.append({
@@ -42,6 +43,19 @@ def settings_page(request):
                 "url": reverse("flare_ai:ai_settings"),
             })
     return render(request, "lab/settings.html", {"cards": cards})
+
+
+@administrator_required
+def visualisation_settings(request):
+    instance = WorkspaceSettings.singleton()
+    form = VisualisationSettingsForm(request.POST if request.method == "POST" else None, instance=instance)
+    response = save_settings_form(request, form, reverse("lab:settings_page"))
+    return response or render(request, "lab/settings_form.html", {
+        "form": form,
+        "title": "Visualisation",
+        "parent_url": reverse("lab:settings_page"),
+        "help_note": "Shared workspace visualisation preferences. These apply to every signed-in user.",
+    })
 
 
 def save_settings_form(request, form, success_url):
