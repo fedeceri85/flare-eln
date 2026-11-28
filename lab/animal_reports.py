@@ -76,10 +76,10 @@ def report_identifiers(group):
         yield f"{mouse_id} - {local_id}" if local_id else mouse_id
 
 
-def render_pdf(groups, share_code):
+def render_pdf(groups, share_code, custom_line=""):
     import reportlab
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.lib.styles import ParagraphStyle
@@ -133,13 +133,20 @@ def render_pdf(groups, share_code):
         widths = [width * scale for width in natural_widths]
         style = ParagraphStyle("ScaledReportCell", parent=style, fontSize=8 * scale, leading=10 * scale)
         heading_style = ParagraphStyle("ScaledReportHeading", parent=heading_style, fontSize=8 * scale, leading=10 * scale)
+        left_style = ParagraphStyle("ScaledReportLeft", parent=style, alignment=TA_LEFT)
         last = 7 + count
+        offset = 1 if custom_line else 0
         metadata = [""] * (last + 1)
         metadata[0] = paragraph("STRAIN: " + group["strain"], True)
         metadata[5] = paragraph("SHARE CODE: " + share_code, True)
         top = [paragraph(heading, True) for heading in HEADINGS[:7]] + [paragraph("Genotype", True)] + [""] * (count - 1) + [paragraph("Notes", True)]
         bottom = [""] * 7 + [paragraph(line, True) for line in group["genotype_columns"]] + [""]
-        rows = [metadata, top, bottom]
+        rows = [metadata]
+        if custom_line:
+            custom_row = [""] * (last + 1)
+            custom_row[0] = Paragraph(escape(custom_line).replace("\n", "<br/>"), left_style)
+            rows.append(custom_row)
+        rows.extend((top, bottom))
         for row in group["rows"]:
             sex = {"Male": "M", "Female": "F", "M": "M", "F": "F"}.get(row[1], "")
             identity = escape(row[0])
@@ -147,17 +154,19 @@ def render_pdf(groups, share_code):
             if local_id:
                 identity += f' <font color="#{LOCAL_ID_COLOUR}">- {escape(local_id)}</font>'
             rows.append([Paragraph(identity, style), *[paragraph(value) for value in (sex, *row[2:])]])
-        table = Table(rows, colWidths=widths, repeatRows=3, splitByRow=1, splitInRow=1)
+        table = Table(rows, colWidths=widths, repeatRows=3 + offset, splitByRow=1, splitInRow=1)
         spans = [("SPAN", (0, 0), (4, 0)), ("SPAN", (5, 0), (last, 0))]
-        spans += [("SPAN", (col, 1), (col, 2)) for col in [*range(7), last]]
+        if custom_line:
+            spans.append(("SPAN", (0, 1), (last, 1)))
+        spans += [("SPAN", (col, 1 + offset), (col, 2 + offset)) for col in [*range(7), last]]
         if count > 1:
-            spans.append(("SPAN", (7, 1), (last - 1, 1)))
+            spans.append(("SPAN", (7, 1 + offset), (last - 1, 1 + offset)))
         table.setStyle(TableStyle([
             *spans,
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("VALIGN", (0, 1), (-1, 2), "MIDDLE"),
-            ("BACKGROUND", (0, 1), (-1, 2), colors.HexColor("#e8eef3")),
-            ("GRID", (0, 1), (-1, -1), .45, colors.HexColor("#8798a5")),
+            ("VALIGN", (0, 1 + offset), (-1, 2 + offset), "MIDDLE"),
+            ("BACKGROUND", (0, 1 + offset), (-1, 2 + offset), colors.HexColor("#e8eef3")),
+            ("GRID", (0, 1 + offset), (-1, -1), .45, colors.HexColor("#8798a5")),
             ("LEFTPADDING", (0, 0), (-1, -1), 3 * scale), ("RIGHTPADDING", (0, 0), (-1, -1), 3 * scale),
             ("TOPPADDING", (0, 0), (-1, -1), 7 * scale), ("BOTTOMPADDING", (0, 0), (-1, -1), 7 * scale),
         ]))
@@ -166,7 +175,7 @@ def render_pdf(groups, share_code):
     return buffer.getvalue()
 
 
-def render_excel(groups, share_code):
+def render_excel(groups, share_code, custom_line=""):
     from openpyxl import Workbook
     from openpyxl.cell.rich_text import CellRichText, TextBlock
     from openpyxl.cell.text import InlineFont
@@ -187,6 +196,10 @@ def render_excel(groups, share_code):
         identity_width = min(WIDTHS[0], max([len(HEADINGS[0])] + [len(identity) for identity in report_identifiers(group)]) + ID_COLUMN_PADDING)
         widths[-1] += widths[0] - identity_width
         widths[0] = identity_width
+        offset = 1 if custom_line else 0
+        headings_row = 3 + offset
+        genotype_row = 4 + offset
+        data_start_row = 5 + offset
         sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last)
         sheet.cell(1, 1, "Animal summary").font = Font(size=16, bold=True)
         sheet.merge_cells("A2:E2")
@@ -194,12 +207,16 @@ def render_excel(groups, share_code):
         sheet.cell(2, 1, "STRAIN: " + group["strain"])
         sheet.cell(2, 6, "SHARE CODE: " + share_code)
         sheet.row_dimensions[2].height = 40
+        if custom_line:
+            # Match the STRAIN cell above (A2:E2) so the line reads as part of the header block.
+            sheet.merge_cells(start_row=3, start_column=1, end_row=3, end_column=5)
+            sheet.cell(3, 1, custom_line)
         sheet.append([*HEADINGS[:7], "Genotype", *([None] * (count - 1)), "Notes"])
         sheet.append([None] * 7 + group["genotype_columns"] + [None])
         for column in [*range(1, 8), last]:
-            sheet.merge_cells(start_row=3, start_column=column, end_row=4, end_column=column)
+            sheet.merge_cells(start_row=headings_row, start_column=column, end_row=genotype_row, end_column=column)
         if count > 1:
-            sheet.merge_cells(start_row=3, start_column=8, end_row=3, end_column=last - 1)
+            sheet.merge_cells(start_row=headings_row, start_column=8, end_row=headings_row, end_column=last - 1)
         for values in group["rows"]:
             identity = values[0]
             local_id = group["local_identifiers"].get(identity)
@@ -213,12 +230,12 @@ def render_excel(groups, share_code):
                 if isinstance(cell.value, str):
                     cell.data_type = "s"
                 cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-                if cell.row >= 3:
+                if cell.row >= headings_row:
                     cell.border = border
-                    cell.font = Font(size=10, bold=cell.row in (3, 4))
-                if cell.row in (3, 4):
+                    cell.font = Font(size=10, bold=cell.row in (headings_row, genotype_row))
+                if cell.row in (headings_row, genotype_row):
                     cell.fill = PatternFill("solid", fgColor="E8EEF3")
-        for row in range(5, sheet.max_row + 1):
+        for row in range(data_start_row, sheet.max_row + 1):
             sheet.cell(row, 4).number_format = "dd/mm/yyyy"
             lines = max(
                 sum(max(1, ceil(len(line) / (width - 2))) for line in str(cell.value or "").split("\n"))
@@ -227,8 +244,8 @@ def render_excel(groups, share_code):
             sheet.row_dimensions[row].height = min(409, max(23, 15 * lines + 8))
         for col, width in enumerate(widths, 1):
             sheet.column_dimensions[get_column_letter(col)].width = width
-        sheet.freeze_panes = "B5"
-        sheet.print_title_rows = "1:4"
+        sheet.freeze_panes = f"B{data_start_row}"
+        sheet.print_title_rows = f"1:{data_start_row - 1}"
         sheet.print_area = f"A1:{last_letter}{sheet.max_row}"
         sheet.sheet_properties.pageSetUpPr.fitToPage = True
         sheet.page_setup.orientation = "landscape"

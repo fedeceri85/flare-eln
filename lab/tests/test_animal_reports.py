@@ -163,3 +163,56 @@ class AnimalReportTests(AuthenticatedTestCase):
         groups = report_groups([self.mouse])
         groups[0]["rows"][0] = (*groups[0]["rows"][0][:-1], "Long notes with <tags> & accents café.\n" * 150)
         self.assertTrue(render_pdf(groups, "m-maple-otter").startswith(b"%PDF-"))
+
+    def test_form_offers_optional_custom_line_field(self):
+        response = self.client.get(self.url, {"selected_mouse": self.mouse.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("custom_line", response.context["form"].fields)
+        field = response.context["form"].fields["custom_line"]
+        self.assertFalse(field.required)
+        self.assertLessEqual(field.max_length, 255)
+        self.assertContains(response, "Custom line")
+
+    def test_excel_custom_line_appears_between_metadata_and_table(self):
+        custom = "All animals were bred in-house, cohort 2026-01"
+        response = self.client.post(
+            self.url, {"selected_mouse": self.mouse.pk, "format": "xlsx", "custom_line": custom},
+        )
+        self.assertEqual(response.status_code, 200)
+        sheet = load_workbook(BytesIO(response.content)).active
+        self.assertEqual(sheet["A3"].value, custom)
+        self.assertIn("A3:E3", str(sheet.merged_cells))
+        self.assertEqual(sheet["A3"].alignment.horizontal, "center")
+        self.assertEqual([cell.value for cell in sheet[4]], list(HEADINGS))
+        self.assertEqual(sheet["H5"].value, "Report gene")
+        self.assertEqual(sheet["A6"].value, "Animal / 001 - 007")
+        self.assertEqual(sheet.freeze_panes, "B6")
+        self.assertEqual(sheet.print_title_rows, "$1:$5")
+
+    def test_excel_blank_custom_line_adds_no_row(self):
+        for value in ("", "   "):
+            with self.subTest(value=value):
+                response = self.client.post(
+                    self.url, {"selected_mouse": self.mouse.pk, "format": "xlsx", "custom_line": value},
+                )
+                self.assertEqual(response.status_code, 200)
+                sheet = load_workbook(BytesIO(response.content)).active
+                self.assertEqual([cell.value for cell in sheet[3]], list(HEADINGS))
+                self.assertEqual(sheet["H4"].value, "Report gene")
+                self.assertEqual(sheet["A5"].value, "Animal / 001 - 007")
+                self.assertEqual(sheet.freeze_panes, "B5")
+                self.assertEqual(sheet.print_title_rows, "$1:$4")
+
+    def test_pdf_custom_line_is_printed_only_when_set(self):
+        import pymupdf
+
+        custom = "Cohort 2026-01, all bred in-house"
+        groups = report_groups([self.mouse])
+        with_line = render_pdf(groups, "m-maple-otter", custom_line=custom)
+        without_line = render_pdf(groups, "m-maple-otter")
+        self.assertTrue(with_line.startswith(b"%PDF-"))
+        self.assertTrue(without_line.startswith(b"%PDF-"))
+        text_with = pymupdf.open(stream=with_line).load_page(0).get_text()
+        text_without = pymupdf.open(stream=without_line).load_page(0).get_text()
+        self.assertIn(custom, text_with)
+        self.assertNotIn(custom, text_without)

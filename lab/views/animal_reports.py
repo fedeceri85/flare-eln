@@ -16,6 +16,10 @@ from .common import safe_return_url, selected_mice_for_ids, selected_mouse_ids, 
 
 class AnimalReportForm(forms.Form):
     format = forms.ChoiceField(label="Report format", choices=[("pdf", "PDF"), ("xlsx", "Excel (.xlsx)")], initial="pdf")
+    custom_line = forms.CharField(
+        label="Custom line", required=False, max_length=255,
+        help_text="Optional line printed below the strain and share code, above the table. Leave blank to omit.",
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -37,7 +41,12 @@ def animal_report(request):
             form.add_error(None, exc)
         else:
             output_format = form.cleaned_data["format"]
-            content = render_pdf(groups, link.code) if output_format == "pdf" else render_excel(groups, link.code)
+            custom_line = (form.cleaned_data.get("custom_line") or "").strip()
+            content = (
+                render_pdf(groups, link.code, custom_line=custom_line)
+                if output_format == "pdf"
+                else render_excel(groups, link.code, custom_line=custom_line)
+            )
             content_type = "application/pdf" if output_format == "pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             response = HttpResponse(content, content_type=content_type)
             response["Content-Disposition"] = f'attachment; filename="animal-summary-{timezone.localdate():%Y-%m-%d}.{output_format}"'
