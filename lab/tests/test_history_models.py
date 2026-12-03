@@ -192,3 +192,43 @@ class MouseArchivalMigrationTests(TransactionTestCase):
 
         self.assertIsNone(mouse.archived_at)
         self.assertFalse(apps.get_model("lab", "HistoryEvent").objects.exists())
+
+
+class RecordingHistoryMigrationTests(TransactionTestCase):
+    migrate_from = [("lab", "0082_mouse_archival")]
+    migrate_to = [("lab", "0083_historyevent_animal_identities")]
+
+    def setUp(self):
+        super().setUp()
+        self.executor = MigrationExecutor(connection)
+        self.latest = self.executor.loader.graph.leaf_nodes()
+        self.executor.migrate(self.migrate_from)
+        old_apps = self.executor.loader.project_state(self.migrate_from).apps
+        recording_type = old_apps.get_model("lab", "RecordingType").objects.create(
+            name="Existing recording type",
+            slug="existing-recording-history-type",
+        )
+        project = old_apps.get_model("lab", "Project").objects.create(name="Existing project")
+        experiment = old_apps.get_model("lab", "Experiment").objects.create(
+            project=project,
+            name="Existing experiment",
+            recording_type=recording_type,
+        )
+        self.recording_id = old_apps.get_model("lab", "Recording").objects.create(
+            experiment=experiment,
+            recording_type=recording_type,
+            recording_date="2026-12-01",
+        ).pk
+
+    def tearDown(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.latest)
+        super().tearDown()
+
+    def test_existing_recordings_remain_without_synthetic_history(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.migrate_to)
+        apps = self.executor.loader.project_state(self.migrate_to).apps
+
+        self.assertTrue(apps.get_model("lab", "Recording").objects.filter(pk=self.recording_id).exists())
+        self.assertFalse(apps.get_model("lab", "HistoryEvent").objects.exists())

@@ -13,7 +13,7 @@ from ..forms.genetics import sync_mouse_structured_genetics
 from ..forms.mice import MouseEditForm, MouseForm
 from ..forms.recordings import RecordingForm, parse_recording_paths
 from ..forms.procedures import ProcedureCreateForm
-from ..history import AnimalChangeTracker, ProcedureChangeTracker
+from ..history import AnimalChangeTracker, ProcedureChangeTracker, RecordingChangeTracker
 from ..models import (
     Crossing, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine,
     ProcedureType, Protocol, Recording, RecordingField, RecordingImage, RecordingType, Species, SpreadsheetImportDraft,
@@ -494,6 +494,7 @@ def commit_import(draft_id, owner, experiment, approvals):
         raise ValidationError(preview["errors"])
     history = AnimalChangeTracker(actor=owner, source="spreadsheet-import")
     procedure_history = ProcedureChangeTracker(actor=owner, source="spreadsheet-import")
+    recording_history = RecordingChangeTracker(actor=owner, source="spreadsheet-import")
     history.watch_ids({
         *[animal["mouse_id"] for animal in preview["animals"] if animal["existing"]],
         *preview["parentage_updates"].keys(),
@@ -551,7 +552,9 @@ def commit_import(draft_id, owner, experiment, approvals):
         form = RecordingForm(data=data, experiment=experiment, owner=owner)
         if not form.is_valid():
             raise ValidationError([f"{field}: {', '.join(messages)}" for field, messages in form.errors.items()])
-        recording_ids.append(form.save().pk)
+        recording = form.save()
+        recording_history.created(recording)
+        recording_ids.append(recording.pk)
     procedure_ids = []
     for entry in preview["procedures"]:
         mouse = Mouse.objects.select_related("protocol").get(pk=saved[entry["animal_key"]].pk)
@@ -582,4 +585,5 @@ def commit_import(draft_id, owner, experiment, approvals):
     draft.save(update_fields=["completed_at", "state"])
     history.record()
     procedure_history.record()
+    recording_history.record()
     return result

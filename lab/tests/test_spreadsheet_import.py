@@ -117,6 +117,24 @@ class SpreadsheetImportTests(TestCase):
             {"from": "", "to": "Black"},
         )
 
+    def test_committed_recording_records_import_actor_source_and_animals(self):
+        draft = self.draft()
+        self.reviewed(draft)
+
+        result = commit_import(draft.pk, self.user, self.experiment, [])
+
+        event = HistoryEvent.objects.get(
+            record_type="recording",
+            record_id=str(result["recording_ids"][0]),
+        )
+        self.assertEqual(event.action, "create")
+        self.assertEqual(event.source, "spreadsheet-import")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(
+            set(event.animal_identities.values_list("mouse_id", flat=True)),
+            {self.mouse.pk},
+        )
+
     def test_supplied_genotyping_workbook(self):
         path = Path(__file__).resolve().parents[2] / "docs" / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"
         with path.open("rb") as file:

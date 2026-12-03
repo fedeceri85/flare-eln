@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
 
-from .models import HistoryEvent, Mouse, Procedure, SharedAnimalIdentity
+from .models import HistoryEvent, Mouse, Procedure, Recording, SharedAnimalIdentity
 
 
 _active_animal_tracker = ContextVar("active_animal_history_tracker", default=None)
@@ -44,6 +44,53 @@ def procedure_snapshot(procedure):
         field.name: _json_value(getattr(procedure, field.attname))
         for field in Procedure._meta.concrete_fields
     }
+
+
+def recording_snapshot(recording):
+    """Return a readable, JSON-safe snapshot of a recording and its media."""
+    snapshot = {
+        "owner": recording.owner_id,
+        "experiment": str(recording.experiment),
+        "recording_type": str(recording.recording_type),
+        "recording_date": _json_value(recording.recording_date),
+        "animals": sorted(
+            mouse.mouse_id
+            for mouse in recording.mice(manager="all_objects").all()
+        ),
+        "data_paths": _json_value(recording.data_paths),
+        "notes": recording.notes,
+    }
+    fields = {
+        field.key: field
+        for field in recording.recording_type.fields.all()
+    }
+    for key, value in sorted(recording.values.items()):
+        snapshot[f"value:{key}"] = _json_value(value)
+    snapshot["images"] = [
+        {
+            "id": str(image.pk),
+            "name": image.original_name,
+            "size_bytes": image.size_bytes,
+            "width": image.width,
+            "height": image.height,
+        }
+        for image in recording.images.all().order_by("created_at", "pk")
+    ]
+    snapshot["documents"] = [
+        {
+            "id": str(document.pk),
+            "name": document.original_name,
+            "size_bytes": document.size_bytes,
+        }
+        for document in recording.documents.all().order_by("created_at", "pk")
+    ]
+    labels = {
+        f"value:{key}": (
+            f"{field.label} ({field.units})" if field.units else field.label
+        )
+        for key, field in fields.items()
+    }
+    return snapshot, labels
 
 
 def snapshot_changes(before, after):
@@ -78,6 +125,17 @@ PROCEDURE_HISTORY_FIELD_LABELS = {
     "cancelled_by": "Cancelled by user ID",
     "cancellation_reason": "Cancellation reason",
 }
+RECORDING_HISTORY_FIELD_LABELS = {
+    "owner": "Owner user ID",
+    "experiment": "Experiment",
+    "recording_type": "Recording type",
+    "recording_date": "Recording date",
+    "animals": "Animals",
+    "data_paths": "Data paths",
+    "notes": "Notes",
+    "images": "Images",
+    "documents": "PDF documents",
+}
 HISTORY_ACTION_LABELS = {
     "create": "Created",
     "update": "Updated",
@@ -95,7 +153,11 @@ HISTORY_SOURCE_LABELS = {
 
 
 def _history_model(record_type):
-    return Procedure if record_type == "procedure" else Mouse
+    if record_type == "procedure":
+        return Procedure
+    if record_type == "recording":
+        return Recording
+    return Mouse
 
 
 def _history_field(field_name, record_type="animal"):
@@ -107,7 +169,13 @@ def _history_field(field_name, record_type="animal"):
 
 def history_field_label(field_name, record_type="animal"):
     field = _history_field(field_name, record_type)
-    labels = PROCEDURE_HISTORY_FIELD_LABELS if record_type == "procedure" else HISTORY_FIELD_LABELS
+    labels = (
+        PROCEDURE_HISTORY_FIELD_LABELS
+        if record_type == "procedure"
+        else RECORDING_HISTORY_FIELD_LABELS
+        if record_type == "recording"
+        else HISTORY_FIELD_LABELS
+    )
     return labels.get(
         field_name,
         str(field.verbose_name).capitalize() if field else field_name.replace("_", " ").capitalize(),
@@ -124,6 +192,19 @@ def history_value(field_name, value, record_type="animal"):
         parsed = parse_date(value)
         if parsed is not None:
             return date_format(parsed, "j M Y")
+    if record_type == "recording" and field_name in {"animals", "data_paths"} and isinstance(value, list):
+        return ", ".join(str(item) for item in value) or "—"
+    if record_type == "recording" and field_name in {"images", "documents"} and isinstance(value, list):
+        items = []
+        for item in value:
+            if not isinstance(item, dict):
+                items.append(str(item))
+                continue
+            details = [f"{item.get('size_bytes', 0)} bytes"]
+            if item.get("width") and item.get("height"):
+                details.append(f"{item['width']}×{item['height']}")
+            items.append(f"{item.get('name', 'Attachment')} ({'; '.join(details)})")
+        return ", ".join(items) or "—"
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False, sort_keys=True)
     return str(value)
@@ -147,9 +228,9 @@ def build_animal_history_tables(mice):
             field.name: position
             for position, field in enumerate(model._meta.concrete_fields)
         }
-        for record_type, model in (("animal", Mouse), ("procedure", Procedure))
+        for record_type, model in (("animal", Mouse), ("procedure", Procedure), ("recording", Recording))
     }
-    events = HistoryEvent.objects.select_related("actor").only(
+    events = HistoryEvent.objects.select_related("actor").prefetch_related("animal_identities").only(
         "record_type",
         "record_id",
         "record_label",
@@ -163,18 +244,31 @@ def build_animal_history_tables(mice):
     ).filter(
         Q(record_type="animal", record_id__in=animal_record_ids)
         | Q(record_type="procedure", record_id__in=procedure_mice)
-    )
+        | Q(record_type="recording", animal_identities__in=identities.values())
+    ).distinct()
     animal_mice = {
         str(identity.pk): identity.mouse_id
         for identity in identities.values()
     }
+    identities_by_pk = {
+        identity.pk: identity.mouse_id
+        for identity in identities.values()
+    }
     for event in events:
-        mouse_id = (
-            animal_mice.get(event.record_id)
-            if event.record_type == "animal"
-            else procedure_mice.get(event.record_id)
-        )
-        if mouse_id not in events_by_mouse:
+        if event.record_type == "recording":
+            mouse_ids = [
+                identities_by_pk[identity.pk]
+                for identity in event.animal_identities.all()
+                if identity.pk in identities_by_pk
+            ]
+        else:
+            mouse_id = (
+                animal_mice.get(event.record_id)
+                if event.record_type == "animal"
+                else procedure_mice.get(event.record_id)
+            )
+            mouse_ids = [mouse_id] if mouse_id in events_by_mouse else []
+        if not mouse_ids:
             continue
         changes = event.changes if isinstance(event.changes, dict) else {}
         if event.action == "cancel":
@@ -186,7 +280,7 @@ def build_animal_history_tables(mice):
         field_order = field_orders[event.record_type]
         change_rows = [
             {
-                "label": history_field_label(field_name, event.record_type),
+                "label": values.get("label") or history_field_label(field_name, event.record_type),
                 "before": history_value(field_name, values.get("from"), event.record_type),
                 "after": history_value(field_name, values.get("to"), event.record_type),
             }
@@ -203,16 +297,24 @@ def build_animal_history_tables(mice):
             "cancel": "Procedure cancelled",
             "restore": "Record restored",
         }.get(event.action, "Record changed")
-        events_by_mouse[mouse_id].append({
+        display_event = {
             "occurred_at": event.occurred_at,
-            "record": "Animal" if event.record_type == "animal" else f"Procedure — {event.record_label}",
+            "record": (
+                "Animal"
+                if event.record_type == "animal"
+                else f"Procedure — {event.record_label}"
+                if event.record_type == "procedure"
+                else f"Recording — {event.record_label}"
+            ),
             "action": HISTORY_ACTION_LABELS.get(event.action, event.action.replace("-", " ").title()),
             "actor": event.actor_name or (event.actor.get_username() if event.actor_id else "Unknown"),
             "source": HISTORY_SOURCE_LABELS.get(event.source, event.source.replace("-", " ").title()),
             "changes": change_rows,
             "summary": summary,
             "reason": event.reason,
-        })
+        }
+        for mouse_id in mouse_ids:
+            events_by_mouse[mouse_id].append(display_event)
     return [
         {
             "mouse": mouse,
@@ -224,6 +326,180 @@ def build_animal_history_tables(mice):
         }
         for mouse in mice
     ]
+
+
+def _recording_event_rows(events):
+    field_order = {
+        field.name: position
+        for position, field in enumerate(Recording._meta.concrete_fields)
+    }
+    field_order.update({"animals": 4, "data_paths": 5, "notes": 6, "images": 8, "documents": 9})
+    rows = []
+    for event in events:
+        changes = event.changes if isinstance(event.changes, dict) else {}
+        rows.append({
+            "occurred_at": event.occurred_at,
+            "record": f"Recording — {event.record_label}",
+            "action": HISTORY_ACTION_LABELS.get(event.action, event.action.replace("-", " ").title()),
+            "actor": event.actor_name or (event.actor.get_username() if event.actor_id else "Unknown"),
+            "source": HISTORY_SOURCE_LABELS.get(event.source, event.source.replace("-", " ").title()),
+            "changes": [
+                {
+                    "label": values.get("label") or history_field_label(field_name, "recording"),
+                    "before": history_value(field_name, values.get("from"), "recording"),
+                    "after": history_value(field_name, values.get("to"), "recording"),
+                }
+                for field_name, values in sorted(
+                    changes.items(),
+                    key=lambda item: (field_order.get(item[0], len(field_order)), item[0]),
+                )
+                if isinstance(values, dict)
+            ],
+            "summary": {
+                "create": "Recording created",
+                "update": "Recording updated",
+                "delete": "Recording deleted",
+            }.get(event.action, "Recording changed"),
+            "reason": event.reason,
+        })
+    return rows
+
+
+def build_recording_history(recording):
+    events = HistoryEvent.objects.select_related("actor").filter(
+        record_type="recording",
+        record_id=str(recording.pk),
+    )
+    return _recording_event_rows(events)
+
+
+def _recording_label(recording):
+    return (
+        f"{recording.recording_type} — {recording.recording_date} — "
+        f"{recording.experiment.name}"
+    )[:255]
+
+
+def _recording_identity_ids(recording):
+    identity_ids = set()
+    for mouse in recording.mice(manager="all_objects").all():
+        identity, _ = SharedAnimalIdentity.objects.get_or_create(mouse=mouse)
+        identity_ids.add(identity.pk)
+    return identity_ids
+
+
+def _recording_changes(before, after, labels):
+    before_values = before or {}
+    after_values = after or {}
+    changes = {}
+    for field in sorted(set(before_values) | set(after_values)):
+        old = before_values.get(field)
+        new = after_values.get(field)
+        if old == new:
+            continue
+        if before is None and new in (None, "", [], {}):
+            continue
+        if after is None and old in (None, "", [], {}):
+            continue
+        change = {"from": old, "to": new}
+        if labels.get(field):
+            change["label"] = labels[field]
+        changes[field] = change
+    return changes
+
+
+class RecordingChangeTracker:
+    def __init__(self, *, actor=None, source, batch_id=None):
+        if actor is not None and not getattr(actor, "is_authenticated", False):
+            actor = None
+        self.actor = actor
+        self.actor_name = actor.get_username() if actor is not None else ""
+        self.source = source
+        self.batch_id = batch_id or uuid4()
+        self._before = {}
+        self._labels = {}
+        self._field_labels = {}
+        self._animal_identities = {}
+        self._recorded = False
+
+    def watch(self, recordings):
+        if isinstance(recordings, Recording):
+            recordings = [recordings]
+        for recording in recordings:
+            snapshot, labels = recording_snapshot(recording)
+            self._before.setdefault(recording.pk, snapshot)
+            self._labels.setdefault(recording.pk, _recording_label(recording))
+            self._field_labels.setdefault(recording.pk, labels)
+            self._animal_identities.setdefault(
+                recording.pk,
+                _recording_identity_ids(recording),
+            )
+        return self
+
+    def created(self, recordings):
+        if isinstance(recordings, Recording):
+            recordings = [recordings]
+        for recording in recordings:
+            self._before.setdefault(recording.pk, None)
+            self._labels.setdefault(recording.pk, _recording_label(recording))
+            self._field_labels.setdefault(recording.pk, {})
+            self._animal_identities.setdefault(recording.pk, set())
+        return self
+
+    def record(self):
+        if self._recorded:
+            return []
+        self._recorded = True
+        current = {
+            recording.pk: recording
+            for recording in Recording.objects.select_related(
+                "owner", "experiment", "recording_type",
+            ).filter(pk__in=self._before)
+        }
+        events = []
+        event_identities = []
+        for recording_id, before in self._before.items():
+            recording = current.get(recording_id)
+            if recording is None:
+                after, current_labels, current_identities = None, {}, set()
+            else:
+                after, current_labels = recording_snapshot(recording)
+                current_identities = _recording_identity_ids(recording)
+                self._labels[recording_id] = _recording_label(recording)
+            labels = {**self._field_labels.get(recording_id, {}), **current_labels}
+            if before == after:
+                continue
+            action = "create" if before is None else "delete" if after is None else "update"
+            event = HistoryEvent(
+                record_type="recording",
+                record_id=str(recording_id),
+                record_label=self._labels.get(recording_id, f"Recording {recording_id}"),
+                action=action,
+                source=self.source,
+                actor=self.actor,
+                actor_name=self.actor_name,
+                before=before,
+                after=after,
+                changes=_recording_changes(before, after, labels),
+                batch_id=self.batch_id,
+            )
+            events.append(event)
+            event_identities.append(
+                self._animal_identities.get(recording_id, set()) | current_identities
+            )
+        if not events:
+            return []
+        HistoryEvent.objects.bulk_create(events)
+        through = HistoryEvent.animal_identities.through
+        through.objects.bulk_create([
+            through(
+                historyevent_id=event.pk,
+                sharedanimalidentity_id=identity_id,
+            )
+            for event, identity_ids in zip(events, event_identities)
+            for identity_id in identity_ids
+        ])
+        return events
 
 
 class ProcedureChangeTracker:
@@ -398,6 +674,15 @@ def track_procedure_changes(*, actor=None, source, procedures=()):
     with transaction.atomic():
         tracker = ProcedureChangeTracker(actor=actor, source=source)
         tracker.watch(procedures)
+        yield tracker
+        tracker.record()
+
+
+@contextmanager
+def track_recording_changes(*, actor=None, source, recordings=()):
+    with transaction.atomic():
+        tracker = RecordingChangeTracker(actor=actor, source=source)
+        tracker.watch(recordings)
         yield tracker
         tracker.record()
 

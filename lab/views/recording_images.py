@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
 from ..forms.recording_images import RecordingDocumentUploadForm, RecordingImageUploadForm
+from ..history import track_recording_changes
 from ..models import RecordingDocument, RecordingImage
 from ..recording_images import (
     available_documents, available_images, read_document, read_image,
@@ -51,44 +52,49 @@ def recording_images(request, project_pk, experiment_pk, recording_pk):
     if request.method == "POST":
         require_recording_modify_permission(request.user, recording)
         action = request.POST.get("action")
-        if action == "upload":
-            upload_form = RecordingImageUploadForm(request.POST, request.FILES)
-            if upload_form.is_valid():
+        with track_recording_changes(
+            actor=request.user,
+            source="web",
+            recordings=[recording],
+        ):
+            if action == "upload":
+                upload_form = RecordingImageUploadForm(request.POST, request.FILES)
+                if upload_form.is_valid():
+                    try:
+                        save_images(recording, upload_form.cleaned_data["images"])
+                    except ValidationError as exc:
+                        errors = exc.messages
+                    except OSError:
+                        errors = ["Image storage is unavailable. No images were added."]
+                else:
+                    errors = [str(error) for group in upload_form.errors.values() for error in group]
+            elif action == "upload_documents":
+                document_upload_form = RecordingDocumentUploadForm(request.POST, request.FILES)
+                if document_upload_form.is_valid():
+                    try:
+                        save_documents(recording, document_upload_form.cleaned_data["documents"])
+                    except ValidationError as exc:
+                        errors = exc.messages
+                    except OSError:
+                        errors = ["Media storage is unavailable. No documents were added."]
+                else:
+                    errors = [str(error) for group in document_upload_form.errors.values() for error in group]
+            elif action == "remove":
                 try:
-                    save_images(recording, upload_form.cleaned_data["images"])
-                except ValidationError as exc:
-                    errors = exc.messages
-                except OSError:
-                    errors = ["Image storage is unavailable. No images were added."]
-            else:
-                errors = [str(error) for group in upload_form.errors.values() for error in group]
-        elif action == "upload_documents":
-            document_upload_form = RecordingDocumentUploadForm(request.POST, request.FILES)
-            if document_upload_form.is_valid():
+                    image = get_object_or_404(RecordingImage, pk=request.POST.get("image_id"), recording=recording)
+                except (ValidationError, ValueError):
+                    raise Http404 from None
+                image.delete()
+            elif action == "remove_document":
                 try:
-                    save_documents(recording, document_upload_form.cleaned_data["documents"])
-                except ValidationError as exc:
-                    errors = exc.messages
-                except OSError:
-                    errors = ["Media storage is unavailable. No documents were added."]
+                    document = get_object_or_404(
+                        RecordingDocument, pk=request.POST.get("document_id"), recording=recording,
+                    )
+                except (ValidationError, ValueError):
+                    raise Http404 from None
+                document.delete()
             else:
-                errors = [str(error) for group in document_upload_form.errors.values() for error in group]
-        elif action == "remove":
-            try:
-                image = get_object_or_404(RecordingImage, pk=request.POST.get("image_id"), recording=recording)
-            except (ValidationError, ValueError):
-                raise Http404 from None
-            image.delete()
-        elif action == "remove_document":
-            try:
-                document = get_object_or_404(
-                    RecordingDocument, pk=request.POST.get("document_id"), recording=recording,
-                )
-            except (ValidationError, ValueError):
-                raise Http404 from None
-            document.delete()
-        else:
-            errors = ["Choose an attachment action."]
+                errors = ["Choose an attachment action."]
         recording._prefetched_objects_cache.pop("images", None)
         recording._prefetched_objects_cache.pop("documents", None)
         if not errors:

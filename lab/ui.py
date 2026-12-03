@@ -952,7 +952,6 @@ def build_experiments_table(
             "lab:edit_experiment",
             args=[experiment.project_id, experiment.pk],
         )
-
         if return_url:
             edit_url = f"{edit_url}?{urlencode({'return_url': return_url})}"
 
@@ -1118,6 +1117,10 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
             "lab:edit_recording",
             args=[recording.experiment.project_id, recording.experiment_id, recording.pk],
         )
+        history_url = reverse(
+            "lab:recording_history",
+            args=[recording.experiment.project_id, recording.experiment_id, recording.pk],
+        )
         animal_children = (
             recording_animal_children(
                 recording, leading_specs, genetics_specs, display_fields, trailing_specs,
@@ -1144,6 +1147,7 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
                         "class": "action-cell",
                         "actions": [
                             {"value": "See in Experiment", "url": selected_recording_url(recording)},
+                            {"value": "History", "url": history_url},
                             *([{"value": "Edit", "url": edit_url}] if can_modify else []),
                             {"value": "Share", "url": reverse("lab:create_recording_share", args=[recording.pk]), "share": True},
                             *recording_attachment_actions(recording, counts),
@@ -1236,6 +1240,10 @@ def build_recordings_table(
                 recording.pk,
             ],
         )
+        history_url = reverse(
+            "lab:recording_history",
+            args=[recording.experiment.project_id, recording.experiment_id, recording.pk],
+        )
         animal_children = (
             recording_animal_children(
                 recording,
@@ -1283,6 +1291,7 @@ def build_recordings_table(
                     {
                         "class": "action-cell",
                         "actions": [
+                            {"value": "History", "url": history_url},
                             *([{"value": "Edit", "url": edit_url}] if can_modify else []),
                             {"value": "Share", "url": reverse("lab:create_recording_share", args=[recording.pk]), "share": True},
                             *recording_attachment_actions(recording, counts),

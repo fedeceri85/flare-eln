@@ -128,6 +128,7 @@ from .recordings import (
     recording_for_experiment_or_404,
     recording_form_draft_initial,
     recording_form_mouse_workflow_urls,
+    recording_history,
     recording_mouse_selection_redirect,
     recording_animals,
     recordings_page,

@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from ..forms import RecordingForm, normalize_choice_values
 from ..forms.recording_images import RecordingMediaUploadForm
+from ..history import build_recording_history, track_recording_changes
 from ..recording_images import (
     discard_document_files, discard_image_files, save_documents, save_images,
 )
@@ -373,6 +374,20 @@ def recording_animals(request, project_pk, experiment_pk, recording_pk):
     })
 
 
+@require_safe
+def recording_history(request, project_pk, experiment_pk, recording_pk):
+    project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
+    recording = recording_for_experiment_or_404(experiment, recording_pk)
+    return_url = safe_return_url(request, experiment_recordings_url(project, experiment))
+    return render(request, "lab/recording_history.html", {
+        "project": project,
+        "experiment": experiment,
+        "recording": recording,
+        "history_events": build_recording_history(recording),
+        "return_url": return_url,
+    })
+
+
 def recordings_page(request, project_pk, experiment_pk):
     project, experiment = experiment_for_project_or_404(
         project_pk,
@@ -693,8 +708,9 @@ def add_recording(request, project_pk, experiment_pk):
             images = []
             documents = []
             try:
-                with transaction.atomic():
+                with track_recording_changes(actor=request.user, source="web") as history:
                     recording = form.save()
+                    history.created(recording)
                     if media_form.cleaned_data["images"]:
                         images = save_images(recording, media_form.cleaned_data["images"])
                     if media_form.cleaned_data["documents"]:
@@ -776,7 +792,12 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
             return selection_redirect
 
         if form.is_valid():
-            recording = form.save()
+            with track_recording_changes(
+                actor=request.user,
+                source="web",
+                recordings=[recording],
+            ):
+                recording = form.save()
             discard_recording_form_draft(request)
             messages.success(
                 request,
@@ -835,8 +856,13 @@ def delete_selected_recordings(request, project_pk, experiment_pk):
             require_recording_modify_permission(request.user, recording)
         if request.POST.get("confirm_delete") == "yes":
             count = len(recordings)
-            for recording in recordings:
-                recording.delete()
+            with track_recording_changes(
+                actor=request.user,
+                source="web",
+                recordings=recordings,
+            ):
+                for recording in recordings:
+                    recording.delete()
             messages.success(request, f"Deleted {count} recording{'s' if count != 1 else ''}.")
             return redirect(return_url)
     return render(request, "lab/delete_selected_recordings.html", {
@@ -857,7 +883,12 @@ def delete_recording(request, project_pk, experiment_pk, recording_pk):
 
     if request.method == "POST":
         recording_pk = recording.pk
-        recording.delete()
+        with track_recording_changes(
+            actor=request.user,
+            source="web",
+            recordings=[recording],
+        ):
+            recording.delete()
         messages.success(
             request,
             f"Recording {recording_pk} was deleted successfully.",

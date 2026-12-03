@@ -1,0 +1,40 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Recording history{% endblock %}
+{% block page_title %}Recording history{% endblock %}
+{% block main_class %}container container-wide{% endblock %}
+
+{% block page_subtitle %}
+    <p>{{ project.name }} — {{ experiment.name }} · {{ recording.recording_date|date:"d/m/Y" }}</p>
+{% endblock %}
+
+{% block content %}
+<section class="bulk-section animal-history" aria-labelledby="recording-history-title">
+    <div class="page-action-bar" data-page-actions>
+        <h2 id="recording-history-title">Recording {{ recording.pk }}</h2>
+        <div class="actions"><a class="button" href="{{ return_url }}">Back to recordings</a></div>
+    </div>
+    <div class="table-card"><div class="table-scroll"><table class="data-table animal-history-table">
+        <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Changed by</th><th scope="col">Source</th><th scope="col">Changes</th></tr></thead>
+        <tbody>
+            {% for event in history_events %}
+                <tr>
+                    <td><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"j M Y, H:i" }}</time></td>
+                    <td>{{ event.action }}</td>
+                    <td>{{ event.actor }}</td>
+                    <td>{{ event.source }}</td>
+                    <td class="history-changes-cell">
+                        {% if event.changes %}
+                            <ul class="history-changes">
+                                {% for change in event.changes %}<li><strong>{{ change.label }}:</strong> {{ change.before }} <span aria-hidden="true">→</span><span class="visually-hidden"> changed to </span> {{ change.after }}</li>{% endfor %}
+                            </ul>
+                        {% else %}{{ event.summary }}{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">No recorded history for this recording.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table></div></div>
+</section>
+{% endblock %}

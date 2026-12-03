@@ -1253,6 +1253,11 @@ class HistoryEvent(models.Model):
     changes = models.JSONField(default=dict, blank=True)
     reason = models.TextField(blank=True)
     batch_id = models.UUIDField(null=True, blank=True, db_index=True)
+    animal_identities = models.ManyToManyField(
+        SharedAnimalIdentity,
+        blank=True,
+        related_name="history_events",
+    )
 
     objects = ImmutableHistoryQuerySet.as_manager()
     all_objects = models.Manager()
