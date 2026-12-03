@@ -15,6 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from ..forms import RecordingForm
 from ..animal_summary import build_animal_summary
+from ..history import build_animal_history_tables
 from ..models import (
     CrossingLine,
     Experiment,
@@ -86,7 +87,7 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
     )
     entry_tab = "individual" if len(mice) > 1 else "shared"
     active_tab = request.GET.get("mouse_editor_tab", entry_tab)
-    available_tabs = {"shared", "family", "procedures", "services"} | ({"individual"} if len(mice) > 1 else set())
+    available_tabs = {"shared", "family", "procedures", "services", "history"} | ({"individual"} if len(mice) > 1 else set())
     if active_tab not in available_tabs:
         active_tab = entry_tab
     summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab)
@@ -120,6 +121,7 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         # should send the user back after choosing a report format.
         "export_return_url": summary_url,
         "active_tab": active_tab,
+        "animal_history_tables": build_animal_history_tables(mice),
         "edit_animals_url": url_with_query_params(
             edit_url, selected_mouse=[mouse.pk for mouse in mice],
             mouse_editor_tab=active_tab, return_url=summary_url,

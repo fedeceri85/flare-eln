@@ -4,10 +4,15 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime, time
 from decimal import Decimal
+import json
 from uuid import UUID, uuid4
 
+from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
+from django.db.models import BooleanField, DateField
 from django.db.models import Q
+from django.utils.dateparse import parse_date
+from django.utils.formats import date_format
 
 from .models import HistoryEvent, Mouse, SharedAnimalIdentity
 
@@ -45,6 +50,119 @@ def snapshot_changes(before, after):
 
 def current_animal_tracker():
     return _active_animal_tracker.get()
+
+
+HISTORY_FIELD_LABELS = {
+    "mouse_id": "Animal ID",
+    "tattoo": "Local identifier",
+    "added_by": "Added by user ID",
+    "mother": "Mother Animal ID",
+    "father": "Father Animal ID",
+    "protocol": "Protocol ID",
+    "crossing_definition": "Crossing ID",
+}
+HISTORY_ACTION_LABELS = {
+    "create": "Created",
+    "update": "Updated",
+    "delete": "Deleted",
+}
+HISTORY_SOURCE_LABELS = {
+    "web": "Web interface",
+    "spreadsheet-import": "Spreadsheet import",
+    "family-maintenance": "Family maintenance",
+    "management-command": "Management command",
+    "system": "System",
+}
+
+
+def _history_field(field_name):
+    try:
+        return Mouse._meta.get_field(field_name)
+    except FieldDoesNotExist:
+        return None
+
+
+def history_field_label(field_name):
+    field = _history_field(field_name)
+    return HISTORY_FIELD_LABELS.get(
+        field_name,
+        str(field.verbose_name).capitalize() if field else field_name.replace("_", " ").capitalize(),
+    )
+
+
+def history_value(field_name, value):
+    if value is None or value == "":
+        return "—"
+    field = _history_field(field_name)
+    if isinstance(field, BooleanField):
+        return "Yes" if value else "No"
+    if isinstance(field, DateField) and isinstance(value, str):
+        parsed = parse_date(value)
+        if parsed is not None:
+            return date_format(parsed, "j M Y")
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value)
+
+
+def build_animal_history_tables(mice):
+    """Build one complete, display-ready event table per selected animal."""
+    mice = list(mice)
+    identities = {
+        identity.mouse_id: identity
+        for identity in SharedAnimalIdentity.objects.filter(
+            mouse_id__in=[mouse.pk for mouse in mice],
+        )
+    }
+    record_ids = [str(identity.pk) for identity in identities.values()]
+    events_by_record = {record_id: [] for record_id in record_ids}
+    field_order = {
+        field.name: position
+        for position, field in enumerate(Mouse._meta.concrete_fields)
+    }
+    events = HistoryEvent.objects.select_related("actor").only(
+        "record_id",
+        "occurred_at",
+        "action",
+        "source",
+        "actor",
+        "actor_name",
+        "changes",
+    ).filter(record_type="animal", record_id__in=record_ids)
+    for event in events:
+        changes = event.changes if isinstance(event.changes, dict) else {}
+        change_rows = [
+            {
+                "label": history_field_label(field_name),
+                "before": history_value(field_name, values.get("from")),
+                "after": history_value(field_name, values.get("to")),
+            }
+            for field_name, values in sorted(
+                changes.items(),
+                key=lambda item: (field_order.get(item[0], len(field_order)), item[0]),
+            )
+            if isinstance(values, dict)
+        ]
+        summary = {
+            "create": "Record created",
+            "delete": "Record deleted",
+            "update": "Record updated",
+        }.get(event.action, "Record changed")
+        events_by_record.setdefault(event.record_id, []).append({
+            "occurred_at": event.occurred_at,
+            "action": HISTORY_ACTION_LABELS.get(event.action, event.action.replace("-", " ").title()),
+            "actor": event.actor_name or (event.actor.get_username() if event.actor_id else "Unknown"),
+            "source": HISTORY_SOURCE_LABELS.get(event.source, event.source.replace("-", " ").title()),
+            "changes": change_rows,
+            "summary": summary,
+        })
+    return [
+        {
+            "mouse": mouse,
+            "events": events_by_record.get(str(identities[mouse.pk].pk), []) if mouse.pk in identities else [],
+        }
+        for mouse in mice
+    ]
 
 
 class AnimalChangeTracker:

@@ -1221,6 +1221,12 @@ input[type="checkbox"] { accent-color: var(--blue); }
 }
 .animal-tabbed #mouse-panel-services > .bulk-section { padding: 0; border: 0; box-shadow: none; }
 .animal-tabbed #mouse-panel-services > .bulk-section:last-child { margin-bottom: 0; }
+.animal-history-section + .animal-history-section { margin-top: 24px; }
+.animal-history-section > h3 { margin: 0 0 10px; }
+.animal-history-table { min-width: 760px; white-space: nowrap; }
+.animal-history-table .history-changes-cell { min-width: 300px; white-space: normal; }
+.history-changes { margin: 0; padding-left: 18px; }
+.history-changes li + li { margin-top: 4px; }
 .animal-tabbed > form + #mouse-panel-procedures { margin-bottom: 0; border-radius: 0; }
 @media (max-width: 600px) {
     .animal-tabs-navigation { gap: 8px; }
