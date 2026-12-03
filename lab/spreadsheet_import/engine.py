@@ -13,6 +13,7 @@ from ..forms.genetics import sync_mouse_structured_genetics
 from ..forms.mice import MouseEditForm, MouseForm
 from ..forms.recordings import RecordingForm, parse_recording_paths
 from ..forms.procedures import ProcedureCreateForm
+from ..history import AnimalChangeTracker
 from ..models import (
     Crossing, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine,
     ProcedureType, Protocol, Recording, RecordingField, RecordingImage, RecordingType, Species, SpreadsheetImportDraft,
@@ -491,6 +492,11 @@ def commit_import(draft_id, owner, experiment, approvals):
     preview = build_review(draft, approvals=approvals, parentage_context=parentage_context)
     if preview["errors"]:
         raise ValidationError(preview["errors"])
+    history = AnimalChangeTracker(actor=owner, source="spreadsheet-import")
+    history.watch_ids({
+        *[animal["mouse_id"] for animal in preview["animals"] if animal["existing"]],
+        *preview["parentage_updates"].keys(),
+    })
     saved, created, updated = {}, 0, 0
     for animal in preview["animals"]:
         if animal["existing"]:
@@ -529,6 +535,7 @@ def commit_import(draft_id, owner, experiment, approvals):
             mouse.full_clean()
             mouse.save()
             sync_mouse_structured_genetics(mouse, crossing, {int(k): v for k, v in animal["calls"].items()})
+            history.created(mouse)
             created += 1
         saved[animal["key"]] = mouse
     save_parent_pairs(preview["parentage_updates"])
@@ -571,4 +578,5 @@ def commit_import(draft_id, owner, experiment, approvals):
     draft.completed_at = timezone.now()
     draft.state = {**draft.state, "result": result}
     draft.save(update_fields=["completed_at", "state"])
+    history.record()
     return result

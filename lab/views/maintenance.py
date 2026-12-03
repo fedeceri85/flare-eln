@@ -48,7 +48,11 @@ def maintenance(request):
             scan['selected'] = sorted((set(scan['selected']) - page_keys) | submitted)
             request.session[SESSION_KEY] = scan
             if request.POST.get('action') == 'resolve':
-                result = resolve_missing_family_links(scan['fingerprint'], scan['selected'])
+                result = resolve_missing_family_links(
+                    scan['fingerprint'],
+                    scan['selected'],
+                    actor=request.user,
+                )
                 request.session.pop(SESSION_KEY, None)
                 messages.success(request, f"Linked {result['links']} parent relationship(s) across {result['animals']} animal(s). Choose Find matching parents again whenever more parent records are added.")
                 for warning in result['warnings']:

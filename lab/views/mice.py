@@ -24,6 +24,7 @@ from django.views.decorators.http import require_http_methods
 
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
+from ..history import current_animal_tracker, track_animal_changes
 from ..animal_summary import build_animal_recording_sections
 from ..forms import (
     ANIMAL_FORM_DRAFT_MAX_AGE,
@@ -84,8 +85,7 @@ from .common import (
 )
 
 
-@parentage_transaction
-def apply_bulk_mouse_updates(mice, form):
+def _apply_bulk_mouse_updates(mice, form):
     drafts = form.cleaned_data.get("procedure_drafts", [])
     if drafts:
         locked = list(Mouse.objects.select_for_update().filter(pk__in=[mouse.pk for mouse in mice]).order_by("pk"))
@@ -178,6 +178,16 @@ def apply_bulk_mouse_updates(mice, form):
                 Procedure.objects.create(mouse=mouse, **values)
 
 
+@parentage_transaction
+def apply_bulk_mouse_updates(mice, form, *, actor=None, source="web"):
+    renames = form.cleaned_data.get("mouse_id_renames", {})
+    renamed_mice = [mouse for mouse in mice if mouse.pk in renames]
+    with track_animal_changes(actor=actor, source=source, mice=mice) as tracker:
+        if renamed_mice:
+            tracker.watch_with_children(renamed_mice)
+        return _apply_bulk_mouse_updates(mice, form)
+
+
 def create_mouse_procedure(mouse, form):
     procedure = form.save(commit=False)
     procedure.mouse = mouse
@@ -185,8 +195,7 @@ def create_mouse_procedure(mouse, form):
     return procedure
 
 
-@parentage_transaction
-def rename_mouse_identity(mouse_pk, new_mouse_id):
+def _rename_mouse_identity(mouse_pk, new_mouse_id):
     mouse = Mouse.objects.select_for_update().get(pk=mouse_pk)
     renamed_mouse = Mouse(mouse_id=new_mouse_id)
 
@@ -228,6 +237,22 @@ def rename_mouse_identity(mouse_pk, new_mouse_id):
 
     mouse.delete()
     return renamed_mouse
+
+
+@parentage_transaction
+def rename_mouse_identity(mouse_pk, new_mouse_id, *, actor=None, source="system"):
+    active_tracker = current_animal_tracker()
+    if active_tracker is not None:
+        active_tracker.watch_with_children([Mouse.objects.get(pk=mouse_pk)])
+        return _rename_mouse_identity(mouse_pk, new_mouse_id)
+    mouse = Mouse.objects.get(pk=mouse_pk)
+    with track_animal_changes(
+        actor=actor,
+        source=source,
+        mice=[mouse],
+        include_children=True,
+    ):
+        return _rename_mouse_identity(mouse_pk, new_mouse_id)
 
 
 POSSIBLE_DUPLICATE_CONFIRM_FIELD = "confirm_possible_duplicate"
@@ -389,8 +414,7 @@ def possible_duplicate_confirmed(request, warning):
     return context == warning["confirmation_context"]
 
 
-@parentage_transaction
-def create_litter_mice(selected_protocol, form, *, added_by=None):
+def _create_litter_mice(selected_protocol, form, *, added_by=None):
     cleaned_data = form.cleaned_data
     litter_protocol = cleaned_data.get("protocol") or selected_protocol
     mice = []
@@ -439,6 +463,18 @@ def create_litter_mice(selected_protocol, form, *, added_by=None):
         *apply_parentage(parentage),
     ]))
     return mice, litter_protocol
+
+
+@parentage_transaction
+def create_litter_mice(selected_protocol, form, *, added_by=None, source="web"):
+    with track_animal_changes(actor=added_by, source=source) as tracker:
+        mice, litter_protocol = _create_litter_mice(
+            selected_protocol,
+            form,
+            added_by=added_by,
+        )
+        tracker.created(mice)
+        return mice, litter_protocol
 
 
 def mice_page(request):
@@ -544,7 +580,13 @@ def delete_mouse(request, mouse_pk):
                     locked_mouse = Mouse.objects.select_for_update().get(
                         pk=mouse_id,
                     )
-                    locked_mouse.delete()
+                    with track_animal_changes(
+                        actor=request.user,
+                        source="web",
+                        mice=[locked_mouse],
+                        include_children=True,
+                    ):
+                        locked_mouse.delete()
             except Mouse.DoesNotExist:
                 messages.error(
                     request,
@@ -747,7 +789,11 @@ def _edit_selected_mice(request, selected_protocol=None):
 
         if "preview_individual_mice" not in request.POST and form_valid:
             try:
-                apply_bulk_mouse_updates(selected_mice, form)
+                apply_bulk_mouse_updates(
+                    selected_mice,
+                    form,
+                    actor=request.user,
+                )
             except ValidationError as exc:
                 form.parentage_errors = exc.messages
                 form.add_error(None, exc)
@@ -924,8 +970,14 @@ def _delete_selected_mice(request, selected_protocol=None):
                     locked_mice = load_selected_mice(for_update=True)
                     deleted_count = len(locked_mice)
 
-                    for mouse in locked_mice:
-                        mouse.delete()
+                    with track_animal_changes(
+                        actor=request.user,
+                        source="web",
+                        mice=locked_mice,
+                        include_children=True,
+                    ):
+                        for mouse in locked_mice:
+                            mouse.delete()
             except Mouse.DoesNotExist:
                 messages.error(
                     request,

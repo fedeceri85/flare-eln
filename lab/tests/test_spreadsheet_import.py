@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import (
-    Crossing, CrossingLine, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine, Project, Protocol,
+    Crossing, CrossingLine, Experiment, GenotypeCategory, HistoryEvent, Mouse, MouseGenotype, MouseLine, Project, Protocol,
     Procedure, ProcedureType, Recording, RecordingField, RecordingType, Species, SpreadsheetImportDraft, resolve_crossing,
 )
 from .test_navigation import Markup
@@ -95,6 +95,27 @@ class SpreadsheetImportTests(TestCase):
         self.mouse.refresh_from_db()
         self.assertEqual(self.mouse.colour, "Black")
         self.assertEqual(Mouse.objects.get(pk="NEW-COLOUR").colour, "Brown and white")
+
+    def test_committed_mouse_change_records_import_actor_and_source(self):
+        draft = self.draft(
+            "Date,Animal ID,Colour\n28.04.26,OFFICIAL-1,Black\n"
+        )
+        preview = self.reviewed(draft)
+        approvals = [
+            change["token"]
+            for change in preview["changes"]
+            if change["field"] == "colour"
+        ]
+
+        commit_import(draft.pk, self.user, self.experiment, approvals)
+
+        event = HistoryEvent.objects.get(record_label="OFFICIAL-1")
+        self.assertEqual(event.source, "spreadsheet-import")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(
+            event.changes["colour"],
+            {"from": "", "to": "Black"},
+        )
 
     def test_supplied_genotyping_workbook(self):
         path = Path(__file__).resolve().parents[2] / "docs" / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"

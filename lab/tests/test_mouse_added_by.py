@@ -13,7 +13,7 @@ from django.urls import reverse
 from . import test_litters
 from ..forms import MouseForm, MouseEditForm, BulkMouseUpdateForm
 from ..management.commands.import_mice import Command
-from ..models import Mouse
+from ..models import HistoryEvent, Mouse
 from ..views.mice import rename_mouse_identity
 
 
@@ -114,8 +114,13 @@ class MouseAddedByTests(TestCase):
     def test_import_can_attribute_new_mice_explicitly_without_overwriting_on_reimport(self):
         mouse = self.import_rows(self.user.username)
         self.assertEqual(mouse.added_by_id, self.user.pk)
+        event = HistoryEvent.objects.get(record_label=mouse.pk)
+        self.assertEqual(event.action, 'create')
+        self.assertEqual(event.source, 'management-command')
+        self.assertEqual(event.actor, self.user)
         mouse = self.import_rows(self.other.username)
         self.assertEqual(mouse.added_by_id, self.user.pk)
+        self.assertEqual(HistoryEvent.objects.filter(record_label=mouse.pk).count(), 1)
 
     def test_import_without_account_keeps_unknown_and_reimport_does_not_guess_creator(self):
         mouse = self.import_rows()

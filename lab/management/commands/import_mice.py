@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from lab.history import AnimalChangeTracker
 from lab.models import Mouse, Procedure, ProcedureType, Protocol
 
 
@@ -152,6 +153,10 @@ class Command(BaseCommand):
         skipped_rows = 0
 
         with transaction.atomic():
+            history = AnimalChangeTracker(
+                actor=added_by,
+                source="management-command",
+            )
             for excel_index, row in df.iterrows():
                 excel_row_number = excel_index + header_row + 2
 
@@ -232,6 +237,7 @@ class Command(BaseCommand):
                     "custom_metadata": custom_metadata,
                 }
 
+                history.watch_ids([mouse_id])
                 mouse, created = Mouse.objects.update_or_create(
                     mouse_id=mouse_id,
                     defaults=defaults,
@@ -241,6 +247,7 @@ class Command(BaseCommand):
                     if added_by is not None:
                         mouse.added_by = added_by
                         mouse.save(update_fields=["added_by"])
+                    history.created(mouse)
                     created_mice += 1
                 else:
                     updated_mice += 1
@@ -273,6 +280,7 @@ class Command(BaseCommand):
 
                     if procedure_created:
                         created_procedures += 1
+            history.record()
 
         self.stdout.write(
             self.style.SUCCESS(

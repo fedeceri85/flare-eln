@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from ..family_maintenance import resolve_missing_family_links, scan_missing_family_links
-from ..models import Mouse, Protocol
+from ..models import HistoryEvent, Mouse, Protocol
 from ..parentage import graph_state, validate_parentage
 from ..views.maintenance import SESSION_KEY
 
@@ -48,6 +48,10 @@ class FamilyMaintenanceTests(TestCase):
         self.child.refresh_from_db()
         self.assertEqual(self.child.mother_id, self.parent.pk)
         self.assertEqual(self.child.mother_external_id, '  parent / 001  ')
+        event = HistoryEvent.objects.get(record_label=self.child.pk)
+        self.assertEqual(event.source, 'family-maintenance')
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(event.changes['mother'], {'from': None, 'to': self.parent.pk})
         self.assertNotIn(SESSION_KEY, self.client.session)
         # An old submitted form cannot repeat or change the completed operation.
         self.assertContains(self.client.post(self.url, self.payload(scan)), 'no longer current')
