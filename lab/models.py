@@ -246,6 +246,19 @@ class Crossing(models.Model):
         return self.MULTIPLE
 
 
+class MouseQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(archived_at__isnull=True)
+
+    def archived(self):
+        return self.filter(archived_at__isnull=False)
+
+
+class ActiveMouseManager(models.Manager.from_queryset(MouseQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().active()
+
+
 class Mouse(models.Model):
     date_added = models.DateField(
         default=timezone.localdate,
@@ -263,6 +276,7 @@ class Mouse(models.Model):
         related_name="added_mice",
         verbose_name="Added by",
     )
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
     mouse_id = models.CharField(max_length=100, primary_key=True)
     mother_external_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
     mother = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="maternal_offspring")
@@ -338,6 +352,9 @@ class Mouse(models.Model):
         )
     
     notes = models.TextField(blank=True)
+
+    objects = ActiveMouseManager()
+    all_objects = MouseQuerySet.as_manager()
     status = models.CharField(
         max_length=50,
         choices=STATUS_CHOICES,
@@ -350,6 +367,8 @@ class Mouse(models.Model):
     protocol = models.ForeignKey(Protocol,on_delete=models.PROTECT,null=False,blank=False,related_name="mice")
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name = "Mouse"
         verbose_name_plural = "Mice"
         indexes = [

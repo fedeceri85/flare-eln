@@ -68,6 +68,7 @@ HISTORY_FIELD_LABELS = {
     "father": "Father Animal ID",
     "protocol": "Protocol ID",
     "crossing_definition": "Crossing ID",
+    "archived_at": "Deleted at",
 }
 PROCEDURE_HISTORY_FIELD_LABELS = {
     "procedure_id": "Procedure ID",
@@ -82,6 +83,7 @@ HISTORY_ACTION_LABELS = {
     "update": "Updated",
     "delete": "Deleted",
     "cancel": "Cancelled",
+    "restore": "Restored",
 }
 HISTORY_SOURCE_LABELS = {
     "web": "Web interface",
@@ -199,6 +201,7 @@ def build_animal_history_tables(mice):
             "delete": "Record deleted",
             "update": "Record updated",
             "cancel": "Procedure cancelled",
+            "restore": "Record restored",
         }.get(event.action, "Record changed")
         events_by_mouse[mouse_id].append({
             "occurred_at": event.occurred_at,
@@ -366,6 +369,10 @@ class AnimalChangeTracker:
                 action = "create"
             elif after is None:
                 action = "delete"
+            elif not before.get("archived_at") and after.get("archived_at"):
+                action = "delete"
+            elif before.get("archived_at") and not after.get("archived_at"):
+                action = "restore"
             else:
                 action = "update"
             events.append(HistoryEvent(

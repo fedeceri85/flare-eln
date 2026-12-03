@@ -14,12 +14,13 @@ from django.core import signing
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
-from django.db.models import Model
-from django.db.models.deletion import ProtectedError
+from django.db.models import Model, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods
 
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
@@ -162,7 +163,7 @@ def _apply_bulk_mouse_updates(mice, form, procedure_history=None):
     temporary_ids = {}
     for old_id in renames:
         temporary_id = "rename-" + uuid4().hex
-        while temporary_id in renames.values() or Mouse.objects.filter(pk=temporary_id).exists():
+        while temporary_id in renames.values() or Mouse.all_objects.filter(pk=temporary_id).exists():
             temporary_id = "rename-" + uuid4().hex
         rename_mouse_identity(old_id, temporary_id)
         temporary_ids[old_id] = temporary_id
@@ -538,6 +539,7 @@ def mice_page(request):
             ),
             "edit_selected_url": edit_selected_mice_all_url(),
             "add_litter_url": reverse("lab:add_litter_all"),
+            "archived_mice_url": reverse("lab:archived_mice"),
             "has_active_filters": any(filter_values.values()),
         },
     )
@@ -585,7 +587,6 @@ def delete_mouse(request, mouse_pk):
 
             try:
                 with transaction.atomic():
-                    parentage_lock()
                     locked_mouse = Mouse.objects.select_for_update().get(
                         pk=mouse_id,
                     )
@@ -593,21 +594,13 @@ def delete_mouse(request, mouse_pk):
                         actor=request.user,
                         source="web",
                         mice=[locked_mouse],
-                        include_children=True,
                     ):
-                        locked_mouse.delete()
+                        locked_mouse.archived_at = timezone.now()
+                        locked_mouse.save(update_fields=["archived_at"])
             except Mouse.DoesNotExist:
                 messages.error(
                     request,
                     "Animal could not be found.",
-                )
-            except ProtectedError:
-                messages.error(
-                    request,
-                    (
-                        "Animal could not be deleted because another record "
-                        "still protects it."
-                    ),
                 )
             else:
                 messages.success(
@@ -677,13 +670,14 @@ def view_selected_mice(request, protocol_number, licence_reference):
     )
 
 
-def _render_animal_summary(request, mice, protocol, *, summary_url, return_url):
+def _render_animal_summary(request, mice, protocol, *, summary_url, return_url, extra_context=None):
     return render(request, "lab/animal_summary.html", {
         **animal_summary_context(
             request, mice, summary_url=summary_url, edit_url=edit_selected_mice_url(protocol),
         ),
         "selected_protocol": protocol,
         "return_url": return_url,
+        **(extra_context or {}),
     })
 
 
@@ -975,30 +969,22 @@ def _delete_selected_mice(request, selected_protocol=None):
         if form.is_valid():
             try:
                 with transaction.atomic():
-                    parentage_lock()
                     locked_mice = load_selected_mice(for_update=True)
                     deleted_count = len(locked_mice)
+                    archived_at = timezone.now()
 
                     with track_animal_changes(
                         actor=request.user,
                         source="web",
                         mice=locked_mice,
-                        include_children=True,
                     ):
                         for mouse in locked_mice:
-                            mouse.delete()
+                            mouse.archived_at = archived_at
+                            mouse.save(update_fields=["archived_at"])
             except Mouse.DoesNotExist:
                 messages.error(
                     request,
                     missing_message,
-                )
-            except ProtectedError:
-                messages.error(
-                    request,
-                    (
-                        "Selected animals could not be deleted because another "
-                        "record still protects at least one animal."
-                    ),
                 )
             else:
                 messages.success(
@@ -1265,10 +1251,72 @@ def mouse_lookup(request):
 
 @require_http_methods(["GET", "HEAD"])
 def animal_summary(request, mouse_pk):
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
-    return_url = safe_return_url(request, procedure_protocol_url(mouse.protocol))
+    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol"), pk=mouse_pk)
+    archived = mouse.archived_at is not None
+    fallback_url = reverse("lab:archived_mice") if archived else procedure_protocol_url(mouse.protocol)
+    return_url = safe_return_url(request, fallback_url)
     return _render_animal_summary(
         request, [mouse], mouse.protocol,
         summary_url=url_with_query_params(request.path, return_url=return_url),
         return_url=return_url,
+        extra_context={
+            "is_archived": archived,
+            "restore_animal_url": reverse("lab:restore_mouse", args=[mouse.pk]) if archived else "",
+        },
     )
+
+
+def archived_mice(request):
+    mice = Mouse.all_objects.archived().select_related("protocol").order_by("-archived_at", "mouse_id")
+    animal_id = request.GET.get("animal_id", "").strip()
+    local_id = request.GET.get("local_id", "").strip()
+    protocol = request.GET.get("protocol", "").strip()
+    archived_date = request.GET.get("archived_date", "").strip()
+    if animal_id:
+        mice = mice.filter(mouse_id__icontains=animal_id)
+    if local_id:
+        mice = mice.filter(tattoo__icontains=local_id)
+    if protocol:
+        mice = mice.filter(
+            Q(protocol__name__icontains=protocol)
+            | Q(protocol__licence_reference__icontains=protocol)
+            | Q(protocol__protocol_number__icontains=protocol)
+        )
+    parsed_date = parse_date(archived_date)
+    if parsed_date:
+        mice = mice.filter(archived_at__date=parsed_date)
+    paginator = Paginator(mice, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    return render(request, "lab/archived_mice.html", {
+        "page_obj": page_obj,
+        "query_string": query_params.urlencode(),
+        "filters": {
+            "animal_id": animal_id,
+            "local_id": local_id,
+            "protocol": protocol,
+            "archived_date": archived_date,
+        },
+    })
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def restore_mouse(request, mouse_pk):
+    mouse = get_object_or_404(
+        Mouse.all_objects.archived().select_related("protocol"),
+        pk=mouse_pk,
+    )
+    return_url = safe_return_url(request, reverse("lab:archived_mice"))
+    if request.method == "POST":
+        with transaction.atomic():
+            locked_mouse = Mouse.all_objects.archived().select_for_update().get(pk=mouse.pk)
+            with track_animal_changes(actor=request.user, source="web", mice=[locked_mouse]):
+                locked_mouse.archived_at = None
+                locked_mouse.save(update_fields=["archived_at"])
+        messages.success(request, f"Animal {mouse.pk} was restored.")
+        return redirect(return_url)
+    return render(request, "lab/restore_mouse.html", {
+        "mouse": mouse,
+        "return_url": return_url,
+    })

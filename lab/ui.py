@@ -1043,7 +1043,7 @@ def recording_animals_cell(
     if spec.get("format") != "recording_mice":
         return build_cell(recording, spec, genotype_labels=genotype_labels)
 
-    mice = list(recording.mice.all())
+    mice = list(recording.mice(manager="all_objects").all())
     if len(mice) > 1:
         secondary_action = {"value": "Summary" if expandable else "View all", "url": reverse("lab:recording_animals", args=[
             recording.experiment.project_id, recording.experiment_id, recording.pk,
@@ -1123,7 +1123,7 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
                 recording, leading_specs, genetics_specs, display_fields, trailing_specs,
                 genotype_labels=genotype_labels, include_select_cell=False,
             )
-            if recording.mice.count() > 1
+            if recording.mice(manager="all_objects").count() > 1
             else None
         )
         rows.append(
@@ -1245,7 +1245,7 @@ def build_recordings_table(
                 trailing_specs,
                 genotype_labels=genotype_labels,
             )
-            if recording.mice.count() > 1
+            if recording.mice(manager="all_objects").count() > 1
             else None
         )
         rows.append(
@@ -1459,7 +1459,7 @@ def build_cell(obj, spec, *, genotype_labels=None):
 
 def format_recording_mice_links(recording, *, genotype_labels=None):
     mice = sorted(
-        recording.mice.all(),
+        recording.mice(manager="all_objects").all(),
         key=lambda mouse: mouse.mouse_id.lower(),
     )
 
@@ -1475,15 +1475,10 @@ def format_recording_mice_links(recording, *, genotype_labels=None):
         genotype_labels = genotype_category_labels()
     animal_links = format_html_join(
         "",
-        '<div class="recording-animal">'
-        '<a class="mouse-link" href="{}"><span>{}</span>{}</a>'
-        '{}</div>',
+        '<div class="recording-animal">{}{}</div>',
         (
             (
-                reverse("lab:animal_summary", args=[mouse.pk]),
-                mouse.mouse_id,
-                recording_animal_age_badge(mouse, recording.recording_date)
-                if show_age else "",
+                format_animal_id_link(mouse, recording),
                 format_animal_genetics_line(mouse, genotype_labels)
                 if show_genetics else "",
             )
@@ -1512,7 +1507,7 @@ def format_recording_mice_links(recording, *, genotype_labels=None):
 def format_animal_expand_toggle(recording, count):
     show_age = recording.recording_type.show_animal_age
     age_summary = (
-        recording_animal_age_summary(recording.mice.all(), recording.recording_date)
+        recording_animal_age_summary(recording.mice(manager="all_objects").all(), recording.recording_date)
         if show_age
         else ""
     )
@@ -1530,11 +1525,14 @@ def format_animal_id_link(mouse, recording):
     age_badge = (
         recording_animal_age_badge(mouse, recording.recording_date) if show_age else ""
     )
+    if mouse.archived_at:
+        return format_html(
+            '<a class="mouse-link deleted-animal" href="{}"><s>{}</s> <span class="status-label">Deleted</span>{}</a>',
+            reverse("lab:animal_summary", args=[mouse.pk]), mouse.mouse_id, age_badge,
+        )
     return format_html(
         '<a class="mouse-link" href="{}"><span>{}</span>{}</a>',
-        reverse("lab:animal_summary", args=[mouse.pk]),
-        mouse.mouse_id,
-        age_badge,
+        reverse("lab:animal_summary", args=[mouse.pk]), mouse.mouse_id, age_badge,
     )
 
 
@@ -1554,7 +1552,7 @@ def recording_animal_children(
     ):
         genotype_labels = genotype_category_labels()
     mice = sorted(
-        recording.mice.all(),
+        recording.mice(manager="all_objects").all(),
         key=lambda mouse: (mouse.mouse_id.lower(), mouse.mouse_id),
     )
     for mouse in mice:
@@ -1609,7 +1607,7 @@ def format_animal_genetics_line(mouse, labels=None):
 def recording_mouse_genetics_labels(recording, attribute, *, genotype_labels=None):
     labels = []
 
-    for mouse in sorted(recording.mice.all(), key=lambda mouse: mouse.mouse_id.lower()):
+    for mouse in sorted(recording.mice(manager="all_objects").all(), key=lambda mouse: mouse.mouse_id.lower()):
         if attribute in ("genetics_genotype_display", "genetics_genotype_zygosity"):
             if genotype_labels is None:
                 genotype_labels = genotype_category_labels()

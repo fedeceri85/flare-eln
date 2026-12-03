@@ -83,6 +83,7 @@ from .mice import (
     mouse_id_preview,
     mouse_lookup,
     animal_summary,
+    archived_mice,
     view_selected_mice,
     possible_duplicate_confirmed,
     possible_duplicate_mouse_warning,
@@ -90,6 +91,7 @@ from .mice import (
     protocol_assignment_message,
     rename_mouse,
     rename_mouse_identity,
+    restore_mouse,
 )
 
 from .procedures import (

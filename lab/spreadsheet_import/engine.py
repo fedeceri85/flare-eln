@@ -321,14 +321,14 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                     reserved_identities.add(identity)
                     animal_id = generate_mouse_id(cleaned["date_of_birth"], cleaned["breeding_pair"], crossing, cleaned["tattoo"])
                     base, number = animal_id, 1
-                    while animal_id in reserved_ids or Mouse.objects.filter(pk=animal_id).exists():
+                    while animal_id in reserved_ids or Mouse.all_objects.filter(pk=animal_id).exists():
                         animal_id = f"{base}_{number:02d}"
                         number += 1
                 else:
                     animal_id = form.cleaned_data["mouse_id"]
                 if len(animal_id) > Mouse._meta.get_field("mouse_id").max_length:
                     raise ValidationError("The generated Animal ID exceeds 100 characters. Supply a shorter official Animal ID or shorten its component details.")
-                if animal_id.casefold() in {pk.casefold() for pk in reserved_ids} or Mouse.objects.filter(pk__iexact=animal_id).exists():
+                if animal_id.casefold() in {pk.casefold() for pk in reserved_ids} or Mouse.all_objects.filter(pk__iexact=animal_id).exists():
                     raise ValidationError(f"Animal ID {animal_id} is already in use.")
                 reserved_ids.add(animal_id)
             animal = {"key": group["key"], "identifier": group["identifier"], "rows": [r["number"] for r in group["rows"]],

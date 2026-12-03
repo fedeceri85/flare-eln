@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import (
-    BigIntegerField, DateField, F, FloatField, OuterRef,
+    BigIntegerField, DateField, F, FloatField, OuterRef, Prefetch,
     Q, Subquery, TextField, Value,
 )
 from django.db.models.fields.json import KeyTextTransform, compile_json_path
@@ -122,7 +122,10 @@ def recording_for_experiment_or_404(experiment, recording_pk):
             "owner",
             "experiment",
             "recording_type",
-        ).prefetch_related("mice", "images__storage_location"),
+        ).prefetch_related(
+            Prefetch("mice", queryset=Mouse.all_objects.all()),
+            "images__storage_location",
+        ),
         pk=recording_pk,
     )
 
@@ -354,7 +357,7 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
 def recording_animals(request, project_pk, experiment_pk, recording_pk):
     project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
     recording = recording_for_experiment_or_404(experiment, recording_pk)
-    mice = list(recording.mice.select_related(
+    mice = list(recording.mice(manager="all_objects").select_related(
         "protocol", "added_by", "crossing_definition__species",
     ).order_by("mouse_id"))
     return_url = safe_return_url(request, experiment_recordings_url(project, experiment))
@@ -382,7 +385,7 @@ def recordings_page(request, project_pk, experiment_pk):
         experiment.recordings
         .select_related("owner", "experiment", "recording_type")
         .prefetch_related(
-            "mice", "mice__crossing_definition",
+            Prefetch("mice", queryset=Mouse.all_objects.all()), "mice__crossing_definition",
             "mice__crossing_definition__crossing_lines__line",
             "mice__genotype_calls", "mice__genotype_calls__mouse_line",
         )
@@ -565,16 +568,22 @@ def select_recording_mouse(request, project_pk, experiment_pk):
         mouse.pk
         for mouse in page_obj
     }
+    archived_selected_mice = list(
+        Mouse.all_objects.archived().filter(pk__in=selected_mouse_id_values).order_by("mouse_id")
+    )
+    archived_selected_ids = {mouse.pk for mouse in archived_selected_mice}
     hidden_selected_mouse_ids = [
         mouse_id
         for mouse_id in selected_mouse_id_values
-        if mouse_id not in visible_mouse_ids
+        if mouse_id not in visible_mouse_ids and mouse_id not in archived_selected_ids
     ]
     selected_mice = []
 
     if selected_mouse_id_values:
         try:
-            selected_mice = selected_mice_for_ids(selected_mouse_id_values)
+            selected_mice = list(
+                Mouse.all_objects.filter(pk__in=selected_mouse_id_values).order_by("mouse_id")
+            )
         except Mouse.DoesNotExist:
             selected_mice = []
 
@@ -624,6 +633,7 @@ def select_recording_mouse(request, project_pk, experiment_pk):
             "return_url": return_url,
             "selected_mice": selected_mice,
             "hidden_selected_mouse_ids": hidden_selected_mouse_ids,
+            "archived_selected_mice": archived_selected_mice,
             "add_animals_url": url_with_query_params(
                 reverse("lab:add_litter_all"),
                 return_url=selected_return_url,
@@ -817,7 +827,7 @@ def delete_selected_recordings(request, project_pk, experiment_pk):
     with transaction.atomic():
         recordings = list(
             experiment.recordings.select_for_update().filter(pk__in=ids)
-            .prefetch_related("mice").order_by("-recording_date", "-recording_id")
+            .prefetch_related(Prefetch("mice", queryset=Mouse.all_objects.all())).order_by("-recording_date", "-recording_id")
         )
         if len(recordings) != len(ids):
             raise Http404("One or more selected recordings no longer belong to this experiment.")

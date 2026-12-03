@@ -272,6 +272,11 @@ urlpatterns = [
         name="mice_page",
     ),
     path(
+        "mice/archived/",
+        protected(views.archived_mice),
+        name="archived_mice",
+    ),
+    path(
         "mice/add-mouse/",
         protected(views.add_mouse),
         name="add_mouse_all",
@@ -306,6 +311,11 @@ urlpatterns = [
         "mice/<mousepk:mouse_pk>/",
         protected(views.animal_summary),
         name="animal_summary",
+    ),
+    path(
+        "mice/<mousepk:mouse_pk>/restore/",
+        protected(views.restore_mouse),
+        name="restore_mouse",
     ),
     path(
         "mice/<mousepk:mouse_pk>/edit/",

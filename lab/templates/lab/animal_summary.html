@@ -10,15 +10,22 @@
 
 {% block content %}
     {% if selected_mice %}
+    {% if is_archived %}<div class="warning-message archived-animal-banner"><strong>Deleted animal.</strong> This record is read-only and was deleted on {{ selected_mice.0.archived_at|date:"j M Y, H:i" }}.</div>{% endif %}
     <div class="animal-summary animal-tabbed" data-mouse-editor data-mouse-initial-tab="{{ active_tab }}">
         <div class="page-action-bar bulk-mouse-action-bar" role="region" aria-label="Animal summary actions" data-page-actions>
             {% include "lab/components/selected_animals_scope.html" %}
         </div>
         <div class="animal-tabs-navigation">
             {% include "lab/components/mouse_editor_tabs.html" %}
-            <a class="button button-primary" href="{{ edit_animals_url }}" data-mouse-summary-edit>Edit animals</a>
-            <button type="button" class="button button-share" data-share-url="{{ share_animals_url }}" data-share-animals>{% include "lab/components/share_icon.html" %} Share animal{% if selected_mice|length != 1 %}s{% endif %}</button>
-            <a class="button button-report" href="{{ animal_report_url }}" data-animal-report>Generate report</a>
+            {% if is_archived %}
+                <a class="button button-primary" href="{{ restore_animal_url }}?return_url={{ return_url|urlencode }}">Restore animal</a>
+            {% else %}
+                {% if edit_animals_url %}
+                <a class="button button-primary" href="{{ edit_animals_url }}" data-mouse-summary-edit>Edit animals</a>
+                {% endif %}
+                <button type="button" class="button button-share" data-share-url="{{ share_animals_url }}" data-share-animals>{% include "lab/components/share_icon.html" %} Share animal{% if selected_mice|length != 1 %}s{% endif %}</button>
+                <a class="button button-report" href="{{ animal_report_url }}" data-animal-report>Generate report</a>
+            {% endif %}
         </div>
 
         <section class="bulk-section shared-mouse-details" id="mouse-panel-shared" data-mouse-tab-panel="shared">
@@ -86,7 +93,7 @@
                             <tr>
                                 <td>{{ procedure.mouse_id }}</td><td>{{ procedure.procedure_type }}</td>
                                 <td>{{ procedure.date|date:"d/m/Y"|default:"—" }}</td><td>{{ procedure.age_display|default:"—" }}</td><td>{{ procedure.lab_member|default:"—" }}</td><td class="animal-summary-value">{{ procedure.notes|default:"—" }}</td>
-                                <td><a class="table-row-action" href="{% url 'lab:edit_mouse_procedure' procedure.mouse_id procedure.pk %}?return_url={{ summary_url|urlencode }}">Edit</a></td>
+                                <td>{% if is_archived %}—{% else %}<a class="table-row-action" href="{% url 'lab:edit_mouse_procedure' procedure.mouse_id procedure.pk %}?return_url={{ summary_url|urlencode }}">Edit</a>{% endif %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

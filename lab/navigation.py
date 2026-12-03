@@ -16,7 +16,7 @@ SECTIONS = (
     ("settings", "Settings", "settings_page"),
 )
 PAGE_TITLES = {
-    "home": "Home", "login": "Log in", "mice_page": "Animals",
+    "home": "Home", "login": "Log in", "mice_page": "Animals", "archived_mice": "Archived animals",
     "procedure_page": "Procedures", "projects_page": "Projects",
     "experiments_page": "Experiments", "recordings_page": "Recordings",
     "services_page": "Services", "reports_page": "Reports",
@@ -34,7 +34,7 @@ PAGE_TITLES = {
     "ai_settings": "AI Assistant",
     "delete_recording": "Delete recording", "delete_selected_recordings": "Delete selected recordings", "select_recording_mouse": "Select animals",
     "edit_mouse": "Edit animal", "rename_mouse": "Rename animal",
-    "delete_mouse": "Delete animal", "edit_mouse_procedure": "Edit procedure",
+    "delete_mouse": "Delete animal", "restore_mouse": "Restore animal", "edit_mouse_procedure": "Edit procedure",
     "recording_animals": "Animal summary",
     "view_selected_mice": "Animal summary",
     "animal_relatives": "Animal summary",
@@ -50,7 +50,7 @@ PRIMARY_ACTIONS = {
     "select_recording_mouse": "Add selected animals",
 }
 CONTEXTUAL_ROUTES = {
-    "animal_summary", "edit_mouse", "rename_mouse", "delete_mouse",
+    "animal_summary", "edit_mouse", "rename_mouse", "delete_mouse", "restore_mouse",
     "edit_selected_mice_all", "edit_selected_mice_licence_protocol", "edit_selected_mice",
     "edit_mouse_procedure", "experiments_page", "recordings_page",
     "edit_project", "edit_experiment", "edit_recording", "delete_recording", "delete_selected_recordings",
@@ -197,7 +197,7 @@ def build_navigation(context):
         if name == "reports_page" and context.get("selected_report") == "home_office_return":
             title = "Home Office Return"
             crumb(title)
-        elif not (name in {"mice_page", "projects_page", "services_page", "lines_crossings_page", "reports_page", "experiments_page", "recordings_page"} or action == "procedure_page"):
+        elif not (name in {"mice_page", "archived_mice", "projects_page", "services_page", "lines_crossings_page", "reports_page", "experiments_page", "recordings_page"} or action == "procedure_page"):
             crumb(title)
 
     # Keep a safe return chain's list state on matching ancestor links.

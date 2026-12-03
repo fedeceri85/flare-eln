@@ -2,7 +2,7 @@
     <p class="selected-list-label">Selected animals ({{ selected_mice|length }})</p>
     <ul class="selected-list-items" tabindex="0" role="region" aria-label="Selected Animal IDs">
         {% for mouse in selected_mice %}
-            <li class="selected-list-item">{{ mouse.mouse_id }}</li>
+            <li class="selected-list-item">{% if mouse.archived_at %}<s>{{ mouse.mouse_id }}</s> <span class="status-label">Deleted</span>{% else %}{{ mouse.mouse_id }}{% endif %}</li>
         {% endfor %}
     </ul>
 </div>

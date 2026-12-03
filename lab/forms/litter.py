@@ -306,7 +306,7 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
             )
         if any(len(mouse_id) > 100 for mouse_id in mouse_ids):
             self.add_error("mouse_id_prefix", "Animal IDs must be 100 characters or fewer.")
-        existing_ids = list(Mouse.objects.filter(pk__in=mouse_ids).values_list("pk", flat=True)[:5])
+        existing_ids = list(Mouse.all_objects.filter(pk__in=mouse_ids).values_list("pk", flat=True)[:5])
         if existing_ids:
             self.add_error("mouse_numbers", f"Animal IDs already exist: {', '.join(existing_ids)}.")
         markings = set()

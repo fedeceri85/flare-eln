@@ -199,7 +199,7 @@ class MouseRenameForm(forms.Form):
         if new_mouse_id == self.mouse.pk:
             raise forms.ValidationError("Enter a different animal ID.")
 
-        if Mouse.objects.filter(pk=new_mouse_id).exists():
+        if Mouse.all_objects.filter(pk=new_mouse_id).exists():
             raise forms.ValidationError(
                 "An animal with this ID already exists."
             )

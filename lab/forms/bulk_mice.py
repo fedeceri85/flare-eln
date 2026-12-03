@@ -426,7 +426,7 @@ class BulkMouseUpdateForm(forms.Form):
             if value and value != old_id:
                 renames[old_id] = value
         selected_ids = {mouse.pk for mouse in self.selected_mice}
-        occupied = set(Mouse.objects.exclude(pk__in=selected_ids).filter(pk__in=renames.values()).values_list("pk", flat=True))
+        occupied = set(Mouse.all_objects.exclude(pk__in=selected_ids).filter(pk__in=renames.values()).values_list("pk", flat=True))
         for row in self.identity_rows:
             value = final_ids[row["mouse_id"]]
             if value and (value in occupied or list(final_ids.values()).count(value) > 1):
@@ -453,7 +453,7 @@ class BulkMouseUpdateForm(forms.Form):
                 candidates.append((stem, (dob, pair, crossing_id, identifier, cleaned_data.get("marking_type") if cleaned_data.get("update_marking_type") else mouse.marking_type)))
         if not candidates:
             return
-        outside_keys = set(Mouse.objects.exclude(pk__in=[mouse.pk for mouse in self.selected_mice]).filter(
+        outside_keys = set(Mouse.all_objects.exclude(pk__in=[mouse.pk for mouse in self.selected_mice]).filter(
             id_status__in=[Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN],
             tattoo__in={key[3] for _, key in candidates},
         ).values_list("date_of_birth", "breeding_pair", "crossing_definition_id", "tattoo", "marking_type"))

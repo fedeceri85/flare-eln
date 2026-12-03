@@ -35,12 +35,12 @@ def view_selected_mice_all(request):
 
 @require_safe
 def animal_relatives(request, mouse_pk):
-    mouse = get_object_or_404(Mouse, pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.all_objects, pk=mouse_pk)
     return_url = safe_return_url(request, reverse("lab:animal_summary", args=[mouse.pk]))
     relation = request.GET.get("relation", "parents")
     if relation == "parents":
         ids = list(dict.fromkeys(pk for pk in (mouse.mother_id, mouse.father_id) if pk))
-        by_id = {m.pk: m for m in Mouse.objects.filter(pk__in=ids).select_related("protocol")}
+        by_id = {m.pk: m for m in Mouse.all_objects.filter(pk__in=ids).select_related("protocol")}
         mice = [by_id[pk] for pk in ids if pk in by_id]
     elif relation == "offspring":
         query = Q(mother_id=mouse.pk) | Q(father_id=mouse.pk)
@@ -56,7 +56,7 @@ def animal_relatives(request, mouse_pk):
                 query &= Q(**{f"{other}_id": identity[1]})
             else:
                 query &= Q(**{f"{other}_id__isnull": True, f"{other}_external_id": identity[1] if identity[0] == "external" else ""})
-        mice = list(Mouse.objects.filter(query).select_related("protocol").order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id"))
+        mice = list(Mouse.all_objects.filter(query).select_related("protocol").order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id"))
     else:
         raise Http404("Unknown family relationship.")
     return render_combined(request, mice, return_url)
@@ -74,7 +74,14 @@ def render_family_fragment(request, template, context):
 @require_safe
 def family_fragment(request):
     try:
-        mice = selected_mice_for_ids(selected_mouse_ids(request))
+        mouse_ids = selected_mouse_ids(request)
+        if request.GET.get("include_archived") == "1":
+            by_id = {mouse.pk: mouse for mouse in Mouse.all_objects.filter(pk__in=mouse_ids)}
+            if len(by_id) != len(mouse_ids):
+                raise Mouse.DoesNotExist
+            mice = [by_id[mouse_id] for mouse_id in mouse_ids]
+        else:
+            mice = selected_mice_for_ids(mouse_ids)
     except Mouse.DoesNotExist:
         raise Http404("One or more selected animals no longer exist.")
     return_url = safe_return_url(request, reverse("lab:mice_page"))

@@ -2,11 +2,11 @@
 
 from datetime import date
 
-from django.db.models import F
+from django.db.models import F, Prefetch
 from django.urls import reverse
 
 from .forms import BulkMouseUpdateForm
-from .models import Procedure, Recording, format_postnatal_age, genotype_category_labels
+from .models import Mouse, Procedure, Recording, format_postnatal_age, genotype_category_labels
 from .ui import build_animal_recording_table, format_value, recording_attachment_counts
 
 
@@ -21,7 +21,7 @@ def build_animal_recording_sections(mice, user=None):
         Recording.objects.filter(mice__in=mice).distinct()
         .select_related("experiment__project", "recording_type")
         .prefetch_related(
-            "mice", "recording_type__fields",
+            Prefetch("mice", queryset=Mouse.all_objects.all()), "recording_type__fields",
             "mice__crossing_definition", "mice__crossing_definition__crossing_lines__line",
             "mice__genotype_calls", "mice__genotype_calls__mouse_line",
         )

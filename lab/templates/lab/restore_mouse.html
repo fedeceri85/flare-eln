@@ -1,0 +1,14 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Restore animal {{ mouse.mouse_id }}{% endblock %}
+{% block page_title %}Restore animal{% endblock %}
+{% block main_class %}container container-narrow{% endblock %}
+{% block page_subtitle %}<p>Restore {{ mouse.mouse_id }} to normal use without changing its biological status.</p>{% endblock %}
+
+{% block content %}
+<form method="post" class="form-card">
+    {% csrf_token %}<input type="hidden" name="return_url" value="{{ return_url }}">
+    <p>The animal, its procedures and its existing relationships will become active again.</p>
+    <div class="actions"><button class="button button-primary" type="submit">Restore animal</button><a class="button" href="{{ return_url }}">Cancel</a></div>
+</form>
+{% endblock %}

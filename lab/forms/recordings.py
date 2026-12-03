@@ -158,8 +158,14 @@ class RecordingForm(forms.Form):
         self.recording_type = self.experiment.recording_type
         self.dynamic_fields = []
         initial_recording = self.instance
+        self.existing_mouse_ids = set()
+        if initial_recording is not None and initial_recording.pk:
+            self.existing_mouse_ids = set(
+                initial_recording.mice(manager="all_objects").values_list("pk", flat=True)
+            )
         self.mouse_queryset = (
-            Mouse.objects
+            Mouse.all_objects
+            .filter(Q(archived_at__isnull=True) | Q(pk__in=self.existing_mouse_ids))
             .select_related("crossing_definition")
             .order_by("mouse_id")
         )
@@ -168,7 +174,7 @@ class RecordingForm(forms.Form):
         initial_mouse_ids = []
 
         if initial_recording is not None and not self.is_bound:
-            mouse_ids = initial_recording.mice.order_by(
+            mouse_ids = initial_recording.mice(manager="all_objects").order_by(
                 "mouse_id"
             ).values_list(
                 "mouse_id",
@@ -299,7 +305,10 @@ class RecordingForm(forms.Form):
         if not mouse_ids:
             return []
 
-        mice = Mouse.objects.filter(pk__in=mouse_ids)
+        mice = Mouse.all_objects.filter(
+            Q(archived_at__isnull=True) | Q(pk__in=self.existing_mouse_ids),
+            pk__in=mouse_ids,
+        )
         mice_by_id = {
             mouse.pk: mouse
             for mouse in mice

@@ -11,7 +11,7 @@
         {% else %}
             All animals.
         {% endif %}
-        This action permanently deletes the selected animals.
+        This removes the selected animals from normal use while retaining their scientific records.
     </p>
 {% endblock %}
 
@@ -33,12 +33,12 @@
     <div class="warning-message">
         <p>
             {{ procedure_count }} procedure{{ procedure_count|pluralize }}
-            will be deleted with these animals.
+            will be retained with these animals.
         </p>
 
         {% if recording_count %}
             <p>
-                Associated recording links will be removed.
+                Associated recording links will be retained.
                 {{ recording_count }}
                 recording{{ recording_count|pluralize }} will remain in the
                 database.

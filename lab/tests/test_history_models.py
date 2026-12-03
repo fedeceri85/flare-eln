@@ -157,3 +157,38 @@ class ProcedureCancellationMigrationTests(TransactionTestCase):
         self.assertIsNone(procedure.cancelled_by_id)
         self.assertEqual(procedure.cancellation_reason, "")
         self.assertFalse(apps.get_model("lab", "HistoryEvent").objects.exists())
+
+
+class MouseArchivalMigrationTests(TransactionTestCase):
+    migrate_from = [("lab", "0081_procedure_cancellation")]
+    migrate_to = [("lab", "0082_mouse_archival")]
+
+    def setUp(self):
+        super().setUp()
+        self.executor = MigrationExecutor(connection)
+        self.latest = self.executor.loader.graph.leaf_nodes()
+        self.executor.migrate(self.migrate_from)
+        old_apps = self.executor.loader.project_state(self.migrate_from).apps
+        protocol = old_apps.get_model("lab", "Protocol").objects.create(
+            protocol_number=985,
+            licence_reference="MOUSE-ARCHIVAL-MIGRATION",
+            name="Mouse archival migration",
+        )
+        self.mouse_id = old_apps.get_model("lab", "Mouse").objects.create(
+            mouse_id="MOUSE-ARCHIVAL-MIGRATION-1",
+            protocol=protocol,
+        ).pk
+
+    def tearDown(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.latest)
+        super().tearDown()
+
+    def test_existing_mice_remain_active_without_synthetic_history(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.migrate_to)
+        apps = self.executor.loader.project_state(self.migrate_to).apps
+        mouse = apps.get_model("lab", "Mouse").objects.get(pk=self.mouse_id)
+
+        self.assertIsNone(mouse.archived_at)
+        self.assertFalse(apps.get_model("lab", "HistoryEvent").objects.exists())
