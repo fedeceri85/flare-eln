@@ -1170,6 +1170,70 @@ class SharedAnimalIdentity(models.Model):
     )
 
 
+class ImmutableHistoryQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise TypeError("History events are append-only.")
+
+    def delete(self):
+        raise TypeError("History events are append-only.")
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise TypeError("History events are append-only.")
+
+
+class HistoryEvent(models.Model):
+    """Immutable record history; capture and presentation are separate concerns."""
+
+    record_type = models.SlugField(max_length=50)
+    record_id = models.CharField(max_length=255)
+    record_label = models.CharField(max_length=255, blank=True)
+    action = models.SlugField(max_length=50)
+    source = models.SlugField(max_length=50)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="history_events",
+    )
+    actor_name = models.CharField(max_length=150, blank=True)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    changes = models.JSONField(default=dict, blank=True)
+    reason = models.TextField(blank=True)
+    batch_id = models.UUIDField(null=True, blank=True, db_index=True)
+
+    objects = ImmutableHistoryQuerySet.as_manager()
+    all_objects = models.Manager()
+
+    class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
+        ordering = ["-occurred_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["record_type", "record_id", "-occurred_at"],
+                name="history_record_time_idx",
+            ),
+            models.Index(
+                fields=["actor", "-occurred_at"],
+                name="history_actor_time_idx",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise TypeError("History events are append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise TypeError("History events are append-only.")
+
+    def __str__(self):
+        return f"{self.record_type} {self.record_id}: {self.action}"
+
+
 class SharedLink(models.Model):
     ANIMALS = "m"
     RECORDING = "r"
