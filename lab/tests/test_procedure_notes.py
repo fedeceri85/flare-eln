@@ -163,9 +163,13 @@ class ProcedureNotesTests(TestCase):
 
     def test_deleting_a_procedure_returns_to_the_procedures_tab(self):
         url = reverse("lab:delete_mouse_procedure", args=[self.mouse.pk, self.procedure.pk])
-        response = self.client.post(url, {"return_url": ""}, follow=True)
+        response = self.client.post(url, {
+            "return_url": "",
+            "cancellation_reason": "Entered in error",
+        }, follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Procedure.objects.filter(pk=self.procedure.pk).exists())
+        self.assertTrue(Procedure.all_objects.filter(pk=self.procedure.pk).exists())
         self.assertIn("mouse_editor_tab=procedures", response.redirect_chain[0][0])
         html = Markup(response.content.decode())
         self.assertEqual(

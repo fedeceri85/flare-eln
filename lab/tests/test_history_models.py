@@ -113,3 +113,47 @@ class HistoryIdentityMigrationTests(TransactionTestCase):
         self.assertEqual(identities["SHARED"], self.existing_identity_id)
         self.assertNotEqual(identities["UNSHARED"], self.existing_identity_id)
         self.assertFalse(HistoryEvent.objects.exists())
+
+
+class ProcedureCancellationMigrationTests(TransactionTestCase):
+    migrate_from = [("lab", "0080_historyevent")]
+    migrate_to = [("lab", "0081_procedure_cancellation")]
+
+    def setUp(self):
+        super().setUp()
+        self.executor = MigrationExecutor(connection)
+        self.latest = self.executor.loader.graph.leaf_nodes()
+        self.executor.migrate(self.migrate_from)
+        old_apps = self.executor.loader.project_state(self.migrate_from).apps
+        protocol = old_apps.get_model("lab", "Protocol").objects.create(
+            protocol_number=983,
+            licence_reference="PROCEDURE-CANCELLATION-MIGRATION",
+            name="Procedure cancellation migration",
+        )
+        mouse = old_apps.get_model("lab", "Mouse").objects.create(
+            mouse_id="PROCEDURE-CANCELLATION-MIGRATION-1",
+            protocol=protocol,
+        )
+        procedure_type = old_apps.get_model("lab", "ProcedureType").objects.create(
+            name="Existing procedure",
+        )
+        self.procedure_id = old_apps.get_model("lab", "Procedure").objects.create(
+            mouse=mouse,
+            procedure_type=procedure_type,
+        ).pk
+
+    def tearDown(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.latest)
+        super().tearDown()
+
+    def test_existing_procedures_remain_active_without_synthetic_history(self):
+        self.executor.loader.build_graph()
+        self.executor.migrate(self.migrate_to)
+        apps = self.executor.loader.project_state(self.migrate_to).apps
+        procedure = apps.get_model("lab", "Procedure").objects.get(pk=self.procedure_id)
+
+        self.assertIsNone(procedure.cancelled_at)
+        self.assertIsNone(procedure.cancelled_by_id)
+        self.assertEqual(procedure.cancellation_reason, "")
+        self.assertFalse(apps.get_model("lab", "HistoryEvent").objects.exists())

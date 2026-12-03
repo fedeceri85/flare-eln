@@ -93,6 +93,7 @@ from .mice import (
 )
 
 from .procedures import (
+    cancel_mouse_procedure,
     delete_mouse_procedure,
     edit_mouse_procedure,
     procedure_page,

@@ -51,6 +51,7 @@ from .mice import (
 from .procedures import (
     BaseProcedureForm,
     ProcedureCreateForm,
+    ProcedureCancellationForm,
     ProcedureEditForm,
     BulkProcedureCreateForm,
     ExistingProcedureBulkForm,
@@ -98,6 +99,7 @@ __all__ = [
     "MouseRenameForm",
     "MouseStructuredGeneticsMixin",
     "ProcedureCreateForm",
+    "ProcedureCancellationForm",
     "ProcedureEditForm",
     "ProjectForm",
     "RecordingForm",

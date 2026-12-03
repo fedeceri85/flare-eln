@@ -1,5 +1,5 @@
 <section class="procedure-editor" data-existing-procedure-section>
-    <p class="bulk-help">Select the exact records to edit or delete. Shift-click a checkbox to select a range. These changes are saved separately.</p>
+    <p class="bulk-help">Select the exact records to edit or cancel. Shift-click a checkbox to select a range. These changes are saved separately.</p>
     <noscript><p>This table is read-only without JavaScript. Use an Edit link to change an individual procedure.</p></noscript>
     <form method="post" data-existing-procedure-editor>
         {% csrf_token %}
@@ -20,7 +20,7 @@
                         {% ifchanged row.record.mouse_id %}<tr><th colspan="7">Animal {{ row.record.mouse_id }}</th></tr>{% endifchanged %}
                         <tr>
                             <td hidden data-procedure-js-only>
-                                <input type="hidden" name="existing_procedures-delete_snapshot_{{ row.record.pk }}" value="{{ row.delete_snapshot }}">
+                                <input type="hidden" name="existing_procedures-cancel_snapshot_{{ row.record.pk }}" value="{{ row.cancel_snapshot }}">
                                 <input type="checkbox" data-procedure-row-checkbox name="{{ existing_procedure_form.selected_procedures.html_name }}" value="{{ row.record.pk }}" aria-label="Select {{ row.record.procedure_type }} ({{ row.record.date|date:'d/m/Y'|default:'undated' }}) for animal {{ row.record.mouse_id }}" {% if row.selected %}checked{% endif %}></td>
                             <td>{{ row.record.mouse_id }}</td><td>{{ row.record.procedure_type }}</td>
                             <td>{{ row.record.date|date:"d/m/Y"|default:"—" }}</td><td>{{ row.record.lab_member|default:"—" }}</td><td class="animal-summary-value">{{ row.record.notes|default:"—" }}</td>
@@ -44,7 +44,13 @@
                     <button class="button" type="submit" name="existing_procedure_action" value="preview">Preview procedure changes</button>
                     <button class="button button-primary" type="submit" name="existing_procedure_action" value="save" data-procedure-save {% if not procedure_preview %}disabled hidden{% endif %}>Save procedure changes</button>
                     <button class="button" type="button" data-procedure-cancel {% if not procedure_preview %}hidden{% endif %}>Cancel</button>
-                    <button class="button button-danger" type="submit" name="existing_procedure_action" value="delete" formnovalidate data-procedure-delete>Delete selected procedures</button>
+                    <button class="button button-danger" type="submit" name="existing_procedure_action" value="cancel" formnovalidate data-procedure-cancel-records>Cancel selected procedures</button>
+                </div>
+                <div class="field-group procedure-cancellation-reason">
+                    {{ existing_procedure_form.cancellation_reason.label_tag }}
+                    {{ existing_procedure_form.cancellation_reason }}
+                    {{ existing_procedure_form.cancellation_reason.errors }}
+                    <p class="help-text">Required when cancelling selected procedure records.</p>
                 </div>
             </fieldset>
         {% else %}<p>No existing procedures belong to the selected animals.</p>{% endif %}

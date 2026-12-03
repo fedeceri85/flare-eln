@@ -7,7 +7,7 @@
         const all = form.querySelector('[data-procedure-select-all]');
         const save = form.querySelector('[data-procedure-save]');
         const cancel = form.querySelector('[data-procedure-cancel]');
-        const deleteButton = form.querySelector('[data-procedure-delete]');
+        const cancelRecordsButton = form.querySelector('[data-procedure-cancel-records]');
         const confirmations = [save].filter(Boolean);
         const snapshot = form.querySelector('[name="existing_procedures-snapshot"]');
         const status = form.querySelector('[data-procedure-status]');
@@ -18,7 +18,7 @@
             const selected = rows.filter(row => row.checked).length;
             const counter = form.querySelector('[data-procedure-selection-count]');
             if (counter) counter.textContent = `${selected} records selected`;
-            if (deleteButton) deleteButton.disabled = selected === 0 || pending;
+            if (cancelRecordsButton) cancelRecordsButton.disabled = selected === 0 || pending;
             if (all) {
                 all.checked = rows.length > 0 && selected === rows.length;
                 all.indeterminate = selected > 0 && selected < rows.length;
@@ -62,22 +62,24 @@
             if (pending || saving || form.dataset.procedureBusy === 'true') return;
             const action = event.submitter?.value || 'preview';
             if (action === 'save' && !snapshot.value) return;
-            if (action === 'delete') {
+            if (action === 'cancel') {
                 const selected = rows.filter(row => row.checked).length;
-                if (!selected) { status.textContent = 'Select at least one procedure to delete.'; return; }
-                if (!window.confirm(`Delete ${selected} selected procedure records and their notes? This cannot be undone.`)) return;
+                const reason = form.querySelector('[name="existing_procedures-cancellation_reason"]')?.value.trim();
+                if (!selected) { status.textContent = 'Select at least one procedure to cancel.'; return; }
+                if (!reason) { status.textContent = 'Enter a cancellation reason.'; return; }
+                if (!window.confirm(`Cancel ${selected} selected procedure records? Their history will be retained.`)) return;
             }
             const data = new FormData(form);
             data.set('existing_procedure_action', action);
-            if (action === 'delete') data.set('existing_procedures-confirm_delete', '1');
+            if (action === 'cancel') data.set('existing_procedures-confirm_cancel', '1');
             const submittedRevision = revision;
             pending = true;
             form.dataset.procedureBusy = 'true';
-            saving = ['save', 'delete'].includes(action);
+            saving = ['save', 'cancel'].includes(action);
             const disabledStates = [...form.elements].map(element => [element, element.disabled]);
             if (saving) disabledStates.forEach(([element]) => { element.disabled = true; });
             form.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = true; });
-            status.textContent = action === 'delete' ? 'Deleting selected procedures…' : saving ? 'Saving procedure changes…' : 'Preparing preview…';
+            status.textContent = action === 'cancel' ? 'Cancelling selected procedures…' : saving ? 'Saving procedure changes…' : 'Preparing preview…';
             try {
                 const response = await fetch(window.location.href, {
                     method: 'POST', body: data, credentials: 'same-origin',

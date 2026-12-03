@@ -104,15 +104,17 @@
                 <section class="animal-history-section" data-animal-history="{{ history_table.mouse.pk }}" aria-labelledby="animal-history-title-{{ forloop.counter }}">
                     <h3 id="animal-history-title-{{ forloop.counter }}">Animal {{ history_table.mouse.mouse_id }}</h3>
                     <div class="table-card"><div class="table-scroll"><table class="data-table animal-history-table">
-                        <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Changed by</th><th scope="col">Source</th><th scope="col">Changes</th></tr></thead>
+                        <thead><tr><th scope="col">When</th><th scope="col">Record</th><th scope="col">Action</th><th scope="col">Changed by</th><th scope="col">Source</th><th scope="col">Changes</th></tr></thead>
                         <tbody>
                             {% for event in history_table.events %}
                                 <tr>
                                     <td><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"j M Y, H:i" }}</time></td>
+                                    <td>{{ event.record }}</td>
                                     <td>{{ event.action }}</td>
                                     <td>{{ event.actor }}</td>
                                     <td>{{ event.source }}</td>
                                     <td class="history-changes-cell">
+                                        {% if event.reason %}<p><strong>Reason:</strong> {{ event.reason }}</p>{% endif %}
                                         {% if event.changes %}
                                             <ul class="history-changes">
                                                 {% for change in event.changes %}<li><strong>{{ change.label }}:</strong> {{ change.before }} <span aria-hidden="true">→</span><span class="visually-hidden"> changed to </span> {{ change.after }}</li>{% endfor %}
@@ -121,7 +123,7 @@
                                     </td>
                                 </tr>
                             {% empty %}
-                                <tr><td colspan="5">No recorded history for this animal.</td></tr>
+                                <tr><td colspan="6">No recorded history for this animal.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table></div></div>

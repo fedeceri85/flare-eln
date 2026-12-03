@@ -78,6 +78,19 @@ class ProcedureEditForm(BaseProcedureForm):
         }
 
 
+class ProcedureCancellationForm(forms.Form):
+    cancellation_reason = forms.CharField(
+        label="Cancellation reason",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def clean_cancellation_reason(self):
+        reason = self.cleaned_data["cancellation_reason"].strip()
+        if not reason:
+            raise forms.ValidationError("Explain why this procedure record is being cancelled.")
+        return reason
+
+
 class BulkProcedureCreateForm(BaseProcedureForm):
     def __init__(self, *args, **kwargs):
         kwargs["prefix"] = "new_procedure"
@@ -126,15 +139,21 @@ class ExistingProcedureBulkForm(forms.Form):
     lab_member = forms.CharField(required=False, max_length=100)
     update_notes = forms.BooleanField(required=False, label="Update notes")
     notes = forms.CharField(required=False, label="Notes", widget=forms.Textarea(attrs={"rows": 2}))
+    cancellation_reason = forms.CharField(
+        required=False,
+        label="Cancellation reason",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
     editable_fields = ("procedure_type", "date", "lab_member", "notes")
 
-    def __init__(self, *args, procedures, deleting=False, **kwargs):
-        self.deleting = deleting
+    def __init__(self, *args, procedures, cancelling=False, **kwargs):
+        self.cancelling = cancelling
         kwargs["prefix"] = "existing_procedures"
         super().__init__(*args, **kwargs)
         self.fields["selected_procedures"].queryset = procedures
         for name in self.editable_fields:
-            self.fields[name].disabled = deleting or not (self.is_bound and self.data.get(self.add_prefix(f"update_{name}")))
+            self.fields[name].disabled = cancelling or not (self.is_bound and self.data.get(self.add_prefix(f"update_{name}")))
+        self.fields["cancellation_reason"].required = cancelling
 
     @property
     def update_fields(self):
@@ -142,7 +161,11 @@ class ExistingProcedureBulkForm(forms.Form):
 
     def clean(self):
         data = super().clean()
-        if self.deleting:
+        if self.cancelling:
+            reason = (data.get("cancellation_reason") or "").strip()
+            if not reason:
+                self.add_error("cancellation_reason", "Explain why these procedure records are being cancelled.")
+            data["cancellation_reason"] = reason
             return data
         if not any(data.get(f"update_{name}") for name in self.editable_fields):
             raise forms.ValidationError("Choose at least one field to update.")

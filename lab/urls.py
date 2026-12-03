@@ -328,6 +328,11 @@ urlpatterns = [
         name="edit_mouse_procedure",
     ),
     path(
+        "mice/<mousepk:mouse_pk>/procedures/<int:procedure_pk>/cancel/",
+        protected(views.cancel_mouse_procedure),
+        name="cancel_mouse_procedure",
+    ),
+    path(
         "mice/<mousepk:mouse_pk>/procedures/<int:procedure_pk>/delete/",
         protected(views.delete_mouse_procedure),
         name="delete_mouse_procedure",

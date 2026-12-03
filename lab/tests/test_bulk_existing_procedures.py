@@ -7,7 +7,7 @@ from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ..models import Mouse, Procedure, ProcedureType, Protocol
+from ..models import HistoryEvent, Mouse, Procedure, ProcedureType, Protocol
 from ..procedure_bulk import SALT
 
 
@@ -239,10 +239,11 @@ class ExistingProcedureBulkTests(TestCase):
     def deletion_data(self):
         response = self.client.get(self.url, {"selected_mouse": [mouse.pk for mouse in self.mice]})
         data = {"selected_mouse": [mouse.pk for mouse in self.mice],
-                "existing_procedure_action": "delete", "existing_procedures-confirm_delete": "1",
+                "existing_procedure_action": "cancel", "existing_procedures-confirm_cancel": "1",
+                "existing_procedures-cancellation_reason": "Entered in error",
                 "existing_procedures-selected_procedures": [self.records[0].pk, self.records[2].pk]}
         for row in response.context["existing_procedure_rows"]:
-            data[f"existing_procedures-delete_snapshot_{row['record'].pk}"] = row["delete_snapshot"]
+            data[f"existing_procedures-cancel_snapshot_{row['record'].pk}"] = row["cancel_snapshot"]
         return data
 
     def test_confirmed_deletion_removes_exact_records_on_both_routes(self):
@@ -254,19 +255,29 @@ class ExistingProcedureBulkTests(TestCase):
                          "notes_action": "replace", "notes": "Wrong", "update_status": "on", "status": "Wrong"})
             response = self.post(data)
             self.assertEqual(response.status_code, 200)
-            self.assertIn("Deleted 2 procedure records", response.json()["html"])
+            self.assertIn("Cancelled 2 procedure records", response.json()["html"])
             self.assertNotIn("Preview deletion", response.json()["html"])
             self.assertEqual(set(Procedure.objects.values_list("pk", flat=True)), {self.records[1].pk, self.records[3].pk})
+            events = list(HistoryEvent.objects.filter(
+                record_type="procedure",
+                action="cancel",
+                record_id__in=[str(self.records[0].pk), str(self.records[2].pk)],
+            ).order_by("-occurred_at")[:2])
+            self.assertEqual(len(events), 2)
+            self.assertEqual(len({event.batch_id for event in events}), 1)
+            self.assertEqual({event.reason for event in events}, {"Entered in error"})
             self.assertEqual(Mouse.objects.count(), 4)
             self.assertFalse(Mouse.objects.filter(notes="Wrong").exists())
             self.assertFalse(Mouse.objects.filter(status="Wrong").exists())
-            for record in (self.records[0], self.records[2]):
-                record.save(force_insert=True)
+            Procedure.all_objects.filter(pk__in=[self.records[0].pk, self.records[2].pk]).update(
+                cancelled_at=None, cancelled_by=None, cancellation_reason="",
+            )
 
     def test_deletion_requires_confirmation_and_valid_table_tokens(self):
         data = self.deletion_data()
-        self.assertEqual(self.post({**data, "existing_procedures-confirm_delete": ""}).status_code, 400)
-        key = f"existing_procedures-delete_snapshot_{self.records[0].pk}"
+        self.assertEqual(self.post({**data, "existing_procedures-confirm_cancel": ""}).status_code, 400)
+        self.assertEqual(self.post({**data, "existing_procedures-cancellation_reason": ""}).status_code, 400)
+        key = f"existing_procedures-cancel_snapshot_{self.records[0].pk}"
         self.assertEqual(self.post({**data, key: ""}).status_code, 409)
         self.assertEqual(self.post({**data, key: "tampered"}).status_code, 409)
         update_token = self.preview(self.data())
@@ -276,7 +287,7 @@ class ExistingProcedureBulkTests(TestCase):
 
     def test_delete_table_token_cannot_authorize_updates_or_different_scope(self):
         data = self.deletion_data()
-        key = f"existing_procedures-delete_snapshot_{self.records[0].pk}"
+        key = f"existing_procedures-cancel_snapshot_{self.records[0].pk}"
         response = self.post({**self.data(), "existing_procedure_action": "save",
                               "existing_procedures-snapshot": data[key]})
         self.assertEqual(response.status_code, 409)
@@ -308,35 +319,39 @@ class ExistingProcedureBulkTests(TestCase):
 
     def test_deletion_expired_token_rejected_and_database_failure_rolls_back(self):
         data = self.deletion_data()
-        key = f"existing_procedures-delete_snapshot_{self.records[0].pk}"
+        key = f"existing_procedures-cancel_snapshot_{self.records[0].pk}"
         with patch("django.core.signing.time.time", return_value=1):
             expired = signing.dumps(signing.loads(data[key], salt=SALT), salt=SALT)
         self.assertEqual(self.post({**data, key: expired}).status_code, 409)
         from django.db.models.query import QuerySet
-        original = QuerySet.delete
-        def fail_after_delete(queryset):
-            result = original(queryset)
+        original = QuerySet.update
+        def fail_after_update(queryset, **kwargs):
+            result = original(queryset, **kwargs)
             if queryset.model is Procedure:
                 raise IntegrityError("simulated")
             return result
-        with patch.object(QuerySet, "delete", fail_after_delete):
+        with patch.object(QuerySet, "update", fail_after_update):
             self.assertEqual(self.post(data).status_code, 409)
         self.assertEqual(Procedure.objects.count(), 4)
 
-    def test_single_procedure_editor_has_separate_delete_action_and_confirmation(self):
+    def test_single_procedure_editor_has_separate_cancel_action_and_confirmation(self):
         from .test_navigation import Markup
         record = self.records[0]
         response = self.client.get(reverse("lab:edit_mouse_procedure", args=[record.mouse_id, record.pk]))
         self.assertEqual(response.status_code, 200)
         html = Markup(response.content.decode())
-        button = html.find("button", form="delete-procedure-form")
+        button = html.find("button", form="cancel-procedure-form")
         self.assertEqual(len(button), 1)
-        self.assertIn("Delete procedure", button[0].text)
-        form = html.find("form", id="delete-procedure-form")[0]
+        self.assertIn("Cancel procedure", button[0].text)
+        form = html.find("form", id="cancel-procedure-form")[0]
         self.assertFalse(form.within("form", id="primary-form"))
         self.assertIn("confirm(", form.attrs["onsubmit"])
-        response = self.client.post(form.attrs["action"], {"return_url": self.url})
+        response = self.client.post(form.attrs["action"], {
+            "return_url": self.url,
+            "cancellation_reason": "Entered in error",
+        })
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Procedure.objects.filter(pk=record.pk).exists())
+        self.assertTrue(Procedure.all_objects.filter(pk=record.pk).exists())
         self.assertEqual(Procedure.objects.count(), 3)
         self.assertTrue(Mouse.objects.filter(pk=record.mouse_id).exists())

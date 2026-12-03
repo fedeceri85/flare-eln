@@ -708,6 +708,19 @@ class ProcedureType(models.Model):
         return self.name
 
 
+class ProcedureQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(cancelled_at__isnull=True)
+
+    def cancelled(self):
+        return self.filter(cancelled_at__isnull=False)
+
+
+class ActiveProcedureManager(models.Manager.from_queryset(ProcedureQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().active()
+
+
 class Procedure(models.Model):
     procedure_id = models.AutoField(primary_key=True)
 
@@ -727,6 +740,24 @@ class Procedure(models.Model):
     )
 
     notes = models.TextField(blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="cancelled_procedures",
+    )
+    cancellation_reason = models.TextField(blank=True, editable=False)
+
+    objects = ActiveProcedureManager()
+    all_objects = ProcedureQuerySet.as_manager()
+
+    class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
+
     def __str__(self):
         return f"{self.mouse} - {self.procedure_type}"
 

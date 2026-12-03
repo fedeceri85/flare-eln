@@ -11,7 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from ..forms import ProcedureEditForm
+from ..forms import ProcedureCancellationForm, ProcedureEditForm
+from ..history import track_procedure_changes
 from ..models import (
     Mouse,
     Procedure,
@@ -119,7 +120,10 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
 
     procedure_types = (
         ProcedureType.objects
-        .filter(procedures__mouse__in=mice)
+        .filter(
+            procedures__mouse__in=mice,
+            procedures__cancelled_at__isnull=True,
+        )
         .distinct()
         .order_by("name")
     )
@@ -196,12 +200,18 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
     cancel_url = f"{edit_mouse_url}?{urlencode({'return_url': return_url, 'mouse_editor_tab': 'procedures'})}"
 
     if request.method == "POST":
-        form = ProcedureEditForm(request.POST, instance=procedure)
-
-        if form.is_valid():
-            with transaction.atomic():
+        saved = False
+        with track_procedure_changes(
+            actor=request.user,
+            source="web",
+            procedures=[procedure],
+        ):
+            form = ProcedureEditForm(request.POST, instance=procedure)
+            if form.is_valid():
                 form.save()
+                saved = True
 
+        if saved:
             messages.success(
                 request,
                 f"Procedure was updated for animal {mouse.mouse_id}.",
@@ -217,6 +227,7 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
             "form": form,
             "mouse": mouse,
             "procedure": procedure,
+            "cancellation_form": ProcedureCancellationForm(),
             "return_url": return_url,
             "cancel_url": cancel_url,
         },
@@ -224,7 +235,7 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
 
 
 @require_POST
-def delete_mouse_procedure(request, mouse_pk, procedure_pk):
+def cancel_mouse_procedure(request, mouse_pk, procedure_pk):
     mouse = get_object_or_404(Mouse, pk=mouse_pk)
     fallback_url = (
         procedure_protocol_url(mouse.protocol)
@@ -232,21 +243,39 @@ def delete_mouse_procedure(request, mouse_pk, procedure_pk):
         else reverse("lab:procedure_page")
     )
     return_url = safe_return_url(request, fallback_url)
-    procedure = get_object_or_404(
-        Procedure,
-        pk=procedure_pk,
-        mouse=mouse,
-    )
-    procedure_name = str(procedure.procedure_type)
-
+    cancellation_form = ProcedureCancellationForm(request.POST)
+    if not cancellation_form.is_valid():
+        messages.error(request, "Enter a reason before cancelling this procedure.")
+        edit_url = reverse("lab:edit_mouse_procedure", args=[mouse.pk, procedure_pk])
+        return redirect(f"{edit_url}?{urlencode({'return_url': return_url})}")
     with transaction.atomic():
-        procedure.delete()
+        procedure = get_object_or_404(
+            Procedure.objects.select_for_update().select_related("procedure_type"),
+            pk=procedure_pk,
+            mouse=mouse,
+        )
+        reason = cancellation_form.cleaned_data["cancellation_reason"]
+        with track_procedure_changes(
+            actor=request.user,
+            source="web",
+            procedures=[procedure],
+        ) as history:
+            history.cancelled(procedure, reason)
+            procedure.cancelled_at = timezone.now()
+            procedure.cancelled_by = request.user
+            procedure.cancellation_reason = reason
+            procedure.save(update_fields=["cancelled_at", "cancelled_by", "cancellation_reason"])
+        procedure_name = str(procedure.procedure_type)
 
     messages.success(
         request,
-        f"Procedure {procedure_name} was deleted for animal {mouse.mouse_id}.",
+        f"Procedure {procedure_name} was cancelled for animal {mouse.mouse_id}.",
     )
     edit_url = reverse("lab:edit_mouse", args=[mouse.pk])
     return redirect(
         f"{edit_url}?{urlencode({'return_url': return_url, 'mouse_editor_tab': 'procedures'})}"
     )
+
+
+# Compatibility for saved links and integrations; this performs cancellation.
+delete_mouse_procedure = cancel_mouse_procedure

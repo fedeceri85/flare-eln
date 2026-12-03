@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from lab.history import AnimalChangeTracker
+from lab.history import AnimalChangeTracker, ProcedureChangeTracker
 from lab.models import Mouse, Procedure, ProcedureType, Protocol
 
 
@@ -157,6 +157,10 @@ class Command(BaseCommand):
                 actor=added_by,
                 source="management-command",
             )
+            procedure_history = ProcedureChangeTracker(
+                actor=added_by,
+                source="management-command",
+            )
             for excel_index, row in df.iterrows():
                 excel_row_number = excel_index + header_row + 2
 
@@ -275,12 +279,14 @@ class Command(BaseCommand):
                     procedure_created = False
 
                     if not Procedure.objects.filter(**procedure_values).exists():
-                        Procedure.objects.create(**procedure_values)
+                        procedure = Procedure.objects.create(**procedure_values)
+                        procedure_history.created(procedure)
                         procedure_created = True
 
                     if procedure_created:
                         created_procedures += 1
             history.record()
+            procedure_history.record()
 
         self.stdout.write(
             self.style.SUCCESS(

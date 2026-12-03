@@ -24,7 +24,7 @@ from django.views.decorators.http import require_http_methods
 
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
-from ..history import current_animal_tracker, track_animal_changes
+from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
 from ..animal_summary import build_animal_recording_sections
 from ..forms import (
     ANIMAL_FORM_DRAFT_MAX_AGE,
@@ -85,7 +85,7 @@ from .common import (
 )
 
 
-def _apply_bulk_mouse_updates(mice, form):
+def _apply_bulk_mouse_updates(mice, form, procedure_history=None):
     drafts = form.cleaned_data.get("procedure_drafts", [])
     if drafts:
         locked = list(Mouse.objects.select_for_update().filter(pk__in=[mouse.pk for mouse in mice]).order_by("pk"))
@@ -175,7 +175,9 @@ def _apply_bulk_mouse_updates(mice, form):
             raise ValidationError("One or more selected animals no longer allow regulated procedures. No changes were saved.")
         for mouse in final_mice:
             for values in drafts:
-                Procedure.objects.create(mouse=mouse, **values)
+                procedure = Procedure.objects.create(mouse=mouse, **values)
+                if procedure_history is not None:
+                    procedure_history.created(procedure)
 
 
 @parentage_transaction
@@ -183,16 +185,19 @@ def apply_bulk_mouse_updates(mice, form, *, actor=None, source="web"):
     renames = form.cleaned_data.get("mouse_id_renames", {})
     renamed_mice = [mouse for mouse in mice if mouse.pk in renames]
     with track_animal_changes(actor=actor, source=source, mice=mice) as tracker:
-        if renamed_mice:
-            tracker.watch_with_children(renamed_mice)
-        return _apply_bulk_mouse_updates(mice, form)
+        with track_procedure_changes(actor=actor, source=source) as procedure_history:
+            if renamed_mice:
+                tracker.watch_with_children(renamed_mice)
+            return _apply_bulk_mouse_updates(mice, form, procedure_history)
 
 
-def create_mouse_procedure(mouse, form):
-    procedure = form.save(commit=False)
-    procedure.mouse = mouse
-    procedure.save()
-    return procedure
+def create_mouse_procedure(mouse, form, *, actor=None, source="web"):
+    with track_procedure_changes(actor=actor, source=source) as history:
+        procedure = form.save(commit=False)
+        procedure.mouse = mouse
+        procedure.save()
+        history.created(procedure)
+        return procedure
 
 
 def _rename_mouse_identity(mouse_pk, new_mouse_id):
@@ -414,7 +419,7 @@ def possible_duplicate_confirmed(request, warning):
     return context == warning["confirmation_context"]
 
 
-def _create_litter_mice(selected_protocol, form, *, added_by=None):
+def _create_litter_mice(selected_protocol, form, *, added_by=None, procedure_history=None):
     cleaned_data = form.cleaned_data
     litter_protocol = cleaned_data.get("protocol") or selected_protocol
     mice = []
@@ -446,10 +451,12 @@ def _create_litter_mice(selected_protocol, form, *, added_by=None):
         mice.append(mouse)
 
         for procedure_values in cleaned_data.get("procedure_drafts", []):
-            Procedure.objects.create(
+            procedure = Procedure.objects.create(
                 mouse=mouse,
                 **procedure_values,
             )
+            if procedure_history is not None:
+                procedure_history.created(procedure)
 
     parentage = {
         mouse.pk: {
@@ -468,13 +475,15 @@ def _create_litter_mice(selected_protocol, form, *, added_by=None):
 @parentage_transaction
 def create_litter_mice(selected_protocol, form, *, added_by=None, source="web"):
     with track_animal_changes(actor=added_by, source=source) as tracker:
-        mice, litter_protocol = _create_litter_mice(
-            selected_protocol,
-            form,
-            added_by=added_by,
-        )
-        tracker.created(mice)
-        return mice, litter_protocol
+        with track_procedure_changes(actor=added_by, source=source) as procedure_history:
+            mice, litter_protocol = _create_litter_mice(
+                selected_protocol,
+                form,
+                added_by=added_by,
+                procedure_history=procedure_history,
+            )
+            tracker.created(mice)
+            return mice, litter_protocol
 
 
 def mice_page(request):

@@ -275,7 +275,7 @@ def apply_current_year_filter(queryset, year):
         Q(date_of_birth__year=year)
         | Q(protocol_start_date__year=year)
         | Q(cull_date__year=year)
-        | Q(procedures__date__year=year)
+        | Q(procedures__date__year=year, procedures__cancelled_at__isnull=True)
     ).distinct()
 
 
