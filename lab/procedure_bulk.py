@@ -2,6 +2,7 @@
 from datetime import date
 from urllib.parse import urlencode
 
+from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -14,6 +15,7 @@ from django.utils import timezone
 from .forms import ExistingProcedureBulkForm
 from .history import ProcedureChangeTracker
 from .models import Mouse, Procedure, ProcedureType
+from .user_display import user_display_name
 
 SALT = "lab.existing-procedure-bulk.v1"
 FIELDS = ("procedure_type_id", "date", "lab_member")
@@ -86,6 +88,13 @@ def editor_context(request, mice, protocol=None, form=None, preview=None, messag
 
 def preview_rows(form, records, updates):
     types = dict(ProcedureType.objects.values_list("pk", "name"))
+    performers = {}
+    if "performed_by_id" in updates:
+        user_ids = {record.performed_by_id for record in records} | {updates["performed_by_id"]}
+        performers = {
+            user.pk: user_display_name(user)
+            for user in get_user_model().objects.filter(pk__in=user_ids - {None})
+        }
     rows = []
     for record in records:
         changes = []
@@ -94,6 +103,9 @@ def preview_rows(form, records, updates):
             if key == "procedure_type_id":
                 before, after = types.get(before, before), types.get(after, after)
                 label = "Procedure type"
+            elif key == "performed_by_id":
+                before, after = performers.get(before), performers.get(after)
+                label = "Performed by"
             else:
                 label = form.fields[key].label or key.replace("_", " ").capitalize()
             changes.append({"label": label, "before": before, "after": after})

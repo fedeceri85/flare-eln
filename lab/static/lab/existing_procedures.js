@@ -3,6 +3,9 @@
         const form = section.querySelector('[data-existing-procedure-editor]');
         if (!form) return;
         section.querySelectorAll('[data-procedure-js-only]').forEach(element => { element.hidden = false; });
+        if (window.FlareUserPicker) window.FlareUserPicker.init(section);
+        const controls = form.querySelector('[data-procedure-controls]');
+        const singleHint = form.querySelector('[data-procedure-single-hint]');
         const rows = [...form.querySelectorAll('[data-procedure-row-checkbox]')];
         const all = form.querySelector('[data-procedure-select-all]');
         const save = form.querySelector('[data-procedure-save]');
@@ -17,7 +20,10 @@
         function count() {
             const selected = rows.filter(row => row.checked).length;
             const counter = form.querySelector('[data-procedure-selection-count]');
-            if (counter) counter.textContent = `${selected} records selected`;
+            if (counter) counter.textContent = `${selected} ${selected === 1 ? 'record' : 'records'} selected`;
+            // Bulk changes only make sense for two or more records; one record has its own Edit link.
+            if (controls) controls.hidden = selected < 2;
+            if (singleHint) singleHint.hidden = selected !== 1;
             if (cancelRecordsButton) cancelRecordsButton.disabled = selected === 0 || pending;
             if (all) {
                 all.checked = rows.length > 0 && selected === rows.length;

@@ -36,6 +36,8 @@ function makeEditor(preview = true) {
   const status = element();
   const count = element();
   const previewContainer = { cleared: false, replaceChildren() { this.cleared = true; } };
+  const controls = element({ hidden: false });
+  const singleHint = element({ hidden: true });
   const group = {
     querySelector(selector) { return selector.includes('.bulk-input') ? field : toggle; },
     querySelectorAll(selector) { return selector.includes('.bulk-input') ? [field] : [toggle]; },
@@ -48,7 +50,8 @@ function makeEditor(preview = true) {
         '[data-procedure-cancel-records]': cancelRecordsButton,
         '[name="existing_procedures-snapshot"]': snapshot, '[data-procedure-status]': status,
         '[name="existing_procedures-cancellation_reason"]': cancellationReason,
-        '[data-procedure-selection-count]': count, '[data-procedure-preview]': previewContainer })[selector];
+        '[data-procedure-selection-count]': count, '[data-procedure-preview]': previewContainer,
+        '[data-procedure-controls]': controls, '[data-procedure-single-hint]': singleHint })[selector];
     },
     querySelectorAll(selector) {
       return ({ '[data-procedure-row-checkbox]': rows, '[data-procedure-update-field]': [group],
@@ -58,7 +61,7 @@ function makeEditor(preview = true) {
   const section = { replaced: null, querySelector() { return form; }, querySelectorAll() { return []; },
     replaceWith(replacement) { this.replaced = replacement; } };
   return { section, form, rows, all, toggle, field, snapshot, save, cancel, cancelRecordsButton,
-    cancellationReason, status, count, previewContainer, previewButton };
+    cancellationReason, status, count, previewContainer, previewButton, controls, singleHint };
 }
 function fixture() {
   const ui = makeEditor();
@@ -94,6 +97,23 @@ function fixture() {
     get submitted() { return submitted; },
   };
 }
+
+test('bulk changes appear only for two or more selected records; one record gets an Edit hint', async () => {
+  const ui = fixture();
+  ui.rows.forEach(row => { row.checked = false; });
+  await ui.all.emit('change');
+  assert.equal(ui.controls.hidden, true);
+  assert.equal(ui.singleHint.hidden, true);
+  ui.rows[0].checked = true;
+  await ui.form.emit('change', { target: ui.rows[0] });
+  assert.equal(ui.count.textContent, '1 record selected');
+  assert.equal(ui.controls.hidden, true);
+  assert.equal(ui.singleHint.hidden, false);
+  ui.rows[1].checked = true;
+  await ui.form.emit('change', { target: ui.rows[1] });
+  assert.equal(ui.controls.hidden, false);
+  assert.equal(ui.singleHint.hidden, true);
+});
 
 test('select all updates count and invalidates signed preview in either direction', async () => {
   const ui = fixture();
@@ -144,7 +164,7 @@ test('successful save and inline validation replace only procedure section and i
     ui.finish(ok);
     await request;
     assert.equal(ui.section.replaced, ui.replacement.section);
-    assert.equal(ui.replacement.count.textContent, '1 records selected');
+    assert.equal(ui.replacement.count.textContent, '1 record selected');
     assert.equal(ui.primaryMouseForm.notes, 'Unsaved mouse edits');
     ui.replacement.all.checked = true;
     await ui.replacement.all.emit('change');

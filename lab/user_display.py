@@ -141,11 +141,6 @@ class UserChoiceField(forms.ModelChoiceField):
         return name if name == username else f"{name} ({username})"
 
 
-class ProcedureUserChoiceField(forms.ModelChoiceField):
-    def label_from_instance(self, user):
-        return user_initials(user)
-
-
 class UserMultipleChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, user):
         name = user_display_name(user)
@@ -163,6 +158,7 @@ class _UserPickerOptionsMixin:
             background = user_colour(user)
             foreground = tag_text_colour(background)
             option["attrs"].update({
+                "data-initials": user_initials(user),
                 "data-bg": background,
                 "data-fg": foreground,
                 "data-border": tag_border_colour(background, foreground),
@@ -178,9 +174,11 @@ class UserPickerSelectMultiple(_UserPickerOptionsMixin, forms.SelectMultiple):
     pass
 
 
-def use_user_picker(field, placeholder):
+def use_user_picker(field, placeholder, empty_label=None):
     """Render a user choice field as the searchable picker (lab/user_picker.js)."""
     multiple = isinstance(field, forms.ModelMultipleChoiceField)
+    if empty_label is not None and not multiple:
+        field.empty_label = empty_label
     widget_class = UserPickerSelectMultiple if multiple else UserPickerSelect
     field.widget = widget_class(attrs={
         "data-user-picker": "multiple" if multiple else "single",

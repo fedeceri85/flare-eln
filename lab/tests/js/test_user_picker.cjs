@@ -59,6 +59,7 @@ function fixture({multiple = true, blank = false, selected = []} = {}) {
         set(value) { select.options.forEach(o => { o.selected = o.value === value; }); },
     });
     form.appendChild(select);
+    select.form = form;
     const changes = [];
     select.addEventListener('change', () => changes.push(select.options.filter(o => o.selected).map(o => o.value)));
     const document = {
@@ -69,14 +70,16 @@ function fixture({multiple = true, blank = false, selected = []} = {}) {
         addEventListener() {},
     };
     const window = {};
-    runInNewContext(source, {document, window, Event: FakeEvent});
+    const observer = {callback: null, trigger() { this.callback && this.callback(); }};
+    class FakeMutationObserver { constructor(callback) { observer.callback = callback; } observe() {} }
+    runInNewContext(source, {document, window, Event: FakeEvent, MutationObserver: FakeMutationObserver, setTimeout});
     const wrapper = select.nextSibling;
     const [chips, input, list] = wrapper.children;
     const type = value => { input.value = value; input.emit('input'); };
     const key = name => input.emit('keydown', {key: name});
     const optionNames = () => list.children.filter(item => item.attrs.role === 'option').map(item => item.textContent);
     const chipNames = () => chips.children.filter(item => item.classList.contains('user-picker-chip')).map(item => item.children[0].textContent);
-    return {window, select, label, wrapper, chips, input, list, changes, type, key, optionNames, chipNames};
+    return {window, select, label, wrapper, chips, input, list, changes, type, key, optionNames, chipNames, observer};
 }
 
 test('hides the select, moves the label to the search input and drops browser-side required', () => {
@@ -162,4 +165,21 @@ test('enhancing twice is a no-op', () => {
     const ui = fixture();
     ui.window.FlareUserPicker.init();
     assert.equal(ui.select.parentNode.children.length, 2);
+});
+
+test('follows value changes, form reset and disabling done by other scripts', async () => {
+    const ui = fixture({multiple: false, blank: true, selected: ['1']});
+    ui.select.value = '3';
+    ui.select.emit('change');
+    assert.deepEqual(ui.chipNames(), ['José Núñez (jnunez)']);
+    ui.select.value = '';
+    ui.select.form.emit('reset');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(ui.chips.children[0].textContent, 'No owner');
+    ui.select.disabled = true;
+    ui.observer.trigger();
+    assert.equal(ui.input.disabled, true);
+    ui.type('bob');
+    ui.key('Enter');
+    assert.equal(ui.select.value, '', 'a disabled picker must not change the value');
 });

@@ -4,7 +4,7 @@ from django import forms
 
 from ..access import eligible_collaborators
 from ..models import Procedure, ProcedureType
-from ..user_display import ProcedureUserChoiceField
+from ..user_display import UserChoiceField, use_user_picker
 from .common import HTML_DATE_FORMAT
 
 
@@ -28,6 +28,7 @@ class BaseProcedureForm(forms.ModelForm):
                 attrs={"type": "date"},
             ),
             "lab_member": forms.HiddenInput(),
+            "notes": forms.Textarea(attrs={"rows": 2}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -39,7 +40,8 @@ class BaseProcedureForm(forms.ModelForm):
             ProcedureType.objects.all().order_by("name")
         )
         self.fields["performed_by"].queryset = eligible_collaborators()
-        self.fields["performed_by"].__class__ = ProcedureUserChoiceField
+        self.fields["performed_by"].__class__ = UserChoiceField
+        use_user_picker(self.fields["performed_by"], "Type a name", empty_label="Not recorded")
         if not self.instance.pk and actor is not None:
             self.fields["performed_by"].initial = actor
 
@@ -162,7 +164,8 @@ class ExistingProcedureBulkForm(forms.Form):
         self.cancelling = cancelling
         kwargs["prefix"] = "existing_procedures"
         super().__init__(*args, **kwargs)
-        self.fields["performed_by"].__class__ = ProcedureUserChoiceField
+        self.fields["performed_by"].__class__ = UserChoiceField
+        use_user_picker(self.fields["performed_by"], "Type a name", empty_label="Not recorded")
         self.fields["selected_procedures"].queryset = procedures
         for name in self.editable_fields:
             self.fields[name].disabled = cancelling or not (self.is_bound and self.data.get(self.add_prefix(f"update_{name}")))

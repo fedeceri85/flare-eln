@@ -88,6 +88,7 @@
         }
 
         function choose(option) {
+            if (select.disabled) return;
             if (multiple) {
                 option.selected = true;
             } else {
@@ -104,6 +105,7 @@
         }
 
         function remove(option) {
+            if (select.disabled) return;
             if (multiple) {
                 option.selected = false;
             } else {
@@ -231,6 +233,21 @@
                 if (chosen.length) remove(chosen[chosen.length - 1]);
             }
         });
+
+        // Follow changes made by other scripts: value set in code, form reset,
+        // or the select being enabled/disabled.
+        select.addEventListener("change", renderChips);
+        if (select.form) {
+            select.form.addEventListener("reset", function () { setTimeout(renderChips, 0); });
+        }
+        function syncDisabled() {
+            input.disabled = select.disabled;
+            wrapper.classList.toggle("is-disabled", select.disabled);
+        }
+        if (typeof MutationObserver === "function") {
+            new MutationObserver(syncDisabled).observe(select, {attributes: true, attributeFilter: ["disabled"]});
+        }
+        syncDisabled();
 
         renderChips();
     }

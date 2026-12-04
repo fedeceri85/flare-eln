@@ -14,7 +14,7 @@
                 <span data-procedure-selection-count>0 records selected</span>
             </div>
             <div class="table-card"><div class="table-scroll"><table class="data-table">
-                <thead><tr><th hidden data-procedure-js-only>Select</th><th>Animal ID</th><th>Procedure type</th><th>Date</th><th>Lab member</th><th>Notes</th><th>Actions</th></tr></thead>
+                <thead><tr><th hidden data-procedure-js-only>Select</th><th>Animal ID</th><th>Procedure type</th><th>Date</th><th>Performed by</th><th>Notes</th><th>Actions</th></tr></thead>
                 <tbody>
                     {% for row in existing_procedure_rows %}
                         {% ifchanged row.record.mouse_id %}<tr><th colspan="7">Animal {{ row.record.mouse_id }}</th></tr>{% endifchanged %}
@@ -29,9 +29,10 @@
                     {% endfor %}
                 </tbody>
             </table></div></div>
-            <fieldset class="procedure-fields" hidden data-procedure-js-only data-procedure-controls>
+            <p class="procedure-single-hint" hidden data-procedure-single-hint>To change one procedure, use its <strong>Edit</strong> link. Select two or more records to change them together.</p>
+            <fieldset class="procedure-fields procedure-bulk-panel" hidden data-procedure-js-only data-procedure-controls>
                 <legend>Bulk changes to selected records</legend>
-                <p>Unchecked fields stay unchanged. Check a field and leave it blank to clear its date, lab member, or notes.</p>
+                <p class="bulk-help">Unchecked fields stay unchanged. Check a field and leave it blank to clear its date, performer or notes.</p>
                 <div class="procedure-create-grid">
                     {% for item in existing_procedure_form.update_fields %}
                         <div class="bulk-field" data-procedure-update-field>
@@ -44,13 +45,13 @@
                     <button class="button" type="submit" name="existing_procedure_action" value="preview">Preview procedure changes</button>
                     <button class="button button-primary" type="submit" name="existing_procedure_action" value="save" data-procedure-save {% if not procedure_preview %}disabled hidden{% endif %}>Save procedure changes</button>
                     <button class="button" type="button" data-procedure-cancel {% if not procedure_preview %}hidden{% endif %}>Cancel</button>
-                    <button class="button button-danger" type="submit" name="existing_procedure_action" value="cancel" formnovalidate data-procedure-cancel-records>Cancel selected procedures</button>
                 </div>
-                <div class="field-group procedure-cancellation-reason">
+                <div class="procedure-cancel-group">
                     {{ existing_procedure_form.cancellation_reason.label_tag }}
                     {{ existing_procedure_form.cancellation_reason }}
                     {{ existing_procedure_form.cancellation_reason.errors }}
-                    <p class="help-text">Required when cancelling selected procedure records.</p>
+                    <p class="help-text">Required when cancelling the selected procedure records. Their history is kept.</p>
+                    <div><button class="button button-danger" type="submit" name="existing_procedure_action" value="cancel" formnovalidate data-procedure-cancel-records>Cancel selected procedures</button></div>
                 </div>
             </fieldset>
         {% else %}<p>No existing procedures belong to the selected animals.</p>{% endif %}

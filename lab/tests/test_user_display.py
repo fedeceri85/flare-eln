@@ -48,13 +48,17 @@ class UserDisplayTests(TestCase):
         self.assertIn("Ada Lovelace · Login name: access-admin", procedure_tag)
         self.assertIn(">login-only</span>", str(procedure_user_tag_html(self.researcher)))
 
-    def test_procedure_selector_uses_initials_while_member_selector_keeps_identity(self):
-        procedure_field = ProcedureCreateForm().fields["performed_by"]
+    def test_procedure_selector_shows_full_names_and_carries_initials_for_tables(self):
+        form = ProcedureCreateForm()
+        procedure_field = form.fields["performed_by"]
         project_field = ProjectForm().fields["members"]
-        self.assertEqual(
-            procedure_field.label_from_instance(self.admin),
-            "AL",
-        )
+        label = procedure_field.label_from_instance(self.admin)
+        self.assertIn(self.admin.get_full_name(), label)
+        self.assertIn(self.admin.username, label)
+        rendered = str(form["performed_by"])
+        self.assertIn('data-user-picker="single"', rendered)
+        self.assertIn('data-initials="AL"', rendered)
+        self.assertIn(">Not recorded<", rendered)
         self.assertEqual(project_field.label_from_instance(self.researcher), "login-only")
 
     def test_administrator_changes_colour_and_the_change_is_audited(self):

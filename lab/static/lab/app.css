@@ -1971,3 +1971,24 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .user-picker-swatch { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--user-tag-bg, #eef2f5); border: 1px solid var(--user-tag-border, #cbd6e2); }
 .user-picker-note { padding: 7px 10px; color: var(--muted); font-size: 12px; cursor: default; }
 
+/* Procedure editor: separate cards for adding, pending and existing procedures */
+.procedure-block { padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: 10px; background: #fbfcfe; }
+.procedure-block + .procedure-block { margin-top: 18px; }
+.procedure-editor .procedure-block > .bulk-title { margin: 0 0 6px; font-size: 16px; }
+.procedure-editor .procedure-block > .bulk-help { margin: 0 0 16px; }
+.procedure-block > form:last-child, .procedure-block > .table-scroll:last-child { margin-bottom: 0; }
+.procedure-block [data-litter-procedures-empty] { margin: 0; color: var(--muted); }
+.animal-tabbed > #mouse-panel-existing-procedures { padding-top: 0; }
+.animal-tabbed > form + #mouse-panel-procedures { padding-bottom: 18px; }
+.procedure-single-hint { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.procedure-bulk-panel { margin: 18px 0 0; padding: 16px 18px 18px; border: 1px solid #c9daf0; border-radius: 10px; background: var(--blue-soft); }
+.procedure-bulk-panel > legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; font-size: 15px; font-weight: 650; color: var(--ink); }
+.procedure-bulk-panel > legend + * { clear: both; }
+.procedure-bulk-panel > .bulk-help { margin: 0 0 14px; }
+.procedure-bulk-panel .bulk-input :is(input:not([type="checkbox"]), select, textarea):not(:disabled) { background: #fff; }
+.procedure-cancel-group { display: grid; gap: 6px; max-width: 560px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #c9daf0; }
+.procedure-cancel-group label { font-weight: 600; }
+.procedure-cancel-group textarea { width: 100%; min-height: 60px; }
+.procedure-cancel-group .help-text { margin: 0; color: var(--muted); font-size: 12px; }
+.user-picker.is-disabled .user-picker-chip { opacity: .55; }
+

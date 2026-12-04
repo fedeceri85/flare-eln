@@ -9,6 +9,7 @@ function element(extra = {}) {
   const listeners = {};
   return Object.assign({ children: [], value: '', textContent: '', hidden: false,
     addEventListener(name, callback) { (listeners[name] ||= []).push(callback); },
+    dispatchEvent(event) { (this.dispatched ||= []).push(event.type); (listeners[event.type] || []).forEach(callback => callback(event)); return true; },
     emit(name) {
       const event = { preventDefault() { this.prevented = true; this.defaultPrevented = true; } };
       (listeners[name] || []).forEach(callback => callback(event));
@@ -83,6 +84,8 @@ test('editing replaces exactly one entry; cancel leaves the queue intact', () =>
   const ui = fixture([{ procedure_type: 1, performed_by: '7' }, { procedure_type: 2 }]);
   ui.action(0, 'Edit');
   assert.equal(ui.fields.performed_by.value, '7');
+  // Pickers that enhance these fields are told about the new value.
+  assert.ok(ui.fields.performed_by.dispatched.includes('change'));
   assert.equal(ui.add.textContent, 'Update procedure');
   ui.submit('2', '8');
   assert.equal(ui.drafts().length, 2);

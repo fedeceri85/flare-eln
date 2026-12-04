@@ -7,13 +7,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FLARE-ELN{% endblock %} · FLARE-ELN</title>
-    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=settings-sidebar-1">
+    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=procedure-cards-1">
     {% if flare_ai_enabled %}<link rel="stylesheet" href="{% static 'flare_ai/chat.css' %}?v=6">{% endif %}
     <script src="{% static 'lab/app.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/table_text.js' %}?v=compact-table-text-1" defer></script>
     <script src="{% static 'lab/sharing.js' %}?v=share-codes-1" defer></script>
     <script src="{% static 'lab/sticky_table_headers.js' %}?v=sticky-headers-3" defer></script>
-    <script src="{% static 'lab/user_picker.js' %}?v=user-picker-1" defer></script>
+    <script src="{% static 'lab/user_picker.js' %}?v=user-picker-2" defer></script>
 </head>
 <body{% if not request.user.is_authenticated %} class="login-page"{% endif %}>
 <a class="skip-link" href="#main-content">Skip to content</a>

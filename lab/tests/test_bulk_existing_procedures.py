@@ -236,6 +236,25 @@ class ExistingProcedureBulkTests(TestCase):
         self.records[0].refresh_from_db()
         self.assertEqual(self.records[0].date, date(2026, 1, 1))
 
+    def test_performer_change_previews_names_and_saves(self):
+        from ._access_support import grant_role
+        performer = grant_role(get_user_model().objects.create_user(
+            username="perf", first_name="Pat", last_name="Former"), "researcher")
+        data = self.data(**{"existing_procedures-update_lab_member": "",
+                            "existing_procedures-update_performed_by": "on",
+                            "existing_procedures-performed_by": performer.pk})
+        response = self.post(data)
+        self.assertEqual(response.status_code, 200, response.content)
+        changes = response.context["procedure_preview"][0]["changes"]
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(changes[0]["label"], "Performed by")
+        self.assertIsNone(changes[0]["before"])
+        self.assertIn("Pat Former", changes[0]["after"])
+        token = response.context["existing_procedure_form"]["snapshot"].value()
+        self.post({**data, "existing_procedure_action": "save", "existing_procedures-snapshot": token})
+        self.records[0].refresh_from_db()
+        self.assertEqual(self.records[0].performed_by, performer)
+
     def deletion_data(self):
         response = self.client.get(self.url, {"selected_mouse": [mouse.pk for mouse in self.mice]})
         data = {"selected_mouse": [mouse.pk for mouse in self.mice],

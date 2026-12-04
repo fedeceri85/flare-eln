@@ -45,14 +45,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 const option = ["procedure_type", "performed_by"].includes(name)
                     && Array.from(fields[name].options).find(option => option.value === String(draft[name]));
                 if (name === "procedure_type") cell.textContent = option ? option.textContent : "Unavailable procedure type";
-                else if (name === "performed_by") cell.textContent = option ? option.textContent : (draft.lab_member || "—");
+                else if (name === "performed_by") cell.textContent = option ? ((option.dataset && option.dataset.initials) || option.textContent) : (draft.lab_member || "—");
                 else cell.textContent = draft[name] || "—";
                 row.appendChild(cell);
             });
             const actions = document.createElement("td");
             actions.className = "action-cell";
             actions.appendChild(action("Edit", () => {
-                names.forEach(name => { fields[name].value = draft[name] || ""; });
+                names.forEach(name => {
+                    fields[name].value = draft[name] || "";
+                    fields[name].dispatchEvent(new Event("change", {bubbles: true}));
+                });
                 editing = index;
                 add.textContent = "Update procedure";
                 cancel.hidden = false;
