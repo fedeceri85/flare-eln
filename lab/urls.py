@@ -289,11 +289,6 @@ urlpatterns = [
         name="recording_animals",
     ),
     path(
-        "projects/<int:project_pk>/experiments/<int:experiment_pk>/recordings/<int:recording_pk>/history/",
-        protected(views.recording_history),
-        name="recording_history",
-    ),
-    path(
         (
             "projects/<int:project_pk>/experiments/<int:experiment_pk>/"
             "recordings/<int:recording_pk>/delete/"
