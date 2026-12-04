@@ -6,9 +6,12 @@ FLARE-ELN is an electronic lab notebook for laboratory animal records, regulated
 
 It is a Django application built for small research groups. A typical deployment runs as a Docker stack on a local server or a Synology NAS, and lab members use it from their browsers. FLARE stores structured records in PostgreSQL and keeps references to where the raw experimental data lives.
 
+![Procedures](docs/images/procedures.png)
+
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Roles and access](#roles-and-access)
 - [Quick start (Docker, local)](#quick-start-docker-local)
 - [Development without Docker](#development-without-docker)
@@ -47,6 +50,14 @@ It is a Django application built for small research groups. A typical deployment
 
 **Sharing**
 - Short share codes and links that open a selection of animals for a colleague.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Home](docs/images/home.png) | ![Projects](docs/images/projects.png) |
+
+![AI assistant](docs/images/ai-assistant.png)
 
 ## Roles and access
 

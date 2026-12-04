@@ -1,6 +1,8 @@
 """Singleton settings for the AI assistant provider connection."""
 from django.db import models
 
+DEFAULT_ASSISTANT_NAME = "FLARE-AI"
+
 
 class AIProviderSettings(models.Model):
     """Singleton row (id=1) holding AI provider configuration.

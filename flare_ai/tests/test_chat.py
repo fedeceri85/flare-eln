@@ -330,7 +330,7 @@ class ChatEndpointTests(TestCase):
         self.assertContains(response, 'data-assistant-name="Lab Helper"')
         self.assertContains(response, "Ask Lab Helper")
         self.assertContains(response, "Message Lab Helper")
-        self.assertNotContains(response, "Marcott-E")
+        self.assertNotContains(response, "Ask FLARE-AI")
 
     # -- Request-scoped file attachments ---------------------------------
     def post_multipart(self, *, name="data.csv", content=b"a,b,c\n1,2,3", content_type="text/csv", **overrides):
