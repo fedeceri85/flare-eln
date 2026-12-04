@@ -63,16 +63,25 @@ class ObjectPermissionTests(TestCase):
         self.assertFalse(can_modify_project(self.project_member, self.project))
         self.assertTrue(can_modify_experiment(self.project_member, self.experiment))
 
-    def test_services_require_explicit_membership(self):
+    def test_researchers_can_write_services_without_membership_but_viewers_cannot(self):
         services = Project.objects.get(is_service=True)
         service_experiment = services.experiments.filter(recording_type__isnull=False).first()
         add_url = reverse(
             "lab:add_recording", args=[services.pk, service_experiment.pk],
         )
         self.client.force_login(self.outsider)
-        self.assertEqual(self.client.get(add_url).status_code, 403)
-        services.members.add(self.outsider)
         self.assertEqual(self.client.get(add_url).status_code, 200)
+        self.assertTrue(can_modify_project(self.outsider, services))
+        self.assertTrue(can_modify_experiment(self.outsider, service_experiment))
+
+        viewer = grant_role(
+            get_user_model().objects.create_user(username="service-viewer"),
+            "read_only",
+        )
+        services.members.add(viewer)
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(add_url).status_code, 403)
+        self.assertFalse(can_modify_experiment(viewer, service_experiment))
 
     def test_role_seeding_does_not_assign_researchers_to_existing_projects(self):
         User = get_user_model()

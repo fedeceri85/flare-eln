@@ -1,4 +1,5 @@
 04/12/2026
+- Researchers, lab managers and administrators now have write access to every Services experiment by default; Read-only users remain unable to change service records.
 - The Lines & Crossings Home card is now visible to every signed-in user. Users without catalogue-management permission get the same searchable tables in read-only mode; authorised users retain the editing controls.
 - Existing projects are no longer assigned to every researcher when workspace roles are introduced. Legacy projects start without explicit members and can be assigned deliberately.
 - New and renamed animal IDs must contain at least three characters; existing shorter legacy IDs remain accessible until renamed.

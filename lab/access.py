@@ -81,6 +81,10 @@ def can_modify_project(user, project):
         return True
     if not is_researcher(user):
         return False
+    # Service experiments are shared lab workflows. Every Researcher can add
+    # and maintain their records without being assigned as a project member.
+    if project.is_service:
+        return True
     if project.created_by_id == user.pk or project.members.filter(pk=user.pk).exists():
         return True
     # Imported/legacy ordinary projects may pre-date authenticated ownership.

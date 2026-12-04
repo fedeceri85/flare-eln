@@ -26,7 +26,9 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
 - [Services](/services/) contains lab-wide service experiments, such as
-  genotyping when configured. A service card opens its recordings.
+  genotyping when configured. A service card opens its recordings. Researchers,
+  lab managers and administrators can add and edit service records without
+  separate project membership; Read-only users can browse them.
 - [Reports](/reports/) includes the Home Office Return and an Animals shortcut.
 - [Lines & Crossings](/lines-crossings/) is the genetic catalogue. All signed-in
   users can browse; lab managers, administrators and researchers with its
