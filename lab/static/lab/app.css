@@ -1358,6 +1358,10 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .mouse-ids-table { table-layout: fixed; white-space: normal; }
 .mouse-ids-table th:first-child { width: 40%; overflow-wrap: anywhere; }
 .mouse-ids-table td > input { width: 100%; min-width: 0; }
+.mouse-ids-table td > input[readonly] { background: #f2f6fb; color: #304b66; }
+.mouse-id-generate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.mouse-id-generate small { color: #5b6f84; }
+.button.button-small { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 
 /* Procedure filters: aligned fields above a compact options and actions row. */
 .procedure-filters { margin-bottom: 18px; }

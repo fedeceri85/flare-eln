@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import datetime
 from hashlib import sha256
 import time
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
 import json
 from uuid import uuid4
 
@@ -169,6 +169,10 @@ def _apply_bulk_mouse_updates(mice, form, procedure_history=None, actor=None):
         temporary_ids[old_id] = temporary_id
     for old_id, new_id in renames.items():
         rename_mouse_identity(temporary_ids[old_id], new_id)
+    generated = form.cleaned_data.get("mouse_id_generated", {})
+    if generated:
+        # Self-created IDs stay temporary until an official ID is assigned.
+        Mouse.objects.filter(pk__in=generated.values()).update(id_status=Mouse.ID_TEMPORARY)
 
     if drafts:
         final_mice = list(Mouse.objects.select_related("protocol").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
@@ -293,6 +297,38 @@ def animal_editor_continuation_url(request):
     if match.namespace != "lab" or match.url_name not in ANIMAL_EDITOR_CONTINUATION_ROUTES:
         return None
     return urlunsplit(("", "", parts.path, parts.query, parts.fragment))
+
+
+RENAMED_ID_QUERY_KEYS = {"selected_mouse", "mouse"}
+
+
+def rename_ids_in_url(url, renames, *, depth=0):
+    """Point a local URL at renamed animals: path arguments, ``selected_mouse``,
+    ``mouse``, the comma-separated ``mice`` list and a nested ``return_url``."""
+    if not renames or not url:
+        return url
+    parts = urlsplit(url)
+    path = parts.path
+    try:
+        match = resolve(path)
+    except (Resolver404, ValueError):
+        match = None
+    if match is not None and match.url_name:
+        args = [renames.get(value, value) for value in match.args]
+        kwargs = {key: renames.get(value, value) for key, value in match.kwargs.items()}
+        if args != list(match.args) or kwargs != match.kwargs:
+            name = f"{match.namespace}:{match.url_name}" if match.namespace else match.url_name
+            path = reverse(name, args=args, kwargs=kwargs)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key in RENAMED_ID_QUERY_KEYS:
+            value = renames.get(value, value)
+        elif key == "mice":
+            value = ",".join(renames.get(item.strip(), item.strip()) for item in value.split(",") if item.strip())
+        elif key == "return_url" and depth < 3:
+            value = rename_ids_in_url(value, renames, depth=depth + 1)
+        query.append((key, value))
+    return urlunsplit(parts._replace(path=path, query=urlencode(query)))
 
 
 def refresh_animal_editor_continuation(url, recording_return_url, mouse_ids):
@@ -769,6 +805,12 @@ def _edit_selected_mice(request, selected_protocol=None):
             mice=recording_mice_query_value([mouse.pk for mouse in selected_mice]),
         ))
 
+    if request.method == "POST" and "preview_generated_ids" in request.POST:
+        # Build temporary IDs from the unsaved form values; nothing is written.
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form.is_valid()
+        return JsonResponse({"previews": form.generated_id_previews()})
+
     if request.method == "POST" and "apply_bulk_edit" not in request.POST and not selecting_recording:
         query_params = [
             ("return_url", return_url),
@@ -813,6 +855,8 @@ def _edit_selected_mice(request, selected_protocol=None):
                 for warning in getattr(form, "parentage_warnings", []):
                     messages.warning(request, warning)
                 renames = form.cleaned_data.get("mouse_id_renames", {})
+                # Old IDs no longer exist after a rename; follow the animals to their new IDs.
+                return_url = rename_ids_in_url(return_url, renames)
                 parts = urlsplit(return_url)
                 if scoped and parts.path == reverse("lab:view_selected_mice_licence_protocol", args=[
                     selected_protocol.licence_reference, selected_protocol.protocol_number,
@@ -833,15 +877,6 @@ def _edit_selected_mice(request, selected_protocol=None):
                     selected_mouse=saved_mouse_ids,
                     mouse_editor_tab="services",
                 )
-                if renames:
-                    parts = urlsplit(return_url)
-                    for old_id, new_id in renames.items():
-                        if parts.path == reverse("lab:animal_summary", args=[old_id]):
-                            return_url = urlunsplit(parts._replace(path=reverse("lab:animal_summary", args=[new_id])))
-                    return redirect(url_with_query_params(
-                        bulk_url, selected_mouse=[renames.get(mouse.pk, mouse.pk) for mouse in selected_mice],
-                        return_url=return_url, mouse_editor_tab=request.POST.get("mouse_editor_tab", "ids"),
-                    ))
                 if selecting_recording:
                     experiment = recording_destination_form.cleaned_data["experiment"]
                     return redirect(url_with_query_params(

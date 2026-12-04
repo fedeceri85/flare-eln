@@ -155,11 +155,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(
-            response["Location"].startswith(
-                reverse("lab:edit_selected_mice_all")
-            )
-        )
+        self.assertEqual(response["Location"], self.return_url)
         self.assertFalse(Mouse.objects.filter(pk="MOUSE-ID-1").exists())
 
         renamed_mouse = Mouse.objects.get(pk="MOUSE-ID-RENAMED")

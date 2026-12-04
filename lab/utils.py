@@ -37,11 +37,18 @@ def mouse_id_base(date_of_birth, breeding_pair, crossing, tattoo):
     return litter_id_prefix(date_of_birth, breeding_pair, crossing) + tattoo.upper().replace(" ", "")
 
 
-def generate_mouse_id(date_of_birth, breeding_pair, crossing, tattoo):
+def generate_mouse_id(date_of_birth, breeding_pair, crossing, tattoo, *, reserved=(), current_id=None):
+    """Return the first free generated ID.
+
+    ``reserved`` holds IDs already claimed elsewhere in the same batch.
+    ``current_id`` is the animal's own ID, which it may keep.
+    """
     base = mouse_id_base(date_of_birth, breeding_pair, crossing, tattoo)
     mouse_id = base
     counter = 1
-    while Mouse.all_objects.filter(mouse_id=mouse_id).exists():
+    while mouse_id != current_id and (
+        mouse_id in reserved or Mouse.all_objects.filter(mouse_id=mouse_id).exists()
+    ):
         mouse_id = f"{base}_{str(counter).zfill(2)}"
         counter += 1
     return mouse_id

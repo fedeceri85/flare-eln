@@ -149,7 +149,8 @@ class AnimalSummaryTests(AuthenticatedTestCase):
             individual_mouse_field_prefix(mouse) + "_mouse_id": "Renamed single animal",
         })
         self.assertEqual(result.status_code, 302)
-        new_summary_url = parse_qs(urlsplit(result.url).query)["return_url"][0]
+        # Saving leaves the editor straight away, on the renamed animal's summary.
+        new_summary_url = result.url
         self.assertEqual(urlsplit(new_summary_url).path, reverse("lab:animal_summary", args=["Renamed single animal"]))
         self.assertEqual(parse_qs(urlsplit(new_summary_url).query)["return_url"], [self.list_state])
         self.assertContains(self.client.get(new_summary_url), "Renamed single animal")
@@ -616,7 +617,9 @@ class AnimalSummaryTests(AuthenticatedTestCase):
             individual_mouse_field_prefix(self.mice[0]) + "_mouse_id": "Renamed procedure animal",
         })
         self.assertEqual(result.status_code, 302)
-        summary_return = parse_qs(urlsplit(result.url).query)["return_url"][0]
+        # Saving leaves the editor straight away, back on the summary with the new ID.
+        summary_return = result.url
+        self.assertEqual(urlsplit(summary_return).path, view_url)
         self.assertEqual(parse_qs(urlsplit(summary_return).query)["selected_mouse"], ["Renamed procedure animal", self.mice[1].pk])
         self.assertContains(self.client.get(summary_return), "Renamed procedure animal")
 

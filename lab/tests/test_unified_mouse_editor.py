@@ -45,7 +45,9 @@ class UnifiedMouseEditorTests(TestCase):
         response = self.client.post(self.scoped, self.payload(dict(zip(old_ids, reversed(old_ids))),
             update_status="on", status="Deceased", **{individual_mouse_field_prefix(self.mice[0]) + "_local_identifier": "007"}))
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(parse_qs(urlsplit(response["Location"]).query)["selected_mouse"], old_ids[::-1])
+        # Saving leaves the editor straight away, back on the protocol's procedure page.
+        self.assertEqual(urlsplit(response["Location"]).path,
+                         reverse("lab:procedure_page_licence_protocol", args=["UNIFIED", 67]))
         for index, target in enumerate(old_ids[::-1]):
             mouse = Mouse.objects.get(pk=target)
             self.assertEqual((mouse.notes, mouse.status, mouse.id_status), (old_ids[index], "Deceased", Mouse.ID_ASSIGNED))
