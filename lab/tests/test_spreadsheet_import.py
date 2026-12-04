@@ -354,6 +354,19 @@ class SpreadsheetImportTests(TestCase):
         self.assertFalse(preview["animals"][0]["generate_id"])
         self.assertEqual(commit_import(draft.pk, self.user, self.experiment, [])["created_animals"], 0)
 
+    def test_supplied_animal_id_requires_at_least_three_characters(self):
+        draft = self.draft("Date,Animal ID\n28.04.26,AB\n")
+        form = AnimalsForm(draft, draft_table(draft))
+        group = form.groups[0]
+        data = self.form_data(form)
+        data.update({
+            f"{group['key']}_mode": "create",
+            f"{group['key']}_mouse_id": "AB",
+        })
+        bound = AnimalsForm(draft, draft_table(draft), data=data)
+        self.assertFalse(bound.is_valid())
+        self.assertIn("at least 3 characters", bound.errors[f"{group['key']}_mouse_id"][0])
+
     def test_generated_id_preview_matches_import_without_creating_anything_early(self):
         draft = self.draft("Date,Local identifier,Birth Date,Breeding pair\n28.04.26,NEW-MARK,1.4.26,PAIR\n")
         draft.configuration["defaults"].update(protocol_id=self.protocol.pk, crossing_id=self.crossing.pk)

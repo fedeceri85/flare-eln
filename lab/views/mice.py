@@ -252,6 +252,7 @@ def _rename_mouse_identity(mouse_pk, new_mouse_id):
 
 @parentage_transaction
 def rename_mouse_identity(mouse_pk, new_mouse_id, *, actor=None, source="system"):
+    Mouse._meta.get_field("mouse_id").run_validators(new_mouse_id)
     active_tracker = current_animal_tracker()
     if active_tracker is not None:
         active_tracker.watch_with_children([Mouse.objects.get(pk=mouse_pk)])

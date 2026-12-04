@@ -135,6 +135,8 @@ test('images failing after the gallery opens are skipped while registered attach
 test('an empty gallery remains usable for uploads and viewer permissions hide management', async () => {
     const ui = fixture(); await ui.ready();
     let opening = ui.open(); ui.respond([]); await opening;
+    assert.equal(ui.link.hidden, false);
+    assert.equal(ui.link.dataset.galleryEmpty, 'true');
     assert.equal(ui.controls.management.hidden, false);
     assert.equal(ui.controls['upload-details'].open, true);
     assert.equal(ui.controls['remove-form'].hidden, true);
@@ -213,5 +215,6 @@ test('PDF trigger opens the documents tab and uploads documents without previewi
     const upload = ui.controls['document-upload-form'].emit('submit', {submitter: {value: 'upload_documents'}});
     assert.equal(ui.requests.at(-1).options.body.values.action, 'upload_documents');
     ui.respond([], {documents: [], document_registered_count: 0}); await upload;
-    assert.equal(ui.documentLink.hidden, true);
+    assert.equal(ui.documentLink.hidden, false);
+    assert.equal(ui.documentLink.dataset.galleryEmpty, 'true');
 });

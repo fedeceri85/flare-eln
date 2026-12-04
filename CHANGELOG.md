@@ -1,4 +1,8 @@
 04/12/2026
+- Existing projects are no longer assigned to every researcher when workspace roles are introduced. Legacy projects start without explicit members and can be assigned deliberately.
+- New and renamed animal IDs must contain at least three characters; existing shorter legacy IDs remain accessible until renamed.
+- Recording tables now always show both image and PDF attachment controls; controls without an attached file are semi-transparent while remaining available for uploads.
+- Added a “User or text” recording-field type. Exact user selections display as coloured initials (or username), while manual, imported-unmatched, and deleted-user fallback values remain readable in white tags.
 - Experiment tables now show effective members, and recording tables and exports show who added each recording.
 - User names now display as first and last name with the login name as fallback. Users receive an administrator-editable colour, selected with a colour picker, and attribution/member columns use consistent coloured name tags with automatic text contrast. Procedure attribution uses initials, or the username when no name is set; legacy free-text attribution uses a white neutral tag.
 - Added administrator, lab manager, researcher, and read-only workspace roles, with separate AI and Lines & Crossings specialist capabilities.

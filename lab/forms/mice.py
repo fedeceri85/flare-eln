@@ -2,7 +2,12 @@
 
 from django import forms
 
-from ..models import Mouse, Protocol
+from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
+    Mouse,
+    Protocol,
+)
 from .common import (
     DATE_WIDGETS,
     LOCAL_IDENTIFIER_HELP_TEXT,
@@ -181,8 +186,10 @@ class MouseEditForm(MouseStructuredGeneticsMixin, forms.ModelForm):
 
 class MouseRenameForm(forms.Form):
     new_mouse_id = forms.CharField(
+        min_length=ANIMAL_ID_MIN_LENGTH,
         max_length=100,
         label="New animal ID",
+        error_messages={"min_length": ANIMAL_ID_MIN_LENGTH_MESSAGE},
     )
     confirm_new_mouse_id = forms.CharField(
         max_length=100,

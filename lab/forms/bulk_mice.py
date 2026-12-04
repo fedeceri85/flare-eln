@@ -6,6 +6,8 @@ from copy import deepcopy
 from django import forms
 
 from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
     Crossing,
     Mouse,
     MouseGenotype,
@@ -422,6 +424,8 @@ class BulkMouseUpdateForm(forms.Form):
             value = (cleaned_data[field.name] or "").strip()
             if not value:
                 self.add_error(field.name, "Enter an Animal ID.")
+            elif value != old_id and len(value) < ANIMAL_ID_MIN_LENGTH:
+                self.add_error(field.name, ANIMAL_ID_MIN_LENGTH_MESSAGE)
             final_ids[old_id] = value
             if value and value != old_id:
                 renames[old_id] = value

@@ -4,8 +4,10 @@ import re
 from datetime import date
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 
 from ..models import (
     Experiment,
@@ -16,6 +18,56 @@ from ..models import (
     RecordingType,
 )
 from .common import HTML_DATE_FORMAT, normalize_choice_values
+from ..user_display import user_display_name, user_initials
+
+
+class UserOrTextWidget(forms.TextInput):
+    def __init__(self, users, attrs=None):
+        self.users = list(users)
+        super().__init__(attrs)
+
+    def format_value(self, value):
+        if isinstance(value, dict):
+            user_id = value.get("user_id")
+            user = next((candidate for candidate in self.users if candidate.pk == user_id), None)
+            return user.get_username() if user else value.get("text") or value.get("username") or ""
+        return super().format_value(value)
+
+    def render(self, name, value, attrs=None, renderer=None):
+        attrs = dict(attrs or {})
+        list_id = f"{attrs.get('id', name)}_users"
+        attrs["list"] = list_id
+        control = super().render(name, value, attrs, renderer)
+        options = format_html_join(
+            "",
+            '<option value="{}">{}</option>',
+            (
+                (user.get_username(), f"{user_display_name(user)} · {user_initials(user)}")
+                for user in self.users
+            ),
+        )
+        return format_html('{}<datalist id="{}">{}</datalist>', control, list_id, options)
+
+
+class UserOrTextField(forms.CharField):
+    def __init__(self, *args, users=None, **kwargs):
+        self.users = list(users or [])
+        kwargs["widget"] = UserOrTextWidget(self.users)
+        super().__init__(*args, **kwargs)
+
+    def clean(self, value):
+        text = super().clean(value)
+        if not text:
+            return ""
+        matches = [user for user in self.users if user.get_username().casefold() == text.casefold()]
+        if len(matches) == 1:
+            user = matches[0]
+            return {
+                "user_id": user.pk,
+                "text": user_initials(user),
+                "username": user.get_username(),
+            }
+        return text
 
 
 def parse_recording_paths(value):
@@ -359,6 +411,11 @@ class RecordingForm(forms.Form):
                 choices=choices,
                 **common_kwargs,
             )
+
+        if recording_field.data_type == RecordingField.USER_OR_TEXT:
+            users = get_user_model().objects.select_related("appearance").order_by("username")
+            common_kwargs["help_text"] = "Select a username or enter text. Linked users display as initials."
+            return UserOrTextField(users=users, max_length=200, **common_kwargs)
 
         return forms.CharField(
             **common_kwargs,

@@ -7,8 +7,20 @@ from django.urls import reverse
 from django.template.defaultfilters import linebreaksbr
 from django.utils.html import format_html, format_html_join
 
-from .models import Mouse, RecordingDocument, RecordingImage, format_postnatal_age, genotype_category_labels
-from .user_display import procedure_user_tag_html, user_tag_html, user_tags_html
+from .models import (
+    Mouse,
+    RecordingDocument,
+    RecordingField,
+    RecordingImage,
+    format_postnatal_age,
+    genotype_category_labels,
+)
+from .user_display import (
+    procedure_user_tag_html,
+    recording_user_value_html,
+    user_tag_html,
+    user_tags_html,
+)
 
 
 EMPTY_VALUE = format_html("&mdash;")
@@ -1089,13 +1101,13 @@ def recording_attachment_actions(recording, counts):
     url = reverse("lab:recording_images", args=[recording.experiment.project_id, recording.experiment_id, recording.pk])
     image_count = counts.get("images", 0)
     document_count = counts.get("documents", 0)
-    # Keep zero-count controls in the DOM but hidden so an upload through the
-    # dialog can reveal the corresponding icon without refreshing the table.
+    # Keep both attachment controls available even when their count is zero.
+    # The empty state is visually muted, but remains clickable for uploads.
     return [
         {"value": "Images", "gallery": True, "gallery_tab": "images", "icon": "image",
-            "count": image_count, "hidden": not image_count, "title": "Open recording images", "url": url},
+            "count": image_count, "empty": not image_count, "title": "Open recording images", "url": url},
         {"value": "PDF documents", "gallery": True, "gallery_tab": "documents", "icon": "pdf",
-            "count": document_count, "hidden": not document_count,
+            "count": document_count, "empty": not document_count,
             "title": "Open recording PDF documents", "url": url},
     ]
 
@@ -1121,6 +1133,7 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
         for field in recording_type.fields.all()
         if field.active and field.display_in_table
     ]
+    recording_users = recording_value_users(recordings, display_fields)
     genotype_labels = (
         genotype_category_labels()
         if any(spec.get("format") == "recording_genotype" for spec in genetics_specs)
@@ -1160,7 +1173,9 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
                     *[build_cell(recording, spec, genotype_labels=genotype_labels) for spec in genetics_specs],
                     *[
                         {
-                            "value": format_recording_field_value(recording.values.get(field.key), field.data_type),
+                            "value": format_recording_field_value(
+                                recording.values.get(field.key), field.data_type, recording_users,
+                            ),
                             "class": "recording-field-cell",
                         }
                         for field in display_fields
@@ -1212,6 +1227,7 @@ def build_recordings_table(
             for field in recording_type.fields.all()
             if field.active and field.display_in_table
         ]
+    recording_users = recording_value_users(recordings, display_fields)
 
     columns = [
         {
@@ -1302,6 +1318,7 @@ def build_recordings_table(
                             "value": format_recording_field_value(
                                 recording.values.get(field.key),
                                 field.data_type,
+                                recording_users,
                             ),
                             "class": "recording-field-cell",
                         }
@@ -1345,7 +1362,21 @@ def recording_field_label(field):
     return field.label
 
 
-def format_recording_field_value(value, data_type):
+def recording_value_users(recordings, fields):
+    user_fields = {field.key for field in fields if field.data_type == RecordingField.USER_OR_TEXT}
+    ids = {
+        value.get("user_id")
+        for recording in recordings
+        for key, value in recording.values.items()
+        if key in user_fields and isinstance(value, dict) and isinstance(value.get("user_id"), int)
+    }
+    if not ids:
+        return {}
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.select_related("appearance").in_bulk(ids)
+
+
+def format_recording_field_value(value, data_type, recording_users=None):
     if value is None or value == "":
         return EMPTY_VALUE
 
@@ -1360,6 +1391,9 @@ def format_recording_field_value(value, data_type):
             return date.fromisoformat(value).strftime("%d/%m/%Y")
         except (TypeError, ValueError):
             return value
+
+    if data_type == RecordingField.USER_OR_TEXT:
+        return recording_user_value_html(value, recording_users)
 
     return value
 

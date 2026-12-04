@@ -73,6 +73,19 @@ class RecordingImageTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "currently unavailable")
 
+    def test_table_keeps_empty_attachment_controls_visible_but_muted(self):
+        response = self.client.get(self.list_url)
+        self.assertContains(response, 'data-gallery-tab="images"')
+        self.assertContains(response, 'data-gallery-tab="documents"')
+        self.assertContains(response, 'data-gallery-empty="true"', count=2)
+        self.assertContains(response, "Images (0)")
+        self.assertContains(response, "PDF documents (0)")
+
+        self.add_image()
+        response = self.client.get(self.list_url)
+        self.assertContains(response, 'data-gallery-tab="images" data-gallery-count="1" data-gallery-empty="false"')
+        self.assertContains(response, 'data-gallery-tab="documents" data-gallery-count="0" data-gallery-empty="true"')
+
     def test_attachment_audit_reports_without_modifying_files_or_records(self):
         healthy = self.add_image()
         missing = self.add_image(name="missing.png")

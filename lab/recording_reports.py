@@ -7,12 +7,13 @@ from xml.sax.saxutils import escape
 
 from django.utils import timezone
 
-from .models import format_postnatal_age, genotype_category_labels
+from .models import RecordingField, format_postnatal_age, genotype_category_labels
 from .ui import recording_field_label
-from .user_display import user_display_name
+from .user_display import recording_user_value_plain, user_display_name
 
 
 def recording_report_data(experiment, recordings):
+    recordings = list(recordings)
     kind = experiment.recording_type
     fields = list(kind.fields.all()) if kind else []
     show_animal_age = bool(kind and kind.show_animal_age)
@@ -28,6 +29,15 @@ def recording_report_data(experiment, recordings):
     headings.extend(["Recording Paths", "Notes"])
     widths.extend([40, 44])
     rows = []
+    user_field_keys = {field.key for field in fields if field.data_type == RecordingField.USER_OR_TEXT}
+    user_ids = {
+        value.get("user_id")
+        for recording in recordings
+        for key, value in recording.values.items()
+        if key in user_field_keys and isinstance(value, dict) and isinstance(value.get("user_id"), int)
+    }
+    from django.contrib.auth import get_user_model
+    recording_users = get_user_model().objects.in_bulk(user_ids) if user_ids else {}
     genotype_labels = genotype_category_labels()
     for recording in recordings:
         mice = sorted(
@@ -36,6 +46,8 @@ def recording_report_data(experiment, recordings):
         values = []
         for field in fields:
             value = recording.values.get(field.key)
+            if field.data_type == RecordingField.USER_OR_TEXT:
+                value = recording_user_value_plain(value, recording_users)
             if field.data_type == "date" and isinstance(value, str):
                 try:
                     value = date.fromisoformat(value)

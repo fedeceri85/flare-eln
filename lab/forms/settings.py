@@ -43,7 +43,7 @@ class RecordingFieldForm(forms.ModelForm):
         widgets = {"choices": forms.Textarea(attrs={"rows": 3}), "default_value": forms.Textarea(attrs={"rows": 2})}
         help_texts = {
             "choices": 'For choice fields, enter a JSON list, for example ["Low", "High"].',
-            "default_value": 'Optional JSON value, for example 0, false, or "text".',
+            "default_value": 'Optional JSON value, for example 0, false, or "text". User-or-text defaults should be text.',
             "active": "Uncheck to retire this field while keeping historical values.",
         }
 

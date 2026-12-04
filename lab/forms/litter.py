@@ -6,6 +6,8 @@ from django import forms
 
 from ..utils import litter_id_prefix, parse_mouse_numbers
 from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
     Crossing,
     Mouse,
     Protocol,
@@ -306,6 +308,8 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
             )
         if any(len(mouse_id) > 100 for mouse_id in mouse_ids):
             self.add_error("mouse_id_prefix", "Animal IDs must be 100 characters or fewer.")
+        if any(len(mouse_id) < ANIMAL_ID_MIN_LENGTH for mouse_id in mouse_ids):
+            self.add_error("mouse_id_prefix", ANIMAL_ID_MIN_LENGTH_MESSAGE)
         existing_ids = list(Mouse.all_objects.filter(pk__in=mouse_ids).values_list("pk", flat=True)[:5])
         if existing_ids:
             self.add_error("mouse_numbers", f"Animal IDs already exist: {', '.join(existing_ids)}.")

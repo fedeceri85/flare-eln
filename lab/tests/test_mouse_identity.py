@@ -177,6 +177,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
     def test_rename_mouse_rejects_invalid_ids(self):
         cases = [
             ("", "", "required"),
+            ("AB", "AB", "too short"),
             ("MOUSE-ID-2", "MOUSE-ID-2", "duplicate"),
             ("NEW-MOUSE-ID", "", "missing confirmation"),
             ("X" * 101, "X" * 101, "too long"),

@@ -23,6 +23,7 @@ from .models import (
     Recording,
     SharedAnimalIdentity,
 )
+from .user_display import recording_user_value_plain
 
 
 _active_animal_tracker = ContextVar("active_animal_history_tracker", default=None)
@@ -84,6 +85,9 @@ def recording_snapshot(recording):
         for field in recording.recording_type.fields.all()
     }
     for key, value in sorted(recording.values.items()):
+        field = fields.get(key)
+        if field is not None and field.data_type == field.USER_OR_TEXT:
+            value = recording_user_value_plain(value, include_username=True)
         snapshot[f"value:{key}"] = _json_value(value)
     snapshot["images"] = [
         {

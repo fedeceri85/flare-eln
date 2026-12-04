@@ -22,6 +22,7 @@ from ..parentage import parentage_transaction, parentage_review, ParentageContex
 from .parentage import build_parentage_review
 from ..recording_images import image_available
 from ..utils import generate_mouse_id
+from ..user_display import recording_user_value_plain
 from .mapping import ANIMAL_FIELDS, crossing_candidates, genotype_term_key, mapped_value, parse_date, resolve_genotype_term, typed_value, validate_definition
 from .source import resolve_binding, table_from_sheet
 from .procedures import build_procedure_review
@@ -441,7 +442,16 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                                   notes=record["scalars"].get("notes", ""), data_paths=record["paths"], values=record["values"])
             candidate.full_clean()
             record["mouse_ids"] = [a["mouse_id"] for a in mice]
-            record["display_values"] = [(field.label, record["values"][field.key]) for _, field in form.dynamic_fields if field.key in record["values"]]
+            record["display_values"] = [
+                (
+                    field.label,
+                    recording_user_value_plain(record["values"][field.key])
+                    if field.data_type == RecordingField.USER_OR_TEXT
+                    else record["values"][field.key],
+                )
+                for _, field in form.dynamic_fields
+                if field.key in record["values"]
+            ]
             records.append(record)
         except ValidationError as exc:
             errors.extend(f"Rows {record['rows']}: {m}" for m in exc.messages)
@@ -520,7 +530,9 @@ def commit_import(draft_id, owner, experiment, approvals):
                     setattr(mouse, field + "_id" if field == "protocol" else field, value)
                     fields.append(field)
             with model_parentage_context(parentage_context):
-                mouse.full_clean(exclude=["crossing_definition"])
+                # Legacy short IDs remain valid for their existing animal;
+                # the minimum length applies only when an ID is created or renamed.
+                mouse.full_clean(exclude=["crossing_definition", "mouse_id"])
             if fields:
                 mouse.save(update_fields=fields)
             if crossing and (calls or crossing.pk != mouse.crossing_definition_id):

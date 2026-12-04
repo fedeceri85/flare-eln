@@ -16,7 +16,6 @@ def seed_roles(apps, schema_editor):
     Permission = apps.get_model("auth", "Permission")
     Group = apps.get_model("auth", "Group")
     User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
-    Project = apps.get_model("lab", "Project")
 
     content_type, _ = ContentType.objects.get_or_create(
         app_label="lab", model="workspacesettings",
@@ -43,26 +42,11 @@ def seed_roles(apps, schema_editor):
     line_group, _ = Group.objects.get_or_create(name="Lines and Crossings Managers")
     line_group.permissions.add(permissions["manage_lines_crossings"])
 
-    researchers = []
     for user in User.objects.filter(is_active=True).iterator():
         if user.is_superuser:
             continue
         group = groups["Lab Managers"] if user.is_staff else groups["Researchers"]
         user.groups.add(group)
-        if not user.is_staff:
-            researchers.append(user.pk)
-
-    if researchers:
-        through = Project.members.through
-        project_ids = list(Project.objects.values_list("pk", flat=True))
-        through.objects.bulk_create(
-            [
-                through(project_id=project_id, user_id=user_id)
-                for project_id in project_ids
-                for user_id in researchers
-            ],
-            ignore_conflicts=True,
-        )
 
 
 class Migration(migrations.Migration):

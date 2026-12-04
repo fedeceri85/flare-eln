@@ -1,5 +1,7 @@
 from datetime import date
+from importlib import import_module
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -71,6 +73,29 @@ class ObjectPermissionTests(TestCase):
         self.assertEqual(self.client.get(add_url).status_code, 403)
         services.members.add(self.outsider)
         self.assertEqual(self.client.get(add_url).status_code, 200)
+
+    def test_role_seeding_does_not_assign_researchers_to_existing_projects(self):
+        User = get_user_model()
+        researcher = User.objects.create_user(username="seeded-researcher")
+        legacy_project = Project.objects.create(name="Unassigned legacy project")
+
+        migration = import_module("lab.migrations.0084_roles_and_membership")
+        migration.seed_roles(django_apps, None)
+
+        self.assertTrue(researcher.groups.filter(name="Researchers").exists())
+        self.assertFalse(legacy_project.members.filter(pk=researcher.pk).exists())
+
+    def test_corrective_migration_clears_only_legacy_project_memberships(self):
+        legacy_project = Project.objects.create(name="Previously assigned legacy project")
+        legacy_project.members.add(self.outsider)
+        owned_project = Project.objects.create(name="Owned project", created_by=self.owner)
+        owned_project.members.add(self.owner)
+
+        migration = import_module("lab.migrations.0089_clear_legacy_project_members")
+        migration.clear_legacy_project_members(django_apps, None)
+
+        self.assertFalse(legacy_project.members.exists())
+        self.assertEqual(list(owned_project.members.all()), [self.owner])
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])

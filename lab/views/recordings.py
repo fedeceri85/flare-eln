@@ -11,7 +11,7 @@ from django.db.models import (
     BigIntegerField, DateField, F, FloatField, OuterRef, Prefetch,
     Q, Subquery, TextField, Value,
 )
-from django.db.models.fields.json import KeyTextTransform, compile_json_path
+from django.db.models.fields.json import KeyTextTransform, KeyTransform, compile_json_path
 from django.db.models.functions import Cast, Coalesce, Lower, NullIf
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -202,6 +202,16 @@ def order_recordings(recordings, recording_type, sort, direction):
             if not field.active or not field.display_in_table:
                 continue
             value = NullableJSONTextTransform(field.key, "values")
+            if field.data_type == RecordingField.USER_OR_TEXT:
+                value = Coalesce(
+                    NullIf(
+                        NullableJSONTextTransform("text", KeyTransform(field.key, "values")),
+                        Value(""),
+                        output_field=TextField(),
+                    ),
+                    NullIf(value, Value(""), output_field=TextField()),
+                    output_field=TextField(),
+                )
             value = NullIf(value, Value(""), output_field=TextField())
             if field.data_type == RecordingField.INTEGER:
                 value = Cast(value, BigIntegerField())
@@ -340,6 +350,14 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
 
         if recording_field.data_type == RecordingField.TEXT:
             queryset = queryset.filter(**{f"{lookup_root}__icontains": value})
+            continue
+
+        if recording_field.data_type == RecordingField.USER_OR_TEXT:
+            queryset = queryset.filter(
+                Q(**{f"{lookup_root}__text__icontains": value})
+                | Q(**{f"{lookup_root}__username__icontains": value})
+                | Q(**{f"{lookup_root}__icontains": value})
+            )
             continue
 
         typed_value, is_valid = parse_recording_field_filter_value(

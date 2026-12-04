@@ -4,6 +4,7 @@ import secrets
 import re
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.html import format_html, format_html_join
 
@@ -97,6 +98,34 @@ def procedure_user_tag_html(user=None, fallback=""):
         label=user_initials(user),
         title=f"{user_display_name(user)} · Login name: {user.get_username()}",
     )
+
+
+def recording_user_value_user(value, users=None):
+    if not isinstance(value, dict) or not isinstance(value.get("user_id"), int):
+        return None
+    if users is not None:
+        return users.get(value["user_id"])
+    return get_user_model().objects.select_related("appearance").filter(pk=value["user_id"]).first()
+
+
+def recording_user_value_plain(value, users=None, include_username=False):
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        return ""
+    user = recording_user_value_user(value, users)
+    if user is not None:
+        label = user_initials(user)
+        return f"{label} ({user.get_username()})" if include_username else label
+    text = str(value.get("text") or value.get("username") or "").strip()
+    return text
+
+
+def recording_user_value_html(value, users=None):
+    user = recording_user_value_user(value, users)
+    if user is not None:
+        return procedure_user_tag_html(user)
+    return user_tag_html(fallback=recording_user_value_plain(value, users))
 
 
 def user_tags_html(users):

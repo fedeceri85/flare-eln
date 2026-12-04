@@ -666,6 +666,9 @@ full role and membership model.
   Required, Choices, Units, Default value, Active, Display in table, Filterable
   and Order → **Save changes**. Choices use a JSON list such as `["Low", "High"]`.
   Integer, float, text, date, choice and Yes/No types render appropriate controls.
+  **User or text** accepts either an exact username or free text. A linked user
+  appears as their coloured initials (or username when unnamed); other text uses
+  a white tag and remains readable if an account is later removed.
   Required affects validation; Display in table affects visibility; Filterable
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and

@@ -3,12 +3,16 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 
 from .user_display import random_user_colour, user_display_name
+
+
+ANIMAL_ID_MIN_LENGTH = 3
+ANIMAL_ID_MIN_LENGTH_MESSAGE = "Animal IDs must contain at least 3 characters."
 
 
 def import_draft_expiry():
@@ -280,7 +284,16 @@ class Mouse(models.Model):
         verbose_name="Added by",
     )
     archived_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
-    mouse_id = models.CharField(max_length=100, primary_key=True)
+    mouse_id = models.CharField(
+        max_length=100,
+        primary_key=True,
+        validators=[
+            MinLengthValidator(
+                ANIMAL_ID_MIN_LENGTH,
+                message=ANIMAL_ID_MIN_LENGTH_MESSAGE,
+            ),
+        ],
+    )
     mother_external_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
     mother = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="maternal_offspring")
     father_external_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
@@ -961,6 +974,26 @@ def validate_recording_field_value(
     elif data_type == RecordingField.CHOICE:
         if choices and value not in choices:
             raise ValidationError(f"{label} must be one of the allowed choices.")
+    elif data_type == RecordingField.USER_OR_TEXT:
+        if isinstance(value, str):
+            if not value.strip():
+                raise ValidationError(f"{label} must contain text.")
+            if len(value) > 200:
+                raise ValidationError(f"{label} must be 200 characters or fewer.")
+            return
+        if not isinstance(value, dict):
+            raise ValidationError(f"{label} must be a user or text value.")
+        if set(value) - {"user_id", "text", "username"}:
+            raise ValidationError(f"{label} contains unsupported user data.")
+        user_id = value.get("user_id")
+        text = value.get("text")
+        username = value.get("username")
+        if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+            raise ValidationError(f"{label} must contain a valid user ID.")
+        if not isinstance(text, str) or not text.strip() or len(text) > 200:
+            raise ValidationError(f"{label} must contain a text snapshot of 200 characters or fewer.")
+        if not isinstance(username, str) or not username.strip() or len(username) > 150:
+            raise ValidationError(f"{label} must contain a valid username snapshot.")
 
 
 class RecordingType(models.Model):
@@ -1001,6 +1034,7 @@ class RecordingField(models.Model):
     DATE = "date"
     BOOLEAN = "boolean"
     CHOICE = "choice"
+    USER_OR_TEXT = "user_or_text"
 
     DATA_TYPE_CHOICES = [
         (TEXT, "Text"),
@@ -1009,6 +1043,7 @@ class RecordingField(models.Model):
         (DATE, "Date"),
         (BOOLEAN, "Boolean"),
         (CHOICE, "Choice"),
+        (USER_OR_TEXT, "User or text"),
     ]
 
     recording_field_id = models.AutoField(primary_key=True)
