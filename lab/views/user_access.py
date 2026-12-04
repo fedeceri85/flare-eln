@@ -114,7 +114,7 @@ def edit_project_members(request, project_pk):
     if not can_manage_project_members(request.user, project):
         raise PermissionDenied
     before = project_experiment_snapshot(project)
-    form = ProjectMembersForm(request.POST or None, project=project)
+    form = ProjectMembersForm(request.POST or None, project=project, actor=request.user)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             form.save()

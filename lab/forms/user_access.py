@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 
 from ..access import CORE_ROLES
 from ..models import UserAppearance
+from .project_ownership import ProjectOwnershipMixin
 from ..user_display import UserMultipleChoiceField, random_user_colour
 
 
@@ -160,14 +161,14 @@ class UserAccessForm(forms.ModelForm):
                 delattr(user, cache_name)
 
 
-class ProjectMembersForm(forms.Form):
+class ProjectMembersForm(ProjectOwnershipMixin, forms.Form):
     members = forms.ModelMultipleChoiceField(
         queryset=get_user_model().objects.none(),
         required=False,
         help_text="Members can work throughout this project. Experiment-only access is managed separately.",
     )
 
-    def __init__(self, *args, project, **kwargs):
+    def __init__(self, *args, project, actor=None, **kwargs):
         from ..access import eligible_collaborators
 
         super().__init__(*args, **kwargs)
@@ -175,9 +176,14 @@ class ProjectMembersForm(forms.Form):
         self.fields["members"].__class__ = UserMultipleChoiceField
         self.fields["members"].queryset = eligible_collaborators()
         self.fields["members"].initial = project.members.all()
+        self.setup_ownership(project, actor)
+
+    def clean(self):
+        cleaned = super().clean()
+        self.clean_ownership(cleaned.get("members"))
+        return cleaned
 
     def save(self):
         self.project.members.set(self.cleaned_data["members"])
-        if self.project.created_by_id:
-            self.project.members.add(self.project.created_by_id)
+        self.save_ownership(self.project)
         return self.project

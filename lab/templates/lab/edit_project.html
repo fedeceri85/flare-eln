@@ -6,6 +6,7 @@
 
 {% block content %}
     <p><strong>Creator:</strong> {% user_tag creator fallback="Unknown (legacy project)" %}</p>
+    {% if not form.owner %}<p><strong>Owner:</strong> {% user_tag owner fallback="No owner" %}</p>{% endif %}
     <form id="primary-form" method="post" class="form-card">
         {% csrf_token %}
         <input

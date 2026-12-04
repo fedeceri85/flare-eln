@@ -94,27 +94,43 @@ def can_modify_project(user, project):
     # and maintain their records without being assigned as a project member.
     if project.is_service:
         return True
-    if project.created_by_id == user.pk or project.members.filter(pk=user.pk).exists():
+    if project.owner_id == user.pk or project.members.filter(pk=user.pk).exists():
         return True
     # Imported/legacy ordinary projects may pre-date authenticated ownership.
     return (
         not project.is_service
-        and project.created_by_id is None
+        and project.owner_id is None
         and not project.members.exists()
+    )
+
+
+def can_claim_project(user, project):
+    """An ownerless ordinary project can be claimed by a researcher who is
+    already a member, or by any researcher while it has no members.
+    Saving its members then makes that researcher the owner."""
+    return (
+        is_researcher(user)
+        and not project.is_service
+        and project.owner_id is None
+        and (
+            not project.members.exists()
+            or project.members.filter(pk=user.pk).exists()
+        )
     )
 
 
 def can_manage_project_members(user, project):
     return is_lab_manager(user) or (
-        is_researcher(user)
-        and (
-            project.created_by_id == user.pk
-            or (
-                not project.is_service
-                and project.created_by_id is None
-                and not project.members.exists()
-            )
-        )
+        is_researcher(user) and project.owner_id == user.pk
+    ) or can_claim_project(user, project)
+
+
+def can_change_project_owner(user, project):
+    """Lab Managers can set or clear the owner; an owner can hand it over."""
+    if project.is_service:
+        return False
+    return is_lab_manager(user) or (
+        is_researcher(user) and project.owner_id == user.pk
     )
 
 
@@ -133,7 +149,7 @@ def can_modify_experiment(user, experiment):
 def can_manage_experiment_members(user, experiment):
     return is_lab_manager(user) or (
         is_researcher(user)
-        and user.pk in {experiment.created_by_id, experiment.project.created_by_id}
+        and user.pk in {experiment.created_by_id, experiment.project.owner_id}
     )
 
 

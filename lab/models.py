@@ -823,6 +823,16 @@ class Project(models.Model):
         on_delete=models.SET_NULL,
         related_name="created_projects",
     )
+    # Who manages membership. Starts as the creator but can be handed over,
+    # so "created_by" stays an accurate record of who made the project.
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="owned_projects",
+    )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -840,6 +850,11 @@ class Project(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.owner_id is None and self.created_by_id:
+            self.owner_id = self.created_by_id
+        super().save(*args, **kwargs)
 
     @property
     def member_names(self):
@@ -901,7 +916,7 @@ class Experiment(models.Model):
             users[user.pk] = user
         for user in self.members.all():
             users[user.pk] = user
-        for user in (self.project.created_by, self.created_by):
+        for user in (self.project.owner, self.created_by):
             if user is not None:
                 users[user.pk] = user
         return sorted(users.values(), key=lambda user: user_display_name(user).casefold())

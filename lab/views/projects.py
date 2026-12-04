@@ -157,6 +157,7 @@ def add_project(request):
             with track_project_experiment_changes(actor=request.user, source="web") as history:
                 project = form.save(commit=False)
                 project.created_by = request.user
+                project.owner = request.user
                 project.save()
                 form.save_m2m()
                 project.members.add(request.user)
@@ -189,6 +190,7 @@ def edit_project(request, project_pk):
     if request.method == "POST":
         form = ProjectForm(
             request.POST, instance=project, can_manage_members=may_manage_members,
+            actor=request.user,
         )
 
         if form.is_valid():
@@ -198,15 +200,15 @@ def edit_project(request, project_pk):
                 records=[project],
             ):
                 project = form.save()
-                if project.created_by_id:
-                    project.members.add(project.created_by_id)
             messages.success(
                 request,
                 f"Project {project.name} was updated successfully.",
             )
             return redirect(return_url)
     else:
-        form = ProjectForm(instance=project, can_manage_members=may_manage_members)
+        form = ProjectForm(
+            instance=project, can_manage_members=may_manage_members, actor=request.user,
+        )
 
     return render(
         request,
@@ -216,6 +218,7 @@ def edit_project(request, project_pk):
             "project": project,
             "return_url": return_url,
             "creator": project.created_by,
+            "owner": project.owner,
         },
     )
 
@@ -247,8 +250,8 @@ def experiments_page(request, project_pk):
             "recording_type",
             "created_by",
             "created_by__appearance",
-            "project__created_by",
-            "project__created_by__appearance",
+            "project__owner",
+            "project__owner__appearance",
         )
         .prefetch_related("members__appearance", "project__members__appearance")
         .filter(archived=(status == "archived"))

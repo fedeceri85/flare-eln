@@ -30,6 +30,7 @@ These concepts must remain separate. Project membership must not grant administr
 ### Creator, owner, and member
 
 - **Creator** is permanent attribution: the person who created a project, experiment, recording, or other attributable record.
+- **Project owner** is the person who manages a project's membership. It starts as the creator but can be handed over; see [Project ownership](#project-ownership).
 - **Member** is a person allowed to collaborate on a project or experiment.
 - Recording `owner` should be interpreted as its creator for attribution and audit history. It should not prevent other effective experiment members from editing the recording.
 - Only designated membership administrators may add or remove project or experiment members.
@@ -85,7 +86,8 @@ Membership of a project, experiment, or additional capability group must never o
 Each project has:
 
 - One immutable creator.
-- A set of project members, including its creator.
+- An optional owner, who is always a member.
+- A set of project members.
 
 All project members may:
 
@@ -94,7 +96,16 @@ All project members may:
 - Modify every experiment in the project.
 - Add and modify recordings in every experiment in the project.
 
-The project creator, lab managers, and administrators may add or remove project members. Other project members may collaborate on content but may not change project membership.
+The project owner, lab managers, and administrators may add or remove project members. Other project members may collaborate on content but may not change project membership.
+
+### Project ownership
+
+- A new project is owned by its creator. The creator field never changes; ownership can.
+- The owner may hand ownership to another member. The owner cannot remove themselves, or leave the project without an owner, until they have done so.
+- Lab managers and administrators may set, change, or clear the owner of any ordinary project. If they remove the owner from the members, they must choose a new owner or "No owner" in the same save.
+- A project without an owner (for example, a legacy project created before roles existed) can be claimed: a researcher who saves a non-empty member list becomes its owner and stays a member. While an ownerless project has members, only those members may claim it. Editing only project details does not claim it.
+- Service projects have no owner; their membership is managed by lab managers and administrators.
+- Owner changes are recorded in project history.
 
 Project access is inherited dynamically. Project members must not be copied into the membership list of every experiment. Adding a project member immediately grants access to all current and future experiments; removing a member removes that inherited access without rewriting every experiment. Removal never changes historical creator attribution or audit events.
 
@@ -110,7 +121,7 @@ The experiment's **effective members** are the union of:
 
 - Project members.
 - Experiment-specific members.
-- The project and experiment creators.
+- The project owner and the experiment creator.
 
 All effective members may:
 
@@ -121,7 +132,7 @@ All effective members may:
 
 This is intentionally collaborative. Recording ownership remains visible attribution but is not an edit boundary within an experiment.
 
-The experiment creator may manage experiment-specific membership. The project creator may manage membership for every experiment within the project. Lab managers and administrators may manage all experiment memberships.
+The experiment creator may manage experiment-specific membership. The project owner may manage membership for every experiment within the project. Lab managers and administrators may manage all experiment memberships.
 
 An experiment-specific member does not automatically become a project member and receives no access to other experiments unless access is separately granted.
 
