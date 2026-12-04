@@ -41,7 +41,7 @@ It is a Django application built for small research groups. A typical deployment
 - Membership-based collaboration: project members can work on every experiment in the project, and each project has a transferable owner who manages its members.
 - Recording attachments (images and PDFs) and data paths pointing to raw files.
 - Spreadsheet import (CSV/XLSX) with column mapping, reusable templates, animal matching and a review step before anything is saved.
-- A Services area for shared lab workflows.
+- A Services area for shared lab workflows. Everyone can view it; accounts with the Services permission add and edit its records.
 
 **Accountability**
 - An append-only audit history recording who changed what, when, from where, and the previous and new values.
@@ -70,7 +70,7 @@ Every account has exactly one workspace role:
 | **Researcher** | Creates projects and works on the projects and experiments they belong to. Shared animal and procedure records are editable by every researcher. |
 | **Read-only** | Can view, export and share, but not change anything. |
 
-Two optional capabilities can be granted to any account: **AI Assistant** and **Lines & Crossings manager**. Lab managers and administrators have both automatically. Django superusers are a technical override and are managed only in Django admin.
+Three optional permissions can be granted to any account: **AI Assistant**, **Lines & Crossings manager** and **Services**. Lab managers and administrators have all three automatically, and Services is on by default for new accounts. Django superusers are a technical override and are managed only in Django admin.
 
 The full model is described in [docs/roles-and-permissions.md](docs/roles-and-permissions.md).
 
@@ -173,7 +173,7 @@ FLARE includes an optional assistant (`flare_ai`) that answers questions about l
 
 1. Set `FLARE_AI_ENABLED=1` and restart the app.
 2. As an administrator, open **Settings → AI Assistant** and enter the provider's base URL, API key and model.
-3. Give access to other users: lab managers and administrators have it automatically. For researchers and read-only users, tick **AI Assistant user** in **Settings → User access**.
+3. Give access to other users: lab managers and administrators have it automatically. For researchers and read-only users, tick **AI Assistant user** under **Permissions** in **Settings → User access**.
 
 Details are in [flare_ai/README.md](flare_ai/README.md).
 

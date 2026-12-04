@@ -55,6 +55,7 @@ class NavigationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="ui-review")
         grant_capability(self.user, "lab.manage_lines_crossings")
+        grant_capability(self.user, "lab.use_services")
         self.client.force_login(self.user)
         self.protocol = Protocol.objects.create(
             protocol_number=17, licence_reference="UI-LICENCE", name="Behaviour protocol",

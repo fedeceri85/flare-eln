@@ -1484,6 +1484,7 @@ class WorkspaceSettings(models.Model):
             ("role_administrator", "Has the Administrator role"),
             ("manage_user_access", "Can manage FLARE user access"),
             ("manage_lines_crossings", "Can manage lines and crossings"),
+            ("use_services", "Can use Services"),
         ]
 
     def __str__(self):

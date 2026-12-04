@@ -16,6 +16,8 @@ class AuthenticatedTestCase(TestCase):
             username=f"user-{self._testMethodName}",
             password="password",
         )
+        # Existing accounts were all granted Services by migration 0091.
+        grant_capability(self.user, "lab.use_services")
         self.client.force_login(self.user)
 
     def assert_contextual_link(self, response, target, return_url):

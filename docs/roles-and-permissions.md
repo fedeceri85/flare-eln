@@ -23,7 +23,7 @@ FLARE-ELN has three distinct forms of access control:
 
 1. **Workspace role** — the user's general level of responsibility.
 2. **Project and experiment membership** — which collaborative experimental records the user can modify.
-3. **Additional capability** — narrowly scoped access such as managing lines and crossings or using the AI assistant.
+3. **Additional capability** — narrowly scoped access such as managing lines and crossings, using the AI assistant, or using Services.
 
 These concepts must remain separate. Project membership must not grant administrative privileges, and a special capability must not elevate a read-only user into a researcher.
 
@@ -105,7 +105,7 @@ The project owner, lab managers, and administrators may add or remove project me
 - The owner may hand ownership to another member. The owner cannot remove themselves, or leave the project without an owner, until they have done so.
 - Lab managers and administrators may set, change, or clear the owner of any ordinary project. If they remove the owner from the members, they must choose a new owner or "No owner" in the same save.
 - A project without an owner (for example, a legacy project created before roles existed) can be claimed: a researcher who saves a non-empty member list becomes its owner and stays a member. While an ownerless project has members, only those members may claim it. Editing only project details does not claim it.
-- Service projects have no owner; their membership is managed by lab managers and administrators.
+- Service projects have no owner and no member management. Access to Services comes from the `lab.use_services` capability (see [Services](#services)).
 - Owner changes are recorded in project history.
 
 Project access is inherited dynamically. Project members must not be copied into the membership list of every experiment. Adding a project member immediately grants access to all current and future experiments; removing a member removes that inherited access without rewriting every experiment. Removal never changes historical creator attribution or audit events.
@@ -185,7 +185,17 @@ The target model is:
 - Restrict AI provider configuration to administrators through a separate capability such as `flare_ai.configure_assistant`.
 - Ensure AI tools enforce the same record permissions as direct interface actions. AI membership must never bypass workspace role or project/experiment membership.
 
-AI-group membership is an additional capability, not a workspace role. Lab Managers and Administrators receive it, and Lines & Crossings management, automatically through their role; Researchers and Read-only users need it granted explicitly.
+AI-group membership is an additional capability, not a workspace role. Lab Managers and Administrators receive it, and Lines & Crossings management and Services, automatically through their role; Researchers and Read-only users need it granted explicitly.
+
+## Services
+
+The Services area (lab-wide service experiments such as genotyping) is visible to every authenticated user, including Read-only users. Adding and modifying service records is gated by the `lab.use_services` capability, granted through the default **Services users** group.
+
+- Lab managers and administrators always have it.
+- Researchers with it can add and edit records in every service experiment; membership is not used.
+- Like every capability, it does not lift the Read-only restriction.
+- Without it, users can still open Services and its recordings, but cannot add or edit service records, and service **Add record** actions in the animal editor are hidden.
+- New accounts have it ticked by default. Migration 0091 granted it to every existing account, because Services was previously open to everyone.
 
 ## Permission and group implementation principle
 
@@ -193,11 +203,11 @@ Group names should not be hard-coded into model fields or permission checks. Nam
 
 Instead:
 
-- Declare stable capability identifiers in code, for example `lab.manage_workspace`, `lab.manage_lines_crossings`, `lab.run_maintenance`, `lab.configure_visualisation`, `flare_ai.use_assistant`, and `flare_ai.configure_assistant`.
+- Declare stable capability identifiers in code, for example `lab.manage_workspace`, `lab.manage_lines_crossings`, `lab.run_maintenance`, `lab.configure_visualisation`, `lab.use_services`, `flare_ai.use_assistant`, and `flare_ai.configure_assistant`.
 - Seed default Django groups and their permission assignments through a data migration.
 - Check capabilities with Django's permission API rather than comparing group names.
 - Treat the core role groups as mutually exclusive during user administration.
-- Use additive groups only for narrow capabilities such as AI use and lines/crossings management.
+- Use additive groups only for narrow capabilities such as AI use, lines/crossings management and Services.
 - Store project and experiment memberships as ordinary application relationships because they apply to particular records, not the whole workspace.
 
 Default groups should be provisioned for:
@@ -207,6 +217,7 @@ Default groups should be provisioned for:
 - Researchers.
 - Read-only users.
 - Lines and Crossings Managers.
+- Services users.
 - FLARE AI users.
 
 The group assignments are editable database configuration; the permission identifiers and their meaning are the stable application contract.
@@ -215,4 +226,4 @@ The group assignments are editable database configuration; the permission identi
 
 - Import templates and recording types will receive more fine-grained modification permissions later.
 
-Read-only users may generate exports and sharing links. Animal archival/restoration and procedure cancellation remain researcher actions. The User access page enforces one core role per ordinary account and allows administrators and lab managers (within their scope) to assign the two current specialist capabilities. Nobody can change their own role or deactivate their own account.
+Read-only users may generate exports and sharing links. Animal archival/restoration and procedure cancellation remain researcher actions. The User access page enforces one core role per ordinary account and allows administrators and lab managers (within their scope) to assign the three current specialist capabilities (AI Assistant, Lines and Crossings Manager, Services) in the account's **Permissions** section. Nobody can change their own role or deactivate their own account.

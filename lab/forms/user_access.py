@@ -45,6 +45,16 @@ def group_for_permission(permission_name, fallback_name):
     return group
 
 
+# Roles that always have every optional permission; their boxes are shown
+# ticked and locked, and saving leaves the stored permissions untouched.
+ROLES_WITH_ALL_PERMISSIONS = ("lab_manager", "administrator")
+OPTIONAL_PERMISSION_FIELDS = {
+    "can_use_ai": "flare_ai.use_assistant",
+    "can_manage_lines_crossings": "lab.manage_lines_crossings",
+    "can_use_services": "lab.use_services",
+}
+
+
 def user_role(user):
     if user.is_superuser:
         return "administrator"
@@ -63,6 +73,10 @@ class UserAccessForm(forms.ModelForm):
     can_manage_lines_crossings = forms.BooleanField(
         required=False, label="Lines and Crossings Manager",
         help_text="Lab Managers and Administrators always have this.",
+    )
+    can_use_services = forms.BooleanField(
+        required=False, initial=True, label="Services",
+        help_text="Can add recordings to Services experiments (e.g., genotyping). Lab Managers and Administrators always have this.",
     )
     colour = forms.RegexField(
         regex=r"^#[0-9a-fA-F]{6}$",
@@ -97,14 +111,27 @@ class UserAccessForm(forms.ModelForm):
             self.fields["role"].choices = [c for c in ROLE_CHOICES if c[0] in allowed]
         if self.instance.pk:
             self.fields["role"].initial = user_role(self.instance)
-            self.fields["can_manage_lines_crossings"].initial = self.instance.has_perm(
-                "lab.manage_lines_crossings"
-            )
-            self.fields["can_use_ai"].initial = self.instance.has_perm(
-                "flare_ai.use_assistant"
-            )
+            for field, permission_name in OPTIONAL_PERMISSION_FIELDS.items():
+                self.fields[field].initial = self.instance.has_perm(permission_name)
             appearance, _created = UserAppearance.objects.get_or_create(user=self.instance)
             self.fields["colour"].initial = appearance.colour
+        self.lock_implied_permissions()
+
+    def displayed_role(self):
+        if self.is_bound and not self.fields["role"].disabled:
+            return self.data.get(self.add_prefix("role"), "")
+        return self.fields["role"].initial
+
+    def lock_implied_permissions(self):
+        """Show optional permissions as ticked and locked for roles that always
+        have them. user_access.js keeps this in step when the role changes."""
+        locked = self.displayed_role() in ROLES_WITH_ALL_PERMISSIONS
+        for field in OPTIONAL_PERMISSION_FIELDS:
+            attrs = self.fields[field].widget.attrs
+            attrs["data-implied-permission"] = "true"
+            attrs["data-stored"] = "true" if self.fields[field].initial else "false"
+            if locked:
+                attrs.update(disabled=True, checked=True)
 
     def clean_password(self):
         password = self.cleaned_data.get("password") or ""
@@ -159,7 +186,11 @@ class UserAccessForm(forms.ModelForm):
                 "flare_ai.use_assistant",
                 getattr(settings, "FLARE_AI_GROUP_NAME", "").strip() or "FLARE AI users",
             ),
+            ("can_use_services", "lab.use_services", "Services users"),
         ]
+        if role in ROLES_WITH_ALL_PERMISSIONS:
+            # Implied by the role: keep what is stored for a later role change.
+            capabilities = []
         for field, permission_name, fallback_name in capabilities:
             groups = groups_for_permission(permission_name)
             user.groups.remove(*groups)

@@ -26,9 +26,10 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
 - [Services](/services/) contains lab-wide service experiments, such as
-  genotyping when configured. A service card opens its recordings. Researchers,
-  lab managers and administrators can add and edit service records without
-  separate project membership; Read-only users can browse them.
+  genotyping when configured. A service card opens its recordings. Everyone,
+  including Read-only users, can view Services. Adding and editing service
+  records needs the **Services** permission (lab managers and administrators
+  always have it).
 - [Reports](/reports/) includes the Home Office Return and an Animals shortcut.
 - [Lines & Crossings](/lines-crossings/) is the genetic catalogue. All signed-in
   users can browse; lab managers, administrators and researchers with its
@@ -369,7 +370,8 @@ own additional members plus inherited project members and the project and
 experiment creators. Experiment-only membership does not grant access to other
 experiments. Lab managers and administrators can modify records and manage
 membership throughout the workspace. Where permitted, use the **Members** field
-on Edit forms; Services also offers **Manage members**.
+on Edit forms. Services has no members: anyone can view it, and the
+**Services** permission on each account controls who can add and edit records.
 
 Each ordinary project has an **owner**, who manages its members. The
 **Creator** shown on the Edit page never changes, but ownership can be handed
@@ -388,7 +390,7 @@ over:
   its owner and stays a member. If an ownerless project already has members,
   only those members can do this. Editing only the name, dates or description
   does not change the owner.
-- Services have no owner; lab managers and administrators manage their members.
+- Services have no owner or members.
 
 [Services](/services/) holds lab-wide experiments. Select a service card, such
 as Genotyping if configured, to use the same recording/import workflows. Service
@@ -662,10 +664,15 @@ experiment. Recording ownership is retained as creator attribution; any
 effective experiment member can edit the recording. Each project's owner
 manages its membership; see projects.
 
-**AI Assistant user** and **Lines and Crossings Manager** are additional
-capabilities, not core roles. Lab managers, administrators and technical
-superusers always have both; Researchers and Read-only users need them ticked
-on their account. AI access does not bypass scientific record permissions.
+**AI Assistant user**, **Lines and Crossings Manager** and **Services** are
+additional permissions, not core roles, and appear under **Permissions** when
+editing an account. Lab managers, administrators and technical superusers
+always have all three, so for them the boxes are shown ticked and greyed out;
+Researchers and Read-only users need them ticked on their account. **Services** is ticked by default for new accounts, and every
+account that existed before it was introduced was given it. Without it, users
+can still view Services records but cannot add or edit them, and service
+**Add record** actions are hidden. AI access does not bypass scientific record
+permissions.
 
 Accounts are managed under **Settings → User access**, listed alphabetically by
 name. **Add new user** creates an account; **Edit** changes name, email,

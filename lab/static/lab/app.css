@@ -1672,6 +1672,8 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .user-access-form-wrap { max-width: 820px; }
 .user-access-form .form-subset { margin: 0 0 24px; padding: 0; border: 0; }
 .user-access-form .form-subset:last-of-type { margin-bottom: 0; }
+.user-access-form .form-field:has(input[data-implied-permission]:disabled) { opacity: .55; cursor: not-allowed; }
+.user-access-form .form-field:has(input[data-implied-permission]:disabled) * { cursor: not-allowed; }
 .user-access-form .form-subset legend { margin-bottom: 12px; color: var(--ink); font-size: 15px; font-weight: 700; }
 .user-access-form input[type="color"] { box-sizing: border-box; width: 64px; height: 40px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
 @media (max-width: 640px) {

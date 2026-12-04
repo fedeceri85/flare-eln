@@ -313,7 +313,7 @@ def experiments_page(request, project_pk):
 
 
 def services_page(request):
-    project = ensure_services_project()
+    ensure_services_project()
 
     experiments = (
         Experiment.objects
@@ -330,8 +330,6 @@ def services_page(request):
         "lab/services_page.html",
         {
             "cards": build_service_experiment_cards(experiments),
-            "service_project": project,
-            "can_manage_members": can_manage_project_members(request.user, project),
         },
     )
 

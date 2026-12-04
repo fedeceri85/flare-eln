@@ -11,6 +11,7 @@ from ..access import (
     can_manage_project_members,
     can_manage_users,
     can_use_ai,
+    can_use_services,
 )
 from ..forms.user_access import ProjectMembersForm, UserAccessForm, user_role
 from ..history import project_experiment_snapshot, snapshot_changes
@@ -24,6 +25,8 @@ def access_snapshot(user):
         capabilities.append("manage_lines_crossings")
     if can_use_ai(user):
         capabilities.append("use_assistant")
+    if can_use_services(user):
+        capabilities.append("use_services")
     return {
         "username": user.get_username(),
         "display_name": user_display_name(user),
@@ -65,6 +68,7 @@ def users_page(request):
                 for allowed, label in (
                     (can_use_ai(user), "AI Assistant"),
                     (can_manage_lines_crossings(user), "Lines & Crossings"),
+                    (can_use_services(user), "Services"),
                 )
                 if allowed
             ],
@@ -138,7 +142,5 @@ def edit_project_members(request, project_pk):
                     changes=snapshot_changes(before, after),
                 )
         messages.success(request, f"Members for {project.name} were updated.")
-        if project.is_service:
-            return redirect("lab:services_page")
         return redirect("lab:experiments_page", project.pk)
     return render(request, "lab/edit_project_members.html", {"form": form, "project": project})

@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods
 
+from ..access import can_use_services
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
 from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
@@ -928,7 +929,7 @@ def _edit_selected_mice(request, selected_protocol=None):
             "service_recording_actions": service_recording_actions_for_mice(
                 selected_mice,
                 recording_return_url,
-            ),
+            ) if can_use_services(request.user) else [],
             "crossing_lookup_url": reverse("lab:crossing_lookup"),
             "crossing_genotype_fields_url": reverse(
                 "lab:crossing_genotype_fields"

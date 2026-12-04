@@ -13,6 +13,7 @@ LAB_MANAGER = "lab.role_lab_manager"
 ADMINISTRATOR = "lab.role_administrator"
 MANAGE_USERS = "lab.manage_user_access"
 MANAGE_LINES_CROSSINGS = "lab.manage_lines_crossings"
+USE_SERVICES = "lab.use_services"
 # Permission string only: lab must not import the optional flare_ai app.
 USE_AI_ASSISTANT = "flare_ai.use_assistant"
 
@@ -89,6 +90,15 @@ def can_manage_lines_crossings(user):
     )
 
 
+def can_use_services(user):
+    """Add and modify Services records. Everyone can view Services; changing
+    records needs the Services permission (Lab Managers and above always have
+    it). A permission never lifts the Read-only restriction."""
+    return is_lab_manager(user) or (
+        is_researcher(user) and user.has_perm(USE_SERVICES)
+    )
+
+
 def can_use_ai(user):
     """Lab Managers and above always may; others need the AI capability."""
     return is_lab_manager(user) or (
@@ -127,10 +137,11 @@ def can_modify_project(user, project):
         return True
     if not is_researcher(user):
         return False
-    # Service experiments are shared lab workflows. Every Researcher can add
-    # and maintain their records without being assigned as a project member.
+    # Service experiments are shared lab workflows. Every Researcher with the
+    # Services permission can add and maintain their records; membership is
+    # not used.
     if project.is_service:
-        return True
+        return can_use_services(user)
     if project.owner_id == user.pk or project.members.filter(pk=user.pk).exists():
         return True
     # Imported/legacy ordinary projects may pre-date authenticated ownership.
@@ -157,6 +168,9 @@ def can_claim_project(user, project):
 
 
 def can_manage_project_members(user, project):
+    # Services access comes from the Services permission, not membership.
+    if project.is_service:
+        return False
     return is_lab_manager(user) or (
         is_researcher(user) and project.owner_id == user.pk
     ) or can_claim_project(user, project)
@@ -176,6 +190,8 @@ def can_modify_experiment(user, experiment):
         return True
     if not is_researcher(user):
         return False
+    if experiment.project.is_service:
+        return can_use_services(user)
     return (
         experiment.created_by_id == user.pk
         or experiment.members.filter(pk=user.pk).exists()

@@ -6,9 +6,16 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ..access import can_manage_lines_crossings, can_modify_experiment, can_modify_project, can_use_ai
+from ..access import (
+    can_manage_lines_crossings,
+    can_manage_project_members,
+    can_modify_experiment,
+    can_modify_project,
+    can_use_ai,
+    can_use_services,
+)
 from ..models import Experiment, HistoryEvent, Mouse, Project, Protocol, Recording, RecordingType
-from ._access_support import grant_role
+from ._access_support import grant_capability, grant_role
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -69,6 +76,7 @@ class ObjectPermissionTests(TestCase):
         add_url = reverse(
             "lab:add_recording", args=[services.pk, service_experiment.pk],
         )
+        grant_capability(self.outsider, "lab.use_services")
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(add_url).status_code, 200)
         self.assertTrue(can_modify_project(self.outsider, services))
@@ -78,10 +86,65 @@ class ObjectPermissionTests(TestCase):
             get_user_model().objects.create_user(username="service-viewer"),
             "read_only",
         )
-        services.members.add(viewer)
+        grant_capability(viewer, "lab.use_services")
         self.client.force_login(viewer)
+        self.assertEqual(self.client.get(reverse("lab:services_page")).status_code, 200)
         self.assertEqual(self.client.get(add_url).status_code, 403)
         self.assertFalse(can_modify_experiment(viewer, service_experiment))
+
+    def test_services_permission_gates_changes_but_not_viewing(self):
+        services = Project.objects.get(is_service=True)
+        service_experiment = services.experiments.filter(recording_type__isnull=False).first()
+        researcher = grant_role(
+            get_user_model().objects.create_user(username="no-services"), "researcher",
+        )
+        service_experiment.members.add(researcher)
+        self.assertFalse(can_use_services(researcher))
+        self.assertFalse(can_modify_project(researcher, services))
+        self.assertFalse(can_modify_experiment(researcher, service_experiment))
+        self.client.force_login(researcher)
+        # Everyone can view Services; only the permission allows changes.
+        for url in (
+            reverse("lab:services_page"),
+            reverse("lab:recordings_page", args=[services.pk, service_experiment.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(
+            self.client.get(
+                reverse("lab:add_recording", args=[services.pk, service_experiment.pk])
+            ).status_code,
+            403,
+        )
+        self.assertContains(self.client.get(reverse("lab:home")), reverse("lab:services_page"))
+
+        viewer = grant_role(
+            get_user_model().objects.create_user(username="services-reader"), "read_only",
+        )
+        grant_capability(viewer, "lab.use_services")
+        self.assertFalse(can_use_services(viewer))
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(reverse("lab:services_page")).status_code, 200)
+
+        manager = grant_role(
+            get_user_model().objects.create_user(username="services-manager"), "lab_manager",
+        )
+        self.assertTrue(can_use_services(manager))
+
+    def test_service_project_has_no_member_management(self):
+        services = Project.objects.get(is_service=True)
+        manager = grant_role(
+            get_user_model().objects.create_user(username="members-manager"), "lab_manager",
+        )
+        self.assertFalse(can_manage_project_members(manager, services))
+        self.client.force_login(manager)
+        response = self.client.get(reverse("lab:services_page"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Manage members")
+        self.assertEqual(
+            self.client.get(reverse("lab:edit_project_members", args=[services.pk])).status_code,
+            403,
+        )
 
     def test_role_seeding_does_not_assign_researchers_to_existing_projects(self):
         User = get_user_model()
@@ -171,6 +234,72 @@ class UserAccessAdministrationTests(TestCase):
         self.assertEqual(event.action, "create")
         self.assertEqual(event.actor, self.admin)
         self.assertNotIn("password", str(event.after).lower())
+
+    def test_services_permission_defaults_on_for_new_users_and_can_be_removed(self):
+        response = self.client.get(reverse("lab:add_user_access"))
+        self.assertContains(response, "<legend>Permissions</legend>", html=True)
+        self.assertTrue(response.context["form"]["can_use_services"].value())
+
+        base = {
+            "username": "services-toggle",
+            "is_active": "on",
+            "role": "researcher",
+            "password": "Strong-test-password-938!",
+        }
+        self.client.post(reverse("lab:add_user_access"), {**base, "can_use_services": "on"})
+        user = get_user_model().objects.get(username="services-toggle")
+        self.assertTrue(user.has_perm("lab.use_services"))
+
+        self.client.post(
+            reverse("lab:edit_user_access", args=[user.pk]), {**base, "password": ""},
+        )
+        user = get_user_model().objects.get(pk=user.pk)
+        self.assertFalse(user.has_perm("lab.use_services"))
+        event = HistoryEvent.objects.filter(
+            record_type="user-access", record_id=str(user.pk),
+        ).latest("pk")
+        self.assertIn("use_services", event.before["capabilities"])
+        self.assertNotIn("use_services", event.after["capabilities"])
+
+    def test_implied_permissions_are_locked_for_managers_and_preserved_on_save(self):
+        manager = grant_role(
+            get_user_model().objects.create_user(username="locked-manager"), "lab_manager",
+        )
+        response = self.client.get(reverse("lab:edit_user_access", args=[manager.pk]))
+        form = response.context["form"]
+        for field in ("can_use_ai", "can_manage_lines_crossings", "can_use_services"):
+            with self.subTest(field=field):
+                html = str(form[field])
+                self.assertIn("disabled", html)
+                self.assertIn("checked", html)
+                self.assertIn('data-stored="false"', html)
+        self.assertContains(response, "lab/user_access.js")
+
+        # Locked boxes are not submitted; saving must not strip stored permissions.
+        grant_capability(manager, "lab.use_services")
+        self.client.post(reverse("lab:edit_user_access", args=[manager.pk]), {
+            "username": manager.username, "is_active": "on", "role": "lab_manager", "password": "",
+        })
+        manager = get_user_model().objects.get(pk=manager.pk)
+        self.assertTrue(manager.groups.filter(permissions__codename="use_services").exists())
+
+        researcher_form = self.client.get(
+            reverse("lab:edit_user_access", args=[self.researcher.pk])
+        ).context["form"]
+        self.assertNotIn("disabled", str(researcher_form["can_use_ai"]))
+
+    def test_services_migration_grants_every_existing_account(self):
+        User = get_user_model()
+        users = [
+            User.objects.create_user(username="legacy-researcher"),
+            User.objects.create_user(username="legacy-inactive", is_active=False),
+        ]
+        migration = import_module("lab.migrations.0091_services_permission")
+        migration.grant_services_to_existing_users(django_apps, None)
+        for user in users:
+            with self.subTest(user=user.username):
+                self.assertTrue(user.groups.filter(permissions__codename="use_services").exists())
+        self.assertTrue(can_use_services(User.objects.get(pk=users[0].pk)))
 
     def test_user_access_page_uses_application_table_and_protects_superusers(self):
         response = self.client.get(reverse("lab:users_page"))
@@ -304,8 +433,10 @@ class ImpliedCapabilityTests(TestCase):
             with self.subTest(user=user.username):
                 self.assertTrue(can_use_ai(user))
                 self.assertTrue(can_manage_lines_crossings(user))
+                self.assertTrue(can_use_services(user))
 
     def test_researchers_need_explicit_capabilities(self):
         user = grant_role(get_user_model().objects.create_user(username="implied-researcher"), "researcher")
         self.assertFalse(can_use_ai(user))
         self.assertFalse(can_manage_lines_crossings(user))
+        self.assertFalse(can_use_services(user))
