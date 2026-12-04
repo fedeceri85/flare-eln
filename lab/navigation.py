@@ -95,6 +95,11 @@ def action_route(name):
     return name
 
 
+PROJECT_LICENCE_ROUTES = {
+    "project_licence_admin", "licence_table", "add_licence_item", "edit_licence_item", "delete_licence_item",
+}
+
+
 def build_navigation(context):
     request = context.get("request")
     if not request:
@@ -130,6 +135,7 @@ def build_navigation(context):
         "genotype_categories", "add_genotype_category", "edit_genotype_category",
         "recording_types", "add_recording_type", "edit_recording_type", "delete_recording_type", "add_recording_field", "edit_recording_field",
         "ai_settings", "users_page", "add_user_access", "edit_user_access",
+        *PROJECT_LICENCE_ROUTES,
     }:
         section = "settings"
     elif name == "lines_crossings_page":
@@ -176,6 +182,13 @@ def build_navigation(context):
                 crumb(kind.name, reverse("lab:edit_recording_type", args=[kind.pk]))
             if name != "recording_types":
                 crumb(title)
+        elif name in PROJECT_LICENCE_ROUTES:
+            crumb("Project licence admin", reverse("lab:project_licence_admin"))
+            licence_config, licence_kind = context.get("licence_config"), context.get("licence_kind")
+            if licence_config and name != "project_licence_admin":
+                crumb(licence_config["title"], reverse("lab:licence_table", args=[licence_kind]))
+                if name != "licence_table":
+                    crumb(context.get("title") or f"Delete {licence_config['singular']}")
         elif name == "maintenance":
             crumb(title)
         elif name == "ai_settings":

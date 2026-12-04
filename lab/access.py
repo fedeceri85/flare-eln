@@ -73,6 +73,16 @@ def can_manage_lab_settings(user):
     return is_lab_manager(user)
 
 
+def can_manage_project_licences(user, record=None):
+    """Protocols, species and procedure types under the project licence.
+
+    ``record`` is accepted now so that per-protocol rules (for example, Lab
+    Managers managing only their own protocols) can be added here later
+    without changing callers.
+    """
+    return is_lab_manager(user)
+
+
 def can_manage_workspace_settings(user):
     return is_administrator(user)
 

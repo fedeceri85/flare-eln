@@ -18,7 +18,7 @@ from ..forms.settings import (
     VisualisationSettingsForm,
 )
 from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, UserAppearance, WorkspaceSettings
-from ..access import can_manage_lab_settings, can_manage_users, can_manage_workspace_settings, is_researcher
+from ..access import can_manage_lab_settings, can_manage_project_licences, can_manage_users, can_manage_workspace_settings, is_researcher
 
 
 def administrator_required(view):
@@ -72,6 +72,8 @@ def settings_page(request):
             {"title": "Genotype categories", "description": "Manage genotype labels, ordering and availability.", "url": reverse("lab:genotype_categories")},
             {"title": "Maintenance", "description": "Find matching animal records and link recorded parent IDs across the workspace.", "url": reverse("lab:maintenance")},
         ])
+    if can_manage_project_licences(request.user):
+        cards.append({"title": "Project licence admin", "description": "Manage protocols, species and procedure types.", "url": reverse("lab:project_licence_admin")})
     if can_manage_workspace_settings(request.user):
         cards.append({"title": "Visualisation", "description": "Control how animals are grouped in Procedure tables.", "url": reverse("lab:visualisation_settings")})
         if getattr(settings, "FLARE_AI_ENABLED", False):
