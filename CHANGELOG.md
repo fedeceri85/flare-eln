@@ -1,3 +1,10 @@
+04/12/2026
+- Added an append-only audit ledger for scientifically relevant records, retaining who made each change, when it occurred, its source, and the previous and new values.
+- Added visible animal history, with one clear table per animal covering animal changes, procedure creation and cancellation, and linked recording activity.
+- Added recording history for web and spreadsheet-import creation, edits, linked-animal changes, attachment additions/removals, and deletion. Attachment history stores metadata without duplicating files.
+- Animal deletion is now reversible archival: deleted animals leave normal workflows and Home Office returns while their IDs, procedures, recordings, family relationships, and history remain intact. Archived animals can be viewed and restored.
+- Project and experiment creation, changes, archival/restoration, and activation changes are retained in the backend audit ledger without adding history controls to their normal interface.
+
 28/11/2026
 - The animal report export now has an optional "Custom line" field: when filled in, it prints as a single line just below the strain/share code and above the data table (left-aligned in the PDF, centered and sized like the strain cell in Excel); leaving it blank omits the line entirely.
 - Added a "Visualisation" settings category with a "Visually separated animals in Procedure tables" toggle (default off, staff-only). When enabled, the Procedures table tints each row by the animal's date of birth while sorted by Date added or DOB, so animals born on the same day share a colour.
