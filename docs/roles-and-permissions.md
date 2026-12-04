@@ -161,7 +161,7 @@ AI availability has two separate controls:
 1. The deployment feature switch `FLARE_AI_ENABLED` must enable the AI application.
 2. The authenticated user must have the AI-use capability.
 
-At present, AI use is enforced by membership of the group named by `FLARE_AI_GROUP_NAME`, whose default is **FLARE AI users**. AI settings are separately restricted to Django staff users.
+AI use is checked through the `flare_ai.use_assistant` permission (`lab.access.can_use_ai`). Lab Managers, Administrators and superusers always have it; other users get it through a group holding that permission, by default the one named by `FLARE_AI_GROUP_NAME` (**FLARE AI users**). AI provider settings are restricted to Administrators and superusers.
 
 The target model is:
 
@@ -173,7 +173,7 @@ The target model is:
 - Restrict AI provider configuration to administrators through a separate capability such as `flare_ai.configure_assistant`.
 - Ensure AI tools enforce the same record permissions as direct interface actions. AI membership must never bypass workspace role or project/experiment membership.
 
-AI-group membership is an additional capability, not a workspace role. Administrators are not automatically AI users unless that capability is explicitly granted.
+AI-group membership is an additional capability, not a workspace role. Lab Managers and Administrators receive it, and Lines & Crossings management, automatically through their role; Researchers and Read-only users need it granted explicitly.
 
 ## Permission and group implementation principle
 

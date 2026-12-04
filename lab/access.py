@@ -13,6 +13,8 @@ LAB_MANAGER = "lab.role_lab_manager"
 ADMINISTRATOR = "lab.role_administrator"
 MANAGE_USERS = "lab.manage_user_access"
 MANAGE_LINES_CROSSINGS = "lab.manage_lines_crossings"
+# Permission string only: lab must not import the optional flare_ai app.
+USE_AI_ASSISTANT = "flare_ai.use_assistant"
 
 CORE_ROLES = {
     "read_only": READ_ONLY,
@@ -57,6 +59,13 @@ def can_manage_users(user):
 def can_manage_lines_crossings(user):
     return is_lab_manager(user) or (
         is_researcher(user) and user.has_perm(MANAGE_LINES_CROSSINGS)
+    )
+
+
+def can_use_ai(user):
+    """Lab Managers and above always may; others need the AI capability."""
+    return is_lab_manager(user) or (
+        _authenticated(user) and user.has_perm(USE_AI_ASSISTANT)
     )
 
 

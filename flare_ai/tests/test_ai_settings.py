@@ -38,6 +38,23 @@ class AIProviderSettingsTests(TestCase):
         response = self.client.get(reverse("flare_ai:ai_settings"))
         self.assertEqual(response.status_code, 403)
 
+    def test_lab_manager_cannot_configure_assistant(self):
+        from lab.tests._access_support import grant_role
+        manager = grant_role(
+            get_user_model().objects.create_user(username="ai-settings-manager"), "lab_manager"
+        )
+        self.client.force_login(manager)
+        response = self.client.get(reverse("flare_ai:ai_settings"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_administrator_role_can_view_settings_page(self):
+        from lab.tests._access_support import grant_role
+        admin = grant_role(
+            get_user_model().objects.create_user(username="ai-settings-admin"), "administrator"
+        )
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(reverse("flare_ai:ai_settings")).status_code, 200)
+
     def test_staff_can_view_settings_page(self):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("flare_ai:ai_settings"))

@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ..access import can_modify_experiment, can_modify_project
+from ..access import can_manage_lines_crossings, can_modify_experiment, can_modify_project, can_use_ai
 from ..models import Experiment, HistoryEvent, Mouse, Project, Protocol, Recording, RecordingType
 from ._access_support import grant_role
 
@@ -197,3 +197,22 @@ class UserAccessAdministrationTests(TestCase):
         self.assertContains(response, "You cannot change your own role")
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.has_perm("lab.role_administrator"))
+
+
+class ImpliedCapabilityTests(TestCase):
+    def test_lab_managers_administrators_and_superusers_get_ai_and_lines(self):
+        User = get_user_model()
+        users = [
+            grant_role(User.objects.create_user(username="implied-manager"), "lab_manager"),
+            grant_role(User.objects.create_user(username="implied-admin"), "administrator"),
+            User.objects.create_superuser(username="implied-root", password="password"),
+        ]
+        for user in users:
+            with self.subTest(user=user.username):
+                self.assertTrue(can_use_ai(user))
+                self.assertTrue(can_manage_lines_crossings(user))
+
+    def test_researchers_need_explicit_capabilities(self):
+        user = grant_role(get_user_model().objects.create_user(username="implied-researcher"), "researcher")
+        self.assertFalse(can_use_ai(user))
+        self.assertFalse(can_manage_lines_crossings(user))

@@ -41,7 +41,7 @@ class MouseAddedByTests(TestCase):
         self.assertTrue(all(mouse.added_by_id == self.user.pk for mouse in mice))
 
     def test_single_mouse_uses_same_creator_path(self):
-        response = self.client.post(reverse('lab:add_litter_all'), self.payload(mouse_numbers='12'))
+        response = self.client.post(reverse('lab:add_litter_all'), self.payload(mouse_numbers='112'))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Mouse.objects.get().added_by, self.user)
 

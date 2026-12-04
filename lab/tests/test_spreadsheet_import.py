@@ -873,6 +873,10 @@ class SpreadsheetImportTests(TestCase):
         draft.configuration["defaults"].update(protocol_id=self.protocol.pk, crossing_id=self.crossing.pk)
         draft.state = {"sheet": source[0]["name"], "header_row": 1, "selected_rows": [r["number"] for r in table["rows"]]}
         draft.state["animals"] = {g["key"]: initial_resolution(g, draft.configuration) for g in animal_groups(draft)}
+        # The sheet numbers animals 1-12; IDs need at least 3 characters, so
+        # rename them during review as a user would.
+        for resolution in draft.state["animals"].values():
+            resolution["mouse_id"] = f"MYO-{resolution['mouse_id']}"
         preview = self.reviewed(draft)
         self.assertEqual(len(preview["animals"]), 12)
         self.assertEqual(len(preview["records"]), 50)

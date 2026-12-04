@@ -5,9 +5,12 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from flare_ai.access import user_can_use_ai
-
-from ..access import can_manage_project_members, can_manage_users
+from ..access import (
+    can_manage_lines_crossings,
+    can_manage_project_members,
+    can_manage_users,
+    can_use_ai,
+)
 from ..forms.user_access import ProjectMembersForm, UserAccessForm, user_role
 from ..history import project_experiment_snapshot, snapshot_changes
 from ..models import HistoryEvent, Project
@@ -16,9 +19,9 @@ from ..user_display import user_colour, user_display_name
 
 def access_snapshot(user):
     capabilities = []
-    if user.has_perm("lab.manage_lines_crossings"):
+    if can_manage_lines_crossings(user):
         capabilities.append("manage_lines_crossings")
-    if user.has_perm("flare_ai.use_assistant"):
+    if can_use_ai(user):
         capabilities.append("use_assistant")
     return {
         "username": user.get_username(),
@@ -58,8 +61,8 @@ def users_page(request):
             "capabilities": [
                 label
                 for allowed, label in (
-                    (user_can_use_ai(user), "AI Assistant"),
-                    (user.has_perm("lab.manage_lines_crossings"), "Lines & Crossings"),
+                    (can_use_ai(user), "AI Assistant"),
+                    (can_manage_lines_crossings(user), "Lines & Crossings"),
                 )
                 if allowed
             ],

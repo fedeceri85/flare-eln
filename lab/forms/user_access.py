@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
@@ -54,9 +55,13 @@ def user_role(user):
 
 class UserAccessForm(forms.ModelForm):
     role = forms.ChoiceField(choices=ROLE_CHOICES)
-    can_use_ai = forms.BooleanField(required=False, label="AI Assistant user")
+    can_use_ai = forms.BooleanField(
+        required=False, label="AI Assistant user",
+        help_text="Lab Managers and Administrators always have this.",
+    )
     can_manage_lines_crossings = forms.BooleanField(
         required=False, label="Lines and Crossings Manager",
+        help_text="Lab Managers and Administrators always have this.",
     )
     colour = forms.RegexField(
         regex=r"^#[0-9a-fA-F]{6}$",
@@ -139,7 +144,11 @@ class UserAccessForm(forms.ModelForm):
                 "lab.manage_lines_crossings",
                 "Lines and Crossings Managers",
             ),
-            ("can_use_ai", "flare_ai.use_assistant", "FLARE AI users"),
+            (
+                "can_use_ai",
+                "flare_ai.use_assistant",
+                getattr(settings, "FLARE_AI_GROUP_NAME", "").strip() or "FLARE AI users",
+            ),
         ]
         for field, permission_name, fallback_name in capabilities:
             groups = groups_for_permission(permission_name)

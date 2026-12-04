@@ -14,6 +14,8 @@ from pydantic_ai.usage import UsageLimits
 
 from lab.usage import record_daily_ai_usage
 
+from lab.access import is_administrator
+
 from .access import user_can_use_ai
 from .agent import get_agent
 from .attachments import (
@@ -250,7 +252,7 @@ def reset_chat(request):
 @login_required(login_url="lab:login")
 def ai_settings(request):
     """Staff-only page to configure the AI assistant provider connection."""
-    if not (request.user.is_superuser or request.user.has_perm("lab.role_administrator")):
+    if not is_administrator(request.user):
         raise PermissionDenied
     instance = AIProviderSettings.singleton()
     if request.method == "POST":
