@@ -11,6 +11,7 @@ from ..access import can_manage_project_members, can_manage_users
 from ..forms.user_access import ProjectMembersForm, UserAccessForm, user_role
 from ..history import project_experiment_snapshot, snapshot_changes
 from ..models import HistoryEvent, Project
+from ..user_display import user_colour, user_display_name
 
 
 def access_snapshot(user):
@@ -21,6 +22,8 @@ def access_snapshot(user):
         capabilities.append("use_assistant")
     return {
         "username": user.get_username(),
+        "display_name": user_display_name(user),
+        "colour": user_colour(user),
         "is_active": user.is_active,
         "role": user_role(user),
         "capabilities": capabilities,
@@ -46,11 +49,11 @@ def record_access_event(actor, user, before, action="update"):
 def users_page(request):
     if not can_manage_users(request.user):
         raise PermissionDenied
-    users = get_user_model().objects.order_by("username")
+    users = get_user_model().objects.select_related("appearance").order_by("username")
     rows = [
         {
             "user": user,
-            "display_name": user.get_full_name() or user.get_username(),
+            "display_name": user_display_name(user),
             "role": "Technical superuser" if user.is_superuser else user_role(user).replace("_", " ").title(),
             "capabilities": [
                 label

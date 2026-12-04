@@ -1,9 +1,10 @@
-{% extends 'lab/settings_base.html' %}
+{% extends 'lab/settings_base.html' %}{% load user_display %}
 {% block title %}{% if managed_user %}Edit user access{% else %}Add user{% endif %}{% endblock %}
-{% block page_title %}{% if managed_user %}Edit {{ managed_user.get_username }}{% else %}Add user{% endif %}{% endblock %}
+{% block page_title %}{% if managed_user %}Edit {{ managed_user|display_name }}{% else %}Add user{% endif %}{% endblock %}
 {% block page_subtitle %}<p>{% if managed_user %}Update account details, role and optional capabilities.{% else %}Create an account and assign its initial access.{% endif %}</p>{% endblock %}
 {% block settings_content %}<div class="user-access-form-wrap"><form method="post" class="form-card user-access-form">{% csrf_token %}{% include 'lab/components/error_summary.html' with form=form %}
 <fieldset class="form-subset"><legend>Account</legend><div class="form-grid">{% for field in form.visible_fields %}{% if field.name == 'username' or field.name == 'first_name' or field.name == 'last_name' or field.name == 'email' %}{% include 'lab/components/form_field.html' with field=field only %}{% endif %}{% endfor %}</div></fieldset>
 <fieldset class="form-subset"><legend>Access</legend><p class="settings-help">The core role controls ordinary access. Specialist capabilities add only the named function.</p><div class="form-grid">{% for field in form.visible_fields %}{% if field.name == 'role' or field.name == 'can_use_ai' or field.name == 'can_manage_lines_crossings' or field.name == 'is_active' %}{% include 'lab/components/form_field.html' with field=field only %}{% endif %}{% endfor %}</div></fieldset>
+<fieldset class="form-subset"><legend>Appearance</legend><p class="settings-help">This colour identifies the user consistently in attribution tags.</p>{% include 'lab/components/form_field.html' with field=form.colour only %}</fieldset>
 <fieldset class="form-subset"><legend>{% if is_new_user %}Initial password{% else %}Password reset{% endif %}</legend>{% if not is_new_user %}<p class="settings-help">Leave blank to keep the current password.</p>{% endif %}{% include 'lab/components/form_field.html' with field=form.password only %}</fieldset>
 <div class="actions"><button class="button button-primary" type="submit">{% if is_new_user %}Create user{% else %}Save changes{% endif %}</button><a class="button" href="{% url 'lab:users_page' %}">Cancel</a></div></form></div>{% endblock %}

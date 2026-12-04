@@ -8,6 +8,7 @@ from django.urls import reverse
 from .forms import BulkMouseUpdateForm
 from .models import Mouse, Procedure, Recording, format_postnatal_age, genotype_category_labels
 from .ui import build_animal_recording_table, format_value, recording_attachment_counts
+from .user_display import user_display_name
 
 
 def build_animal_recording_sections(mice, user=None):
@@ -19,7 +20,7 @@ def build_animal_recording_sections(mice, user=None):
     """
     recordings = (
         Recording.objects.filter(mice__in=mice).distinct()
-        .select_related("experiment__project", "recording_type")
+        .select_related("experiment__project", "recording_type", "owner", "owner__appearance")
         .prefetch_related(
             Prefetch("mice", queryset=Mouse.all_objects.all()), "recording_type__fields",
             "mice__crossing_definition", "mice__crossing_definition__crossing_lines__line",
@@ -151,7 +152,7 @@ def build_animal_summary(mice, user=None):
 
     groups[0]["fields"].append(summary_field(
         "Added by", mice,
-        [mouse.added_by.get_username() if mouse.added_by else "—" for mouse in mice],
+        [user_display_name(mouse.added_by) if mouse.added_by else "—" for mouse in mice],
     ))
 
     labels = genotype_category_labels()
@@ -172,7 +173,7 @@ def build_animal_summary(mice, user=None):
 
     procedures = list(
         Procedure.objects.filter(mouse__in=mice)
-        .select_related("procedure_type", "mouse")
+        .select_related("procedure_type", "mouse", "performed_by", "performed_by__appearance")
         .order_by("mouse_id", F("date").desc(nulls_last=True), "-procedure_id")
     )
     for procedure in procedures:

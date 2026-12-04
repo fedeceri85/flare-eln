@@ -1,4 +1,4 @@
-{% extends 'lab/base.html' %}{% load static %}
+{% extends 'lab/base.html' %}{% load static user_display %}
 {% block title %}Import recordings{% endblock %}
 {% block page_title %}Import from spreadsheet{% endblock %}
 {% block main_class %}container container-fluid{% endblock %}
@@ -218,7 +218,7 @@
                                 <strong>{{ procedure.procedure_name }}</strong>
                                 <dl class="import-inline-details">
                                     <div><dt>Date</dt><dd>{{ procedure.date|default:'—' }}</dd></div>
-                                    <div><dt>Performed by</dt><dd>{{ procedure.performed_by.get_username|default:procedure.lab_member|default:'—' }}</dd></div>
+                                    <div><dt>Performed by</dt><dd>{% procedure_user_tag procedure.performed_by fallback=procedure.lab_member %}</dd></div>
                                 </dl>
                             </li>{% endfor %}</ul>{% else %}<span class="import-cell-note">No procedures to add.</span>{% endif %}
                         </td>{% endif %}

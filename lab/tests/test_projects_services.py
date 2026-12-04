@@ -346,18 +346,25 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.context["record_count"]["count"], 2)
 
     def test_experiments_page_renders_columns_actions_and_back_buttons(self):
+        self.current_experiment.members.add(self.user)
         response = self.client.get(self.experiments_url)
 
         self.assertEqual(response.status_code, 200)
         for label in (
             "Name",
             "Type",
+            "Members",
             "Description",
             "Start Date",
             "End Date",
             "Actions",
         ):
             self.assertContains(response, label)
+
+        table = response.context["table"]
+        member_index = [column.get("label") for column in table["columns"]].index("Members")
+        member_values = [str(row["cells"][member_index]["value"]) for row in table["rows"]]
+        self.assertTrue(any("user-tag" in value for value in member_values))
 
         self.assertContains(response, 'href="/"')
         self.assertContains(response, f'href="{reverse("lab:projects_page")}"')

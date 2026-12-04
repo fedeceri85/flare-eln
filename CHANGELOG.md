@@ -1,4 +1,6 @@
 04/12/2026
+- Experiment tables now show effective members, and recording tables and exports show who added each recording.
+- User names now display as first and last name with the login name as fallback. Users receive an administrator-editable colour, selected with a colour picker, and attribution/member columns use consistent coloured name tags with automatic text contrast. Procedure attribution uses initials, or the username when no name is set; legacy free-text attribution uses a white neutral tag.
 - Added administrator, lab manager, researcher, and read-only workspace roles, with separate AI and Lines & Crossings specialist capabilities.
 - Added collaborative project and experiment memberships. Effective members can modify all recordings in an experiment, while immutable creator/owner fields remain attribution rather than edit boundaries.
 - Added administrator user-access management for accounts, roles, capabilities, activation, and password resets, with audit events for access changes.

@@ -37,7 +37,7 @@ def recording_report(request, project_pk, experiment_pk):
     downloading = request.method == "POST" and "download" in source
     form = RecordingReportForm(source if downloading else None, initial={"scope": "selected" if ids else "all", "format": "pdf"})
     if downloading and form.is_valid():
-        recordings = experiment.recordings.select_related("experiment", "recording_type").prefetch_related(
+        recordings = experiment.recordings.select_related("experiment", "recording_type", "owner").prefetch_related(
             Prefetch("mice", queryset=Mouse.all_objects.all()),
             "mice__crossing_definition",
             "mice__crossing_definition__crossing_lines__line",

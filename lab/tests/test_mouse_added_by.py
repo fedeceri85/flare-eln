@@ -9,6 +9,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from . import test_litters
 from ..forms import MouseForm, MouseEditForm, BulkMouseUpdateForm
@@ -83,7 +84,7 @@ class MouseAddedByTests(TestCase):
             table = page.context['table']
             labels = [col.get('label') for col in table['columns']]
             index = labels.index('Added by')
-            values = [str(row['cells'][index]['value']) for row in table['rows']]
+            values = [strip_tags(str(row['cells'][index]['value'])) for row in table['rows']]
             self.assertIn(self.other.username, values)
             self.assertIn('&mdash;', values)
 
@@ -95,7 +96,10 @@ class MouseAddedByTests(TestCase):
                 page = self.client.get(url, {'sort': 'added_by__username', 'direction': direction, 'show_current_year': '0'})
                 table = page.context['table']
                 index = [col.get('label') for col in table['columns']].index('Added by')
-                self.assertEqual([row['cells'][index]['value'] for row in table['rows']], expected)
+                self.assertEqual(
+                    [strip_tags(str(row['cells'][index]['value'])) for row in table['rows']],
+                    expected,
+                )
 
     def import_rows(self, username=None):
         command = Command()

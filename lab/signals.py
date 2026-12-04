@@ -9,7 +9,7 @@ from django.dispatch import receiver
 from django.db import OperationalError, ProgrammingError, transaction
 from django.db.models.signals import post_delete, post_save
 
-from .models import LoginEvent
+from .models import LoginEvent, UserAppearance
 from .models import RecordingDocument, RecordingImage, SpreadsheetImportImage
 
 
@@ -27,6 +27,15 @@ def assign_default_researcher_role(sender, instance, created, raw=False, **kwarg
         return
     if group is not None:
         instance.groups.add(group)
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL, dispatch_uid="lab_create_user_appearance")
+def create_user_appearance(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        try:
+            UserAppearance.objects.get_or_create(user=instance)
+        except (OperationalError, ProgrammingError):
+            return
 
 
 @receiver(post_save, sender=Group, dispatch_uid="lab_configured_ai_group_permission")

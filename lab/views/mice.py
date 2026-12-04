@@ -505,7 +505,7 @@ def mice_page(request):
     filter_specs = build_mice_page_filter_specs()
     filter_values = read_filter_values(request.GET, filter_specs)
 
-    mice = Mouse.objects.select_related("protocol", "added_by")
+    mice = Mouse.objects.select_related("protocol", "added_by", "added_by__appearance")
     mice = apply_filter_specs(mice, filter_specs, filter_values)
 
     mice = order_mice_page_queryset(mice, sort, direction)

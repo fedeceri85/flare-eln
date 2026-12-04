@@ -1,4 +1,4 @@
-{% load static navigation %}
+{% load static navigation user_display %}
 {% page_navigation as navigation %}
 {% app_version as version %}
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FLARE-ELN{% endblock %} · FLARE-ELN</title>
-    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=sticky-headers-3">
+    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=user-tags-2">
     {% if flare_ai_enabled %}<link rel="stylesheet" href="{% static 'flare_ai/chat.css' %}?v=6">{% endif %}
     <script src="{% static 'lab/app.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/table_text.js' %}?v=compact-table-text-1" defer></script>
@@ -32,7 +32,7 @@
                 {% endfor %}
             </nav>
             <div class="account-actions">
-                <span class="account-name">{{ request.user.get_username }}</span>
+                <span class="account-name">{{ request.user|display_name }}</span>
                 <a class="account-link open-code-link" href="{% url 'lab:open_share_code' %}" data-open-code>Enter code</a>
                 <a class="account-link" href="{% url 'lab:password_change' %}">Password</a>
                 {% if request.user.is_superuser %}

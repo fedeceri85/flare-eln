@@ -4,6 +4,8 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 
 from ..access import CORE_ROLES
+from ..models import UserAppearance
+from ..user_display import UserMultipleChoiceField, random_user_colour
 
 
 ROLE_CHOICES = [
@@ -56,6 +58,14 @@ class UserAccessForm(forms.ModelForm):
     can_manage_lines_crossings = forms.BooleanField(
         required=False, label="Lines and Crossings Manager",
     )
+    colour = forms.RegexField(
+        regex=r"^#[0-9a-fA-F]{6}$",
+        initial=random_user_colour,
+        label="User tag colour",
+        required=False,
+        widget=forms.TextInput(attrs={"type": "color"}),
+        error_messages={"invalid": "Choose a valid colour."},
+    )
     password = forms.CharField(
         required=False,
         strip=False,
@@ -78,6 +88,8 @@ class UserAccessForm(forms.ModelForm):
             self.fields["can_use_ai"].initial = self.instance.has_perm(
                 "flare_ai.use_assistant"
             )
+            appearance, _created = UserAppearance.objects.get_or_create(user=self.instance)
+            self.fields["colour"].initial = appearance.colour
 
     def clean_password(self):
         password = self.cleaned_data.get("password") or ""
@@ -104,6 +116,12 @@ class UserAccessForm(forms.ModelForm):
         if commit:
             user.save()
             self.save_access(user)
+            appearance, _created = UserAppearance.objects.get_or_create(user=user)
+            UserAppearance.objects.update_or_create(
+                user=user,
+                defaults={"colour": self.cleaned_data.get("colour") or appearance.colour},
+            )
+            user._state.fields_cache.pop("appearance", None)
         return user
 
     def save_access(self, user):
@@ -145,6 +163,7 @@ class ProjectMembersForm(forms.Form):
 
         super().__init__(*args, **kwargs)
         self.project = project
+        self.fields["members"].__class__ = UserMultipleChoiceField
         self.fields["members"].queryset = eligible_collaborators()
         self.fields["members"].initial = project.members.all()
 

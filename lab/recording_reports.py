@@ -9,14 +9,15 @@ from django.utils import timezone
 
 from .models import format_postnatal_age, genotype_category_labels
 from .ui import recording_field_label
+from .user_display import user_display_name
 
 
 def recording_report_data(experiment, recordings):
     kind = experiment.recording_type
     fields = list(kind.fields.all()) if kind else []
     show_animal_age = bool(kind and kind.show_animal_age)
-    headings = ["Date", "Animals"]
-    widths = [16, 28]
+    headings = ["Date", "Added by", "Animals"]
+    widths = [16, 22, 28]
     if show_animal_age:
         headings.append("Age at recording")
         widths.append(20)
@@ -43,6 +44,7 @@ def recording_report_data(experiment, recordings):
             values.append(value)
         row = [
             recording.recording_date,
+            user_display_name(recording.owner) if recording.owner else "—",
             "\n".join(mouse.pk for mouse in mice),
         ]
         if show_animal_age:
@@ -118,7 +120,7 @@ def render_recording_excel(data, project_name, experiment_name):
         lines = max(sum(max(1, ceil(len(line) / (width - 2))) for line in display_value(cell.value).split("\n"))
                     for cell, width in zip(sheet[row], data["widths"]))
         sheet.row_dimensions[row].height = min(409, max(30, 15 * lines + 8))
-    sheet.freeze_panes = "C4"
+    sheet.freeze_panes = "D4"
     sheet.auto_filter.ref = f"A3:{get_column_letter(last)}{sheet.max_row}"
     sheet.print_title_rows = "1:3"
     sheet.print_area = f"A1:{get_column_letter(last)}{sheet.max_row}"

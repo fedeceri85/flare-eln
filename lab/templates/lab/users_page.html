@@ -1,4 +1,4 @@
-{% extends 'lab/settings_base.html' %}
+{% extends 'lab/settings_base.html' %}{% load user_display %}
 {% block title %}User access{% endblock %}
 {% block page_title %}User access{% endblock %}
 {% block page_subtitle %}<p>Assign one core role and optional specialist capabilities to each account.</p>{% endblock %}
@@ -11,7 +11,7 @@
     <thead><tr><th scope="col">Account</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col" class="action-cell"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>{% for row in rows %}<tr>
         <td class="user-access-identity">
-            <strong>{{ row.display_name }}</strong>
+            {% user_tag row.user %}
             <span class="user-access-secondary">{{ row.user.get_username }}{% if row.user.email %} · {{ row.user.email }}{% endif %}</span>
         </td>
         <td class="user-access-rights">

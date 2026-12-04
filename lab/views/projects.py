@@ -93,7 +93,7 @@ def projects_page(request):
     projects = Project.objects.filter(
         active=(status == "active"),
         is_service=False,
-    )
+    ).prefetch_related("members__appearance")
     projects = apply_filter_specs(projects, PROJECT_FILTER_SPECS, filter_values)
     projects = projects.distinct()
     projects = order_projects_page_queryset(projects, sort, direction)
@@ -241,8 +241,17 @@ def experiments_page(request, project_pk):
         sort = "name"
 
     filter_values = read_filter_values(request.GET, EXPERIMENT_FILTER_SPECS)
-    experiments = project.experiments.select_related("recording_type").filter(
-        archived=(status == "archived"),
+    experiments = (
+        project.experiments
+        .select_related(
+            "recording_type",
+            "created_by",
+            "created_by__appearance",
+            "project__created_by",
+            "project__created_by__appearance",
+        )
+        .prefetch_related("members__appearance", "project__members__appearance")
+        .filter(archived=(status == "archived"))
     )
     experiments = apply_filter_specs(
         experiments,

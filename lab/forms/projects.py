@@ -5,6 +5,7 @@ from django.db.models import Q
 
 from ..access import eligible_collaborators
 from ..models import Experiment, Project
+from ..user_display import UserMultipleChoiceField
 from .recordings import recording_type_choices_for_instance
 
 
@@ -29,6 +30,7 @@ class ProjectForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if can_manage_members:
             self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].__class__ = UserMultipleChoiceField
             self.fields["members"].help_text = (
                 "Project members can edit this project and all its experiments and recordings."
             )
@@ -83,6 +85,7 @@ class ExperimentForm(forms.ModelForm):
 
         if can_manage_members:
             self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].__class__ = UserMultipleChoiceField
             self.fields["members"].help_text = (
                 "These members are additional to the members inherited from the project."
             )

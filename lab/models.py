@@ -3,9 +3,12 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
+
+from .user_display import random_user_colour, user_display_name
 
 
 def import_draft_expiry():
@@ -827,8 +830,12 @@ class Project(models.Model):
 
     @property
     def member_names(self):
-        names = [member.get_full_name() or member.get_username() for member in self.members.all()]
+        names = [user_display_name(member) for member in self.members.all()]
         return ", ".join(sorted(names, key=str.casefold))
+
+    @property
+    def member_users(self):
+        return self.members.all()
 
 
 class Experiment(models.Model):
@@ -872,6 +879,19 @@ class Experiment(models.Model):
 
     def __str__(self):
         return f"{self.project} - {self.name}"
+
+    @property
+    def effective_member_users(self):
+        """Users with membership-derived access, excluding role-based overrides."""
+        users = {}
+        for user in self.project.members.all():
+            users[user.pk] = user
+        for user in self.members.all():
+            users[user.pk] = user
+        for user in (self.project.created_by, self.created_by):
+            if user is not None:
+                users[user.pk] = user
+        return sorted(users.values(), key=lambda user: user_display_name(user).casefold())
 
     def clean(self):
         super().clean()
@@ -1428,3 +1448,22 @@ class WorkspaceSettings(models.Model):
     def singleton(cls):
         instance, _ = cls.objects.get_or_create(id=1)
         return instance
+
+
+class UserAppearance(models.Model):
+    """Small presentation-only extension of Django's built-in user model."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="appearance",
+    )
+    colour = models.CharField(
+        max_length=7,
+        default=random_user_colour,
+        validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$", "Choose a valid colour.")],
+        verbose_name="User tag colour",
+    )
+
+    def __str__(self):
+        return f"{self.user.get_username()} appearance"

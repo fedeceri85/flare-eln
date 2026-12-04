@@ -61,7 +61,9 @@ def editor_context(request, mice, protocol=None, form=None, preview=None, messag
     selected = set(map(str, form["selected_procedures"].value() or []))
     rows = []
     scope = procedure_scope(request, mice, protocol)
-    records = queryset.select_related("procedure_type").order_by(
+    records = queryset.select_related(
+        "procedure_type", "performed_by", "performed_by__appearance",
+    ).order_by(
         "mouse_id", F("date").desc(nulls_last=True), "-procedure_id",
     )
     for record in records:

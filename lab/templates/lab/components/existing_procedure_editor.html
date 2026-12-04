@@ -1,4 +1,4 @@
-<section class="procedure-editor" data-existing-procedure-section>
+{% load user_display %}<section class="procedure-editor" data-existing-procedure-section>
     <p class="bulk-help">Select the exact records to edit or cancel. Shift-click a checkbox to select a range. These changes are saved separately.</p>
     <noscript><p>This table is read-only without JavaScript. Use an Edit link to change an individual procedure.</p></noscript>
     <form method="post" data-existing-procedure-editor>
@@ -23,7 +23,7 @@
                                 <input type="hidden" name="existing_procedures-cancel_snapshot_{{ row.record.pk }}" value="{{ row.cancel_snapshot }}">
                                 <input type="checkbox" data-procedure-row-checkbox name="{{ existing_procedure_form.selected_procedures.html_name }}" value="{{ row.record.pk }}" aria-label="Select {{ row.record.procedure_type }} ({{ row.record.date|date:'d/m/Y'|default:'undated' }}) for animal {{ row.record.mouse_id }}" {% if row.selected %}checked{% endif %}></td>
                             <td>{{ row.record.mouse_id }}</td><td>{{ row.record.procedure_type }}</td>
-                            <td>{{ row.record.date|date:"d/m/Y"|default:"—" }}</td><td>{{ row.record.performed_by.get_username|default:row.record.lab_member|default:"—" }}</td><td class="animal-summary-value">{{ row.record.notes|default:"—" }}</td>
+                            <td>{{ row.record.date|date:"d/m/Y"|default:"—" }}</td><td>{% procedure_user_tag row.record.performed_by fallback=row.record.lab_member %}</td><td class="animal-summary-value">{{ row.record.notes|default:"—" }}</td>
                             <td class="action-cell"><a class="table-row-action" href="{{ row.edit_url }}">Edit</a></td>
                         </tr>
                     {% endfor %}

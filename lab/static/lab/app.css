@@ -1474,9 +1474,10 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .record-list-page .page-size-form select { min-height: 30px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: white; font: inherit; }
 .record-list-page .data-table :is(th, td) { padding: 6px 8px; line-height: 1.35; }
 .record-list-page .data-table th { overflow-wrap: normal; word-break: normal; vertical-align: bottom; }
-.data-table.procedure-matrix.recordings-table { table-layout: auto; min-width: 1050px; }
+.data-table.procedure-matrix.recordings-table { table-layout: auto; min-width: 1150px; }
 .data-table.recordings-table { white-space: normal; }
 .data-table.recordings-table td { overflow-wrap: anywhere; }
+.data-table.recordings-table .recording-owner-cell { min-width: 90px; }
 .data-table.recordings-table :is(th, td) { padding: 6px 8px; line-height: 1.35; }
 .data-table.recordings-table th { overflow-wrap: normal; word-break: normal; vertical-align: bottom; }
 .data-table.recordings-table .recording-date-cell { width: 90px; min-width: 90px; white-space: nowrap; }
@@ -1567,7 +1568,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .data-table.recordings-table .recording-field-cell { min-width: 95px; max-width: 260px; }
 .data-table.recordings-table .path-cell { width: 220px; min-width: 180px; max-width: 320px; overflow-wrap: anywhere; }
 .data-table.recordings-table .notes-cell { width: 180px; min-width: 140px; max-width: 300px; }
-.data-table.procedure-matrix.experiments-table { table-layout: auto; min-width: 800px; }
+.data-table.procedure-matrix.experiments-table { table-layout: auto; min-width: 950px; }
 .data-table.experiments-table .compact-text-cell { min-width: 140px; max-width: 280px; }
 .data-table.experiments-table .notes-cell { width: auto; min-width: 220px; max-width: 480px; }
 .data-table.experiments-table .date-cell { width: 95px; min-width: 95px; white-space: nowrap; }
@@ -1594,10 +1595,14 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #26856f; }
 .status-label-muted { color: var(--muted); }
 .status-label-muted .status-dot { background: #9aa8b5; }
+.user-tag { display: inline-flex; align-items: center; max-width: 100%; margin: 1px 3px 1px 0; padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 650; line-height: 1.35; vertical-align: middle; white-space: nowrap; }
+.user-tag--custom { color: var(--user-tag-fg); background: var(--user-tag-bg); border-color: var(--user-tag-border); }
+.user-tag--neutral { color: #526273; background: #fff; border-color: #d2dae1; }
 .user-access-form-wrap { max-width: 820px; }
 .user-access-form .form-subset { margin: 0 0 24px; padding: 0; border: 0; }
 .user-access-form .form-subset:last-of-type { margin-bottom: 0; }
 .user-access-form .form-subset legend { margin-bottom: 12px; color: var(--ink); font-size: 15px; font-weight: 700; }
+.user-access-form input[type="color"] { box-sizing: border-box; width: 64px; height: 40px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
 @media (max-width: 640px) {
     .record-list-page .page-action-bar { position: static; }
     .record-list-page .filter-form--compact .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

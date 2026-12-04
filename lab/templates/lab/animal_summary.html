@@ -1,5 +1,5 @@
 {% extends "lab/base.html" %}
-{% load static %}
+{% load static user_display %}
 
 {% block title %}Animal summary{% endblock %}
 {% block page_title %}Animal summary{% endblock %}
@@ -92,7 +92,7 @@
                             {% ifchanged procedure.mouse_id %}<tr><th colspan="7" scope="rowgroup">Animal {{ procedure.mouse_id }}</th></tr>{% endifchanged %}
                             <tr>
                                 <td>{{ procedure.mouse_id }}</td><td>{{ procedure.procedure_type }}</td>
-                                <td>{{ procedure.date|date:"d/m/Y"|default:"—" }}</td><td>{{ procedure.age_display|default:"—" }}</td><td>{{ procedure.performed_by.get_username|default:procedure.lab_member|default:"—" }}</td><td class="animal-summary-value">{{ procedure.notes|default:"—" }}</td>
+                                <td>{{ procedure.date|date:"d/m/Y"|default:"—" }}</td><td>{{ procedure.age_display|default:"—" }}</td><td>{% procedure_user_tag procedure.performed_by fallback=procedure.lab_member %}</td><td class="animal-summary-value">{{ procedure.notes|default:"—" }}</td>
                                 <td>{% if is_archived %}—{% else %}<a class="table-row-action" href="{% url 'lab:edit_mouse_procedure' procedure.mouse_id procedure.pk %}?return_url={{ summary_url|urlencode }}">Edit</a>{% endif %}</td>
                             </tr>
                         {% endfor %}

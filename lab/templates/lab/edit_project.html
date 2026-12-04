@@ -1,11 +1,11 @@
-{% extends "lab/base.html" %}
+{% extends "lab/base.html" %}{% load user_display %}
 
 {% block title %}Edit project {{ project.name }}{% endblock %}
 {% block page_title %}Edit project{% endblock %}
 {% block main_class %}container container-narrow{% endblock %}
 
 {% block content %}
-    <p><strong>Creator:</strong> {{ creator.get_username|default:"Unknown (legacy project)" }}</p>
+    <p><strong>Creator:</strong> {% user_tag creator fallback="Unknown (legacy project)" %}</p>
     <form id="primary-form" method="post" class="form-card">
         {% csrf_token %}
         <input

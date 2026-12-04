@@ -106,8 +106,11 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
     mice = (
         Mouse.objects
         .filter(protocol=selected_protocol)
-        .select_related("protocol", "added_by")
-        .prefetch_related("procedures__procedure_type")
+        .select_related("protocol", "added_by", "added_by__appearance")
+        .prefetch_related(
+            "procedures__procedure_type",
+            "procedures__performed_by__appearance",
+        )
     )
 
     mice = apply_filter_specs(mice, MOUSE_FILTER_SPECS, filter_values)
@@ -186,7 +189,7 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
         pk=mouse_pk,
     )
     procedure = get_object_or_404(
-        Procedure.objects.select_related("procedure_type"),
+        Procedure.objects.select_related("procedure_type", "performed_by", "performed_by__appearance"),
         pk=procedure_pk,
         mouse=mouse,
     )

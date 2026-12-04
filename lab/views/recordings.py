@@ -185,6 +185,7 @@ def order_recordings(recordings, recording_type, sort, direction):
     )
     expressions = {
         "recording_date": F("recording_date"),
+        "owner": Lower(F("owner__username")),
         "mice": Lower(Subquery(first_animal)),
         "crossing": Lower(Subquery(first_animal_crossing)),
         "data_paths": Lower(NullIf(KeyTextTransform(0, "data_paths"), Value(""), output_field=TextField())),
@@ -398,7 +399,7 @@ def recordings_page(request, project_pk, experiment_pk):
     filter_values = read_filter_values(request.GET, filter_specs)
     recordings = (
         experiment.recordings
-        .select_related("owner", "experiment", "recording_type")
+        .select_related("owner", "owner__appearance", "experiment", "recording_type")
         .prefetch_related(
             Prefetch("mice", queryset=Mouse.all_objects.all()), "mice__crossing_definition",
             "mice__crossing_definition__crossing_lines__line",

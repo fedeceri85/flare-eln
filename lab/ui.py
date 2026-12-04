@@ -8,6 +8,7 @@ from django.template.defaultfilters import linebreaksbr
 from django.utils.html import format_html, format_html_join
 
 from .models import Mouse, RecordingDocument, RecordingImage, format_postnatal_age, genotype_category_labels
+from .user_display import procedure_user_tag_html, user_tag_html, user_tags_html
 
 
 EMPTY_VALUE = format_html("&mdash;")
@@ -39,9 +40,10 @@ MOUSE_TABLE_COLUMN_SPECS = [
         "cell_class": "date-cell",
     },
     {
-        "key": "added_by__get_username",
+        "key": "added_by",
         "label": "Added by",
         "sort": "added_by__username",
+        "format": "user_tag",
         "cell_class": "compact-text-cell",
     },
     {
@@ -190,8 +192,9 @@ PROJECT_TABLE_COLUMN_SPECS = [
         "cell_class": "compact-text-cell",
     },
     {
-        "key": "member_names",
+        "key": "member_users",
         "label": "Members",
+        "format": "user_tags",
         "cell_class": "compact-text-cell",
     },
     {
@@ -252,6 +255,12 @@ EXPERIMENT_TABLE_COLUMN_SPECS = [
         "key": "recording_type",
         "label": "Type",
         "sort": "recording_type",
+        "cell_class": "compact-text-cell",
+    },
+    {
+        "key": "effective_member_users",
+        "label": "Members",
+        "format": "user_tags",
         "cell_class": "compact-text-cell",
     },
     {
@@ -466,6 +475,13 @@ def build_mice_page_filter_specs():
 
 RECORDINGS_PAGE_LEADING_COLUMN_SPECS = [
     {"key": "recording_date", "sort": "recording_date", "label": "Date", "format": "date", "cell_class": "recording-date-cell"},
+    {
+        "key": "owner",
+        "sort": "owner",
+        "label": "Added by",
+        "format": "user_tag",
+        "cell_class": "recording-owner-cell",
+    },
     {
         "key": "mice",
         "sort": "mice",
@@ -1740,6 +1756,14 @@ def format_value(value, value_format=None):
     if value_format == "yesno":
         return "Yes" if value else "No"
 
+    if value_format == "user_tag":
+        return user_tag_html(value)
+
+    if value_format == "user_tags":
+        users = value.all() if hasattr(value, "all") else value
+        tags = user_tags_html(users)
+        return tags or EMPTY_VALUE
+
     return value
 
 
@@ -1771,16 +1795,11 @@ def format_procedure_status(procedures, severity_exceeded=False):
             )
         )
 
-    performer = (
-        procedure.performed_by.get_username()
-        if procedure.performed_by_id
-        else procedure.lab_member
-    )
-    if performer:
+    if procedure.performed_by_id or procedure.lab_member:
         parts.append(
             format_html(
                 '<div class="procedure-detail">{}</div>',
-                performer,
+                procedure_user_tag_html(procedure.performed_by, procedure.lab_member),
             )
         )
 

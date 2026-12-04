@@ -179,6 +179,7 @@ class RecordingsPageTests(AuthenticatedTestCase):
 
         for label in (
             "Date",
+            "Added by",
             "Animals",
             "Sequence",
             "Objective",
