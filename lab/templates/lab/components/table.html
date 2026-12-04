@@ -3,15 +3,6 @@
     {% if table.rows %}
         {% if table.has_selectable_rows %}
             <div class="table-controls">
-                {% if not hide_select_all_button %}
-                <button
-                    class="button"
-                    type="button"
-                    data-table-select-all-button
-                >
-                    Select all
-                </button>
-                {% endif %}
                 <span class="selection-count" data-selection-count aria-live="polite">No rows selected</span>
                 <small class="selection-help">Shift-click a checkbox to select a range.</small>
             </div>

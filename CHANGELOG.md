@@ -1,35 +1,28 @@
 04/12/2026
-- Services access is now a per-account **Services** permission, alongside AI Assistant and Lines & Crossings, instead of member management on the Services page. The "Manage members" button has been removed. Lab managers and administrators always have it, it is ticked by default for new accounts, and every existing account has been granted it. Everyone, including Read-only users, can still view Services; without the permission, service records cannot be added or edited. The capabilities section of the user form is now called **Permissions**; for lab managers and administrators its boxes are shown ticked and greyed out, since their role always includes them.
-- Recording history now appears in a History section at the bottom of the Edit recording page. The History button has been removed from the Actions column of the recordings tables, and the separate recording history page is gone.
-- Projects now have a transferable owner, separate from the permanent creator. The owner manages the project's members and its experiments' members, and can hand ownership to another member but cannot leave without doing so. Lab managers and administrators can set, change or clear the owner. Older projects without an owner can be claimed by the first researcher who saves them with members, which fixes researchers locking themselves out of legacy projects.
-- Lab managers can now open User access to create Researcher and Read-only accounts and to edit, reset the password of or deactivate them. They cannot assign higher roles or edit other lab managers, administrators or superusers. Nobody can change their own role or deactivate their own account, and the user list is sorted alphabetically by name.
-- Lab managers, administrators and superusers now always have the AI assistant and Lines & Crossings management; other users still need the capability ticked on their account. AI provider settings remain administrator-only.
-- Member and Owner fields are now searchable dropdowns: start typing a name or login to filter, and chosen people appear as coloured tags that can be removed with ×.
-- Added a "Regenerate temporary ID" button to the Animal IDs tab, for one animal or a selection. It rebuilds the ID from date of birth, crossing, breeding pair and local identifier, and linked records and history follow the renamed animal.
-- The header now shows your coloured name tag, which opens User settings. Settings is hidden from Read-only users. In the Procedures table, "Added by" shows initials in a narrow column and dates no longer wrap.
-- Protocols, Species and Procedure types are now managed from Settings by lab managers and above, instead of Django admin. Each table shows how many records use an entry, and entries in use cannot be deleted.
-- Settings pages now have a grouped sidebar (Recording data, Animals & genetics, Project licence, Workspace, People), with the current page highlighted.
-- The AI assistant's default name is now FLARE-AI. A name set in Settings → AI Assistant still takes precedence.
-- Expanded the README with features, setup, configuration and screenshots, and updated the in-app user guide that the AI assistant uses to answer how-to questions.
-- Added personal User settings for every account. Users can choose their own attribution-tag colour and change their password there; it opens from the coloured name tag in the header, which replaces the old password shortcut.
-- Researchers, lab managers and administrators now have write access to every Services experiment by default; Read-only users remain unable to change service records.
-- The Lines & Crossings Home card is now visible to every signed-in user. Users without catalogue-management permission get the same searchable tables in read-only mode; authorised users retain the editing controls.
-- Existing projects are no longer assigned to every researcher when workspace roles are introduced. Legacy projects start without explicit members and can be assigned deliberately.
-- New and renamed animal IDs must contain at least three characters; existing shorter legacy IDs remain accessible until renamed.
-- Recording tables now always show both image and PDF attachment controls; controls without an attached file are semi-transparent while remaining available for uploads.
-- Added a “User or text” recording-field type. Exact user selections display as coloured initials (or username), while manual, imported-unmatched, and deleted-user fallback values remain readable in white tags.
-- Experiment tables now show effective members, and recording tables and exports show who added each recording.
-- User names now display as first and last name with the login name as fallback. Users receive an administrator-editable colour, selected with a colour picker, and attribution/member columns use consistent coloured name tags with automatic text contrast. Procedure attribution uses initials, or the username when no name is set; legacy free-text attribution uses a white neutral tag.
-- Added administrator, lab manager, researcher, and read-only workspace roles, with separate AI and Lines & Crossings specialist capabilities.
-- Added collaborative project and experiment memberships. Effective members can modify all recordings in an experiment, while immutable creator/owner fields remain attribution rather than edit boundaries.
-- Added administrator user-access management for accounts, roles, capabilities, activation, and password resets, with audit events for access changes.
-- Lines and crossings are now visible to every authenticated user and editable only by lab managers, administrators, and researchers granted the catalogue capability.
-- Replaced procedure performer free text in normal workflows with authenticated-user attribution while retaining legacy values for old records.
-- Added an append-only audit ledger for scientifically relevant records, retaining who made each change, when it occurred, its source, and the previous and new values.
-- Added visible animal history, with one clear table per animal covering animal changes, procedure creation and cancellation, and linked recording activity.
-- Added recording history for web and spreadsheet-import creation, edits, linked-animal changes, attachment additions/removals, and deletion. Attachment history stores metadata without duplicating files.
-- Animal deletion is now reversible archival: deleted animals leave normal workflows and Home Office returns while their IDs, procedures, recordings, family relationships, and history remain intact. Archived animals can be viewed and restored.
-- Project and experiment creation, changes, archival/restoration, and activation changes are retained in the backend audit ledger without adding history controls to their normal interface.
+- Added workspace roles: Administrator, Lab manager, Researcher and Read-only.
+- Added per-account **Permissions** for AI Assistant, Lines & Crossings and Services. Lab managers and administrators always have all three (shown ticked and greyed out). Services is ticked by default and has been granted to every existing account. AI provider settings remain administrator-only.
+- Services can be viewed by everyone; adding or editing service records needs the Services permission. The "Manage members" button has been removed.
+- Lines & Crossings can be viewed by everyone; editing needs the Lines & Crossings permission.
+- Projects and experiments now have members, and members can edit every recording in an experiment. The creator is kept for attribution only. Legacy projects start with no members.
+- Projects have a transferable owner who manages project and experiment members and must hand over ownership before leaving. Lab managers and administrators can set or clear the owner. An ownerless legacy project can be claimed by the first researcher who saves it with members.
+- User access: administrators manage accounts, roles, permissions, activation and passwords, and these changes are audited. Lab managers can manage Researcher and Read-only accounts. Nobody can change their own role or deactivate themselves. The user list is sorted by name.
+- Member and Owner fields are searchable dropdowns that show selected people as removable coloured tags.
+- Users are shown by first and last name (login as fallback) in coloured name tags. Procedure attribution uses initials, and the performer is now picked from user accounts (old free-text values are kept).
+- Added User settings for every account, opened from your name tag in the header, to choose your tag colour and change your password. Settings is hidden from Read-only users.
+- Added an append-only audit history: who changed what, when, from where, and the old and new values.
+- Animal summaries have a History tab covering animal, procedure and linked recording changes. Recording history appears at the bottom of the Edit recording page. Project and experiment changes are recorded but not yet shown.
+- Deleting an animal now archives it. Archived animals keep their IDs, procedures, recordings, family links and history, and can be restored.
+- Added a "Regenerate temporary ID" button to the Animal IDs tab. Linked records and history follow the renamed animal.
+- New and renamed animal IDs must be at least three characters long.
+- Added a "User or text" recording field type.
+- Experiment tables show members. Recording tables and exports show who added each recording.
+- Recording tables always show image and PDF attachment controls, faded when nothing is attached.
+- In the Procedures table, "Added by" uses a narrow initials column and dates no longer wrap.
+- Removed the "Select all" / "Clear selection" button above selectable tables; use the header checkbox instead.
+- Protocols, Species and Procedure types are now managed in Settings (lab managers and above). Entries in use cannot be deleted.
+- Settings pages have a grouped sidebar.
+- The AI assistant's default name is now FLARE-AI.
+- Expanded the README and refreshed the in-app user guide.
 
 28/11/2026
 - The animal report export now has an optional "Custom line" field: when filled in, it prints as a single line just below the strain/share code and above the data table (left-aligned in the PDF, centered and sized like the strain cell in Excel); leaving it blank omits the line entirely.

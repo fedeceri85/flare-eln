@@ -129,8 +129,9 @@ class MicePageTests(AuthenticatedTestCase):
         self.assertContains(response, 'data-animal-action="selected-mice-form"', count=1)
         self.assertNotContains(response, 'form="selected-mice-form"')
         self.assertNotContains(response, "Edit animal")
-        self.assertContains(response, "Select all")
-        self.assertContains(response, "data-table-select-all-button")
+        self.assertContains(response, 'aria-label="Select all animals"')
+        self.assertContains(response, "data-select-all")
+        self.assertNotContains(response, "data-table-select-all-button")
         self.assertContains(response, 'name="per_page"')
         self.assertEqual(response.context["page_size_control"]["current"], 25)
         for page_size in (25, 50, 100, 150, 200):

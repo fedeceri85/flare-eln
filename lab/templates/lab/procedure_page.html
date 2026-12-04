@@ -101,7 +101,7 @@
                 value="{{ request.get_full_path }}"
             >
 
-            {% include "lab/components/table.html" with table=table hide_select_all_button=True %}
+            {% include "lab/components/table.html" with table=table %}
         </form>
 
         {% include "lab/components/pagination.html" with pagination=pagination %}
