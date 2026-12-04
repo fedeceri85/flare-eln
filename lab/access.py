@@ -50,10 +50,37 @@ def is_read_only(user):
     return _authenticated(user) and not is_researcher(user)
 
 
-def can_manage_users(user):
+# Roles a Lab Manager may assign; Administrators may assign any role.
+LAB_MANAGER_ASSIGNABLE_ROLES = ("read_only", "researcher")
+
+
+def has_full_user_admin(user):
     return is_administrator(user) and (
         user.is_superuser or user.has_perm(MANAGE_USERS)
     )
+
+
+def can_manage_users(user):
+    """Can open User access: Administrators fully, Lab Managers restricted."""
+    return has_full_user_admin(user) or is_lab_manager(user)
+
+
+def assignable_roles(user):
+    if has_full_user_admin(user):
+        return tuple(CORE_ROLES)
+    if is_lab_manager(user):
+        return LAB_MANAGER_ASSIGNABLE_ROLES
+    return ()
+
+
+def can_edit_user_access(actor, target):
+    """Superusers are managed only in Django admin. Lab Managers may edit
+    themselves and Researcher or Read-only accounts."""
+    if target.is_superuser or not can_manage_users(actor):
+        return False
+    if has_full_user_admin(actor) or target.pk == actor.pk:
+        return True
+    return not is_lab_manager(target)
 
 
 def can_manage_lines_crossings(user):

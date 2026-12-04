@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 
-from ..access import CORE_ROLES
+from ..access import CORE_ROLES, assignable_roles
 from ..models import UserAppearance
 from .project_ownership import ProjectOwnershipMixin
 from ..user_display import UserMultipleChoiceField, random_user_colour, use_user_picker
@@ -86,6 +86,15 @@ class UserAccessForm(forms.ModelForm):
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
         self.actor = actor
+        if self.instance.pk and self.instance.pk == actor.pk:
+            # Nobody changes their own role or deactivates themselves.
+            self.fields["role"].disabled = True
+            self.fields["role"].help_text = "You cannot change your own role."
+            self.fields["is_active"].disabled = True
+            self.fields["is_active"].help_text = "You cannot deactivate your own account."
+        else:
+            allowed = assignable_roles(actor)
+            self.fields["role"].choices = [c for c in ROLE_CHOICES if c[0] in allowed]
         if self.instance.pk:
             self.fields["role"].initial = user_role(self.instance)
             self.fields["can_manage_lines_crossings"].initial = self.instance.has_perm(

@@ -193,10 +193,103 @@ class UserAccessAdministrationTests(TestCase):
             "role": "researcher",
             "password": "",
         })
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "You cannot change your own role")
-        self.admin.refresh_from_db()
+        # The role field is locked for self-edits, so the posted role is ignored.
+        self.assertEqual(response.status_code, 302)
+        self.admin = get_user_model().objects.get(pk=self.admin.pk)
         self.assertTrue(self.admin.has_perm("lab.role_administrator"))
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class LabManagerUserAccessTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.manager = grant_role(User.objects.create_user(username="lm", password="password"), "lab_manager")
+        self.other_manager = grant_role(User.objects.create_user(username="lm2"), "lab_manager")
+        self.admin = grant_role(User.objects.create_user(username="adm"), "administrator")
+        self.researcher = grant_role(User.objects.create_user(username="res"), "researcher")
+        self.viewer = grant_role(User.objects.create_user(username="view"), "read_only")
+        self.client.force_login(self.manager)
+
+    def edit_url(self, user):
+        return reverse("lab:edit_user_access", args=[user.pk])
+
+    def test_lab_manager_sees_settings_card_and_users_page(self):
+        response = self.client.get(reverse("lab:settings_page"))
+        self.assertContains(response, reverse("lab:users_page"))
+        response = self.client.get(reverse("lab:users_page"))
+        self.assertEqual(response.status_code, 200)
+        editable = {row["user"].username for row in response.context["rows"] if row["can_edit"]}
+        self.assertEqual(editable, {"lm", "res", "view"})
+        self.assertContains(response, "Administrators only")
+
+    def test_users_page_is_sorted_by_display_name(self):
+        User = get_user_model()
+        User.objects.filter(pk=self.researcher.pk).update(first_name="aaron", last_name="Zed")
+        User.objects.filter(pk=self.viewer.pk).update(first_name="Zoe", last_name="Able")
+        response = self.client.get(reverse("lab:users_page"))
+        names = [row["display_name"] for row in response.context["rows"]]
+        self.assertEqual(names, sorted(names, key=str.casefold))
+        self.assertEqual(names[0], "aaron Zed")
+        self.assertEqual(names[-1], "Zoe Able")
+
+    def test_lab_manager_can_only_assign_researcher_or_read_only(self):
+        response = self.client.get(reverse("lab:add_user_access"))
+        choices = [value for value, _ in response.context["form"].fields["role"].choices]
+        self.assertEqual(choices, ["read_only", "researcher"])
+        response = self.client.post(reverse("lab:add_user_access"), {
+            "username": "sneaky", "is_active": "on", "role": "administrator",
+            "password": "Strong-test-password-938!",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("role", response.context["form"].errors)
+        self.assertFalse(get_user_model().objects.filter(username="sneaky").exists())
+
+    def test_lab_manager_creates_researcher(self):
+        response = self.client.post(reverse("lab:add_user_access"), {
+            "username": "newbie", "is_active": "on", "role": "researcher",
+            "password": "Strong-test-password-938!",
+        })
+        self.assertRedirects(response, reverse("lab:users_page"))
+        self.assertTrue(get_user_model().objects.get(username="newbie").has_perm("lab.role_researcher"))
+
+    def test_lab_manager_edits_and_deactivates_researcher_but_cannot_promote(self):
+        response = self.client.post(self.edit_url(self.researcher), {
+            "username": "res", "first_name": "Renamed", "role": "read_only", "password": "",
+        })
+        self.assertRedirects(response, reverse("lab:users_page"))
+        user = get_user_model().objects.get(pk=self.researcher.pk)
+        self.assertEqual(user.first_name, "Renamed")
+        self.assertFalse(user.is_active)
+        # Inactive users report no permissions, so check the role group directly.
+        self.assertTrue(user.groups.filter(permissions__codename="role_read_only").exists())
+        self.assertFalse(user.groups.filter(permissions__codename="role_researcher").exists())
+        response = self.client.post(self.edit_url(self.viewer), {
+            "username": "view", "is_active": "on", "role": "lab_manager", "password": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("role", response.context["form"].errors)
+
+    def test_lab_manager_cannot_edit_other_managers_admins_or_superusers(self):
+        root = get_user_model().objects.create_superuser(username="root", password="password")
+        for user in (self.other_manager, self.admin, root):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.client.get(self.edit_url(user)).status_code, 403)
+                self.assertEqual(self.client.post(self.edit_url(user), {"username": user.username, "role": "read_only"}).status_code, 403)
+
+    def test_lab_manager_edits_self_without_changing_role_or_deactivating(self):
+        response = self.client.get(self.edit_url(self.manager))
+        form = response.context["form"]
+        self.assertTrue(form.fields["role"].disabled)
+        self.assertTrue(form.fields["is_active"].disabled)
+        response = self.client.post(self.edit_url(self.manager), {
+            "username": "lm", "first_name": "Lab", "last_name": "Boss", "role": "administrator", "password": "",
+        })
+        self.assertRedirects(response, reverse("lab:users_page"))
+        user = get_user_model().objects.get(pk=self.manager.pk)
+        self.assertEqual(user.get_full_name(), "Lab Boss")
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.has_perm("lab.role_lab_manager"))
+        self.assertFalse(user.has_perm("lab.role_administrator"))
 
 
 class ImpliedCapabilityTests(TestCase):

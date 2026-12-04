@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..access import (
+    can_edit_user_access,
     can_manage_lines_crossings,
     can_manage_project_members,
     can_manage_users,
@@ -56,6 +57,7 @@ def users_page(request):
     rows = [
         {
             "user": user,
+            "can_edit": can_edit_user_access(request.user, user),
             "display_name": user_display_name(user),
             "role": "Technical superuser" if user.is_superuser else user_role(user).replace("_", " ").title(),
             "capabilities": [
@@ -69,6 +71,7 @@ def users_page(request):
         }
         for user in users
     ]
+    rows.sort(key=lambda row: (row["display_name"].casefold(), row["user"].get_username().casefold()))
     return render(request, "lab/users_page.html", {"rows": rows})
 
 
@@ -78,6 +81,8 @@ def edit_user_access(request, user_pk=None):
     user = get_object_or_404(get_user_model(), pk=user_pk) if user_pk else get_user_model()()
     if user.is_superuser:
         raise PermissionDenied("Superusers can only be managed through Django administration.")
+    if user.pk and not can_edit_user_access(request.user, user):
+        raise PermissionDenied("Lab Managers can only edit Researcher and Read-only accounts.")
     before = access_snapshot(user) if user.pk else None
     form = UserAccessForm(
         request.POST or None, instance=user, actor=request.user,
