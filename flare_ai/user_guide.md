@@ -45,12 +45,12 @@ where offered; pagination opens further results. The count is the displayed
 range and total, not proof that every matching record is currently displayed.
 Check filters and status tabs when something appears missing.
 
-Tick row checkboxes to select records. The header checkbox or **Select all**
-selects displayed rows, not every record on every page. **Clear selection**
-undoes it; Shift-click selects a range. Verify the selection count. On Animals,
+Tick row checkboxes to select records. The checkbox in the table header
+selects displayed rows, not every record on every page; untick it to clear the
+selection. Shift-click selects a range. Verify the selection count. On Animals,
 selecting rows changes **Add animals** to **Edit selected**. On Procedures it
-changes to **View selected**, which opens a summary first. Clear selection to
-create new animals instead.
+changes to **View selected**, which opens a summary first. Clear the selection
+to create new animals instead.
 
 Long table Notes and Recording paths have **Show more**/**Show less**. Hidden
 table columns do not imply that stored values are absent.
