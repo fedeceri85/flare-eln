@@ -393,20 +393,6 @@ def recording_animals(request, project_pk, experiment_pk, recording_pk):
     })
 
 
-@require_safe
-def recording_history(request, project_pk, experiment_pk, recording_pk):
-    project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
-    recording = recording_for_experiment_or_404(experiment, recording_pk)
-    return_url = safe_return_url(request, experiment_recordings_url(project, experiment))
-    return render(request, "lab/recording_history.html", {
-        "project": project,
-        "experiment": experiment,
-        "recording": recording,
-        "history_events": build_recording_history(recording),
-        "return_url": return_url,
-    })
-
-
 def recordings_page(request, project_pk, experiment_pk):
     project, experiment = experiment_for_project_or_404(
         project_pk,
@@ -853,6 +839,7 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
             "recording": recording,
             "return_url": return_url,
             "selected_mice": form.selected_mice_for_display(),
+            "history_events": build_recording_history(recording),
             **mouse_workflow_urls,
         },
     )

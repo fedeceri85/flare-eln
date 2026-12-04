@@ -422,8 +422,8 @@ The table's **Edit** action appears when you may modify the experiment. Edit
 fields or the animal selection → **Save changes**. Effective experiment
 members can modify any recording in it; the recording owner remains creator
 attribution, not an edit boundary. Lab managers and administrators can modify
-all recordings. **History** opens the recording audit trail. **Share** provides
-a code/link. **Images (N)** opens registered image attachments. Expand
+all recordings. The Edit page also shows the recording's **History** at the
+bottom. **Share** provides a code/link. **Images (N)** opens registered image attachments. Expand
 multi-animal cells for IDs; **View all** opens their combined summary.
 
 Use **Show filters** → available fields → **Apply filters**. Fields vary by
@@ -459,12 +459,13 @@ button and cannot be edited from the website.
   genotype changes, procedure creation/edit/cancellation, animal archival and
   restoration, and relevant recording changes. A cancellation reason is shown
   with its procedure event.
-- On an Experiment's Recordings table, choose a row's **History** action. The
-  Recording history page shows creation, field and animal-link edits and
-  attachment changes captured for that recording. Recording deletion is
-  captured too, but after deletion there is no recording row from which to
-  open this page; formerly linked animals can retain that event in their
-  combined History.
+- On an Experiment's Recordings table, choose a row's **Edit** action. The
+  **History** section at the bottom of the Edit recording page shows creation,
+  field and animal-link edits and attachment changes captured for that
+  recording. It is only reachable by users who may modify the recording.
+  Recording deletion is captured too, but after deletion there is no recording
+  to open; formerly linked animals can retain that event in their combined
+  History.
 - Spreadsheet imports, family maintenance, management commands and the web
   interface are identified separately in the Source column when applicable.
 
@@ -475,7 +476,7 @@ this release has no dedicated user-facing history page for those event types.
 Do not claim that a missing visible event proves a change never occurred.
 
 Sources: lab/history.py; lab/models.py (HistoryEvent);
-lab/templates/lab/animal_summary.html; lab/templates/lab/recording_history.html;
+lab/templates/lab/animal_summary.html; lab/templates/lab/edit_recording.html;
 lab/views/common.py; lab/views/recordings.py; lab/views/user_access.py.
 
 ## files_and_images

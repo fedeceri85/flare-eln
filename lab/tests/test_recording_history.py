@@ -87,15 +87,17 @@ class RecordingHistoryTests(TestCase):
             {self.mouse_1.pk, self.mouse_2.pk},
         )
 
-        history_url = reverse(
-            "lab:recording_history",
+        edit_url = reverse(
+            "lab:edit_recording",
             args=[self.project.pk, self.experiment.pk, recording.pk],
         )
-        history = self.client.get(history_url)
-        self.assertContains(history, "Recording history")
-        self.assertContains(history, "Measurement (mV)")
-        self.assertContains(history, "2.5")
-        self.assertContains(self.client.get(reverse("lab:recordings_page", args=[self.project.pk, self.experiment.pk])), history_url)
+        edit_page = self.client.get(edit_url)
+        self.assertContains(edit_page, 'id="recording-history-title"')
+        self.assertContains(edit_page, "Measurement (mV)")
+        self.assertContains(edit_page, "2.5")
+        recordings_page = self.client.get(reverse("lab:recordings_page", args=[self.project.pk, self.experiment.pk]))
+        self.assertNotContains(recordings_page, f"/recordings/{recording.pk}/history/")
+        self.assertNotContains(recordings_page, ">History<")
 
     def test_edit_tracks_only_changes_and_links_removed_animals(self):
         recording = self.create_through_view()
