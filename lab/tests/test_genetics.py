@@ -3,7 +3,12 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from ..models import Crossing, CrossingLine, Mouse, MouseGenotype, MouseLine, Protocol, Species, resolve_crossing
-from ._support import AuthenticatedTestCase, create_test_crossing
+from ._support import (
+    AuthenticatedTestCase,
+    create_test_crossing,
+    grant_capability,
+    grant_role,
+)
 
 
 class StructuredCrossingModelTests(TestCase):
@@ -85,12 +90,17 @@ class LinesCrossingsPageTests(AuthenticatedTestCase):
             password="password",
             is_staff=True,
         )
+        grant_role(self.staff_user, "researcher")
+        grant_capability(self.staff_user, "lab.manage_lines_crossings")
 
     def login_staff(self):
         self.client.force_login(self.staff_user)
 
     def test_normal_user_can_browse_without_management_controls(self):
         crossing, _ = create_test_crossing(("Readable Alpha", "Readable Beta"))
+        home = self.client.get(reverse("lab:home"))
+        self.assertContains(home, self.url)
+        self.assertContains(home, "Browse species, lines and approved genetic crossings.")
         for tab, name in (("lines", "Readable Alpha"), ("crossings", crossing.display_name)):
             with self.subTest(tab=tab):
                 response = self.client.get(self.url, {"tab": tab, "q": "Readable"})
@@ -116,6 +126,9 @@ class LinesCrossingsPageTests(AuthenticatedTestCase):
     def test_staff_can_access_lines_crossings_page(self):
         self.login_staff()
 
+        home = self.client.get(reverse("lab:home"))
+        self.assertContains(home, self.url)
+        self.assertContains(home, "Manage species, lines and approved genetic crossings.")
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)

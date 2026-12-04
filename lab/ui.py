@@ -690,17 +690,18 @@ def build_home_cards(user=None):
         },
     ]
 
-    if user and user.is_authenticated and can_manage_lines_crossings(user):
+    if user and user.is_authenticated:
+        may_manage_catalogue = can_manage_lines_crossings(user)
         cards.append(
             {
                 "title": "Lines & Crossings",
                 "description": (
-                    "Manage species, lines and approved genetic crossings."
+                    f"{'Manage' if may_manage_catalogue else 'Browse'} species, "
+                    "lines and approved genetic crossings."
                 ),
                 "url": reverse("lab:lines_crossings_page"),
             }
         )
-    if user and user.is_authenticated:
         cards.append({
             "title": "Settings",
             "description": "Manage spreadsheet import templates and workspace settings.",

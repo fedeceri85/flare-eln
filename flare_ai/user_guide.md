@@ -231,7 +231,9 @@ individual crossing overrides take precedence. Changing crossing can remove
 genotype calls for lines outside the new crossing.
 
 Browse [Lines & Crossings](/lines-crossings/) with **Species**, **Name**, the
-**Lines**/**Crossings** tabs and letter index. Management requires staff:
+**Lines**/**Crossings** tabs and letter index. Everyone can browse; management
+requires a lab manager, administrator or Researcher with the **Lines and
+Crossings Manager** capability:
 
 - **Add lines** opens a panel. Select Species, enter comma-separated **Line
   names**, optional **Aliases**, and **These are wild-type/reference lines**
