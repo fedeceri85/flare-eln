@@ -1,5 +1,7 @@
 {% extends 'lab/settings_base.html' %}{% load user_display %}
 {% block main_class %}container container-narrow{% endblock %}
+{# Personal page, open to every user: no workspace Settings sidebar. #}
+{% block settings_sidebar %}{% endblock %}
 {% block title %}User settings{% endblock %}
 {% block page_title %}User settings{% endblock %}
 {% block page_subtitle %}<p>Manage your personal appearance and sign-in password.</p>{% endblock %}

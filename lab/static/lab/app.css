@@ -1606,6 +1606,51 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .settings-help { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .user-access-toolbar { justify-content: space-between; margin-bottom: 12px; }
 .user-access-toolbar .settings-help { max-width: 680px; margin: 0; }
+
+/* Settings shell: grouped sidebar beside every Settings page.
+   The sidebar is rendered after the page heading, so on wide screens it is
+   placed in a left gutter (absolute wrapper + sticky panel) and the heading,
+   messages and content flow in the right column. */
+.settings-shell--fluid { max-width: 1920px; }
+.settings-shell--narrow .settings-page { max-width: 760px; }
+.settings-sidebar { margin-bottom: 18px; }
+.settings-sidebar-panel { padding: 10px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 2px 4px #193b5d03; }
+.settings-sidebar ul { margin: 0; padding: 0; list-style: none; }
+.settings-nav-group { margin-top: 12px; }
+.settings-nav-heading { display: block; margin: 0 0 4px; padding: 2px 10px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+a.settings-nav-heading:hover { color: var(--blue); }
+a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
+.settings-nav-link { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); font-size: 13px; line-height: 1.35; text-decoration: none; }
+.settings-nav-link:hover { background: #f2f6fb; color: var(--blue); }
+.settings-nav-link[aria-current="page"] { background: var(--blue-soft); color: var(--blue); font-weight: 650; box-shadow: inset 3px 0 0 var(--blue); }
+.settings-nav-overview { font-weight: 600; }
+.settings-nav-link:focus-visible, .settings-nav-heading:focus-visible, .settings-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (min-width: 901px) {
+    .settings-shell { position: relative; padding-left: 288px; min-height: calc(100vh - var(--header-height)); }
+    .settings-sidebar { position: absolute; top: 22px; bottom: 48px; left: 32px; width: 232px; margin: 0; }
+    .settings-sidebar-panel { position: sticky; top: calc(var(--header-height) + 16px); max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; }
+}
+@media (max-width: 900px) {
+    .settings-sidebar-panel { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }
+    .settings-nav-group { margin-top: 0; }
+    .settings-nav-overview { align-self: center; }
+}
+
+/* Settings overview and hub: grouped panels of clickable rows. */
+.settings-group { margin-bottom: 26px; }
+.settings-group-title { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.settings-group-title a { color: inherit; text-decoration: none; }
+.settings-group-title a:hover { color: var(--blue); }
+.settings-rows { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px #193b5d03; }
+.settings-rows li + li { border-top: 1px solid var(--border); }
+.settings-row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; color: inherit; text-decoration: none; transition: background .12s ease; }
+.settings-row:hover { background: #f8fbff; }
+.settings-row-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.settings-row-title { color: var(--ink); font-size: 14px; font-weight: 600; }
+.settings-row:hover .settings-row-title { color: var(--blue); }
+.settings-row-description { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.settings-row-chevron { color: #9fb3c8; font-size: 22px; line-height: 1; }
+.settings-row:hover .settings-row-chevron { color: var(--blue); }
 .user-access-card { max-width: 1100px; }
 .user-access-table { min-width: 680px; table-layout: auto; }
 .user-access-table :is(th, td) { padding: 11px 14px; }

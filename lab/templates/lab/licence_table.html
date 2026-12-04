@@ -1,0 +1,21 @@
+{% extends 'lab/settings_base.html' %}
+{% block title %}{{ licence_config.title }}{% endblock %}
+{% block page_title %}{{ licence_config.title }}{% endblock %}
+{% block page_subtitle %}<p>{{ licence_config.description }}</p>{% endblock %}
+{% block settings_content %}
+    <div class="toolbar page-action-bar" role="region" aria-label="{{ licence_config.title }} actions" data-page-actions>
+        <span class="record-count">{{ rows|length }} {{ licence_config.title|lower }}</span>
+        <div class="actions"><a class="button button-primary" href="{% url 'lab:add_licence_item' licence_kind %}">Add {{ licence_config.singular }}</a></div>
+    </div>
+    <div class="table-card"><div class="table-scroll"><table class="data-table procedure-matrix settings-table">
+        <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}<th scope="col">In use</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for row in rows %}<tr>
+            {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
+            <td>{{ row.usage }}</td>
+            <td class="action-cell"><div class="table-row-actions">
+                <a class="table-row-action" href="{% url 'lab:edit_licence_item' licence_kind row.record.pk %}" aria-label="Edit {{ row.record }}">Edit</a>
+                <a class="table-row-action table-row-action--danger" href="{% url 'lab:delete_licence_item' licence_kind row.record.pk %}" aria-label="Delete {{ row.record }}">Delete</a>
+            </div></td>
+        </tr>{% empty %}<tr><td colspan="{{ headers|length|add:2 }}">No {{ licence_config.title|lower }} yet.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+{% endblock %}

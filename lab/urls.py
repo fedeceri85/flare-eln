@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from .views import parentage as parentage_views
 from .views.maintenance import maintenance
+from .views import project_licence as licence_views
 from .views import sharing as sharing_views
 from .views.animal_reports import animal_report
 from .views.recording_reports import recording_report
@@ -34,6 +35,11 @@ urlpatterns = [
     path("settings/maintenance/", protected(maintenance), name="maintenance"),
     path("settings/", protected(views.settings_page), name="settings_page"),
     path("settings/user/", protected(views.user_settings), name="user_settings"),
+    path("settings/project-licence/", protected(licence_views.project_licence_admin), name="project_licence_admin"),
+    path("settings/project-licence/<slug:kind>/", protected(licence_views.licence_table), name="licence_table"),
+    path("settings/project-licence/<slug:kind>/new/", protected(licence_views.edit_licence_item), name="add_licence_item"),
+    path("settings/project-licence/<slug:kind>/<int:pk>/edit/", protected(licence_views.edit_licence_item), name="edit_licence_item"),
+    path("settings/project-licence/<slug:kind>/<int:pk>/delete/", protected(licence_views.delete_licence_item), name="delete_licence_item"),
     path("settings/genotype-categories/", protected(views.genotype_categories), name="genotype_categories"),
     path("settings/genotype-categories/new/", protected(views.edit_genotype_category), name="add_genotype_category"),
     path("settings/genotype-categories/<int:pk>/edit/", protected(views.edit_genotype_category), name="edit_genotype_category"),
