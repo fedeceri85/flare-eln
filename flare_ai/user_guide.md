@@ -15,8 +15,8 @@ established by the user or the records. Legacy code names such as `Mouse`,
 
 Sign in with your website account. The navigation has **Home**, **Animals**,
 **Procedures**, **Projects**, **Services**, **Reports**, **Lines & Crossings**
-and **Settings**. **Enter code** and **Password** sit beside your username.
-Only technical superusers see **Admin**. **Log out** ends your website session.
+and **Settings**. Your coloured name tag at the top right opens **User
+settings**; **Enter code** sits beside it. Only technical superusers see **Admin**. **Log out** ends your website session.
 Breadcrumbs and **Back to …** return to the surrounding page.
 
 - [Animals](/mice/) lists animals across protocols, including older records
@@ -54,7 +54,11 @@ create new animals instead.
 Long table Notes and Recording paths have **Show more**/**Show less**. Hidden
 table columns do not imply that stored values are absent.
 
-On forms, follow field labels and help text. Date widgets use the browser's
+On forms, follow field labels and help text. People fields such as
+**Members** and **Owner** are searchable: click the box or start typing a name
+or login to filter the list, then click a person or use the arrow keys and
+Enter. Chosen people appear as coloured tags; **×** removes one, and Backspace
+in the empty box removes the last. Date widgets use the browser's
 date control; dates are commonly displayed as day/month/year. Tabs organise one
 form: switching tabs does not save it. The main save action also appears in the
 page action bar on relevant forms. **Cancel** leaves without submitting that
@@ -75,7 +79,7 @@ or project/experiment membership; see user_roles.
 
 Sources: lab/navigation.py; lab/ui.py; lab/templates/lab/base.html;
 lab/templates/lab/components/filter_form.html; lab/templates/lab/components/table.html;
-lab/static/lab/app.js; lab/static/lab/table_text.js.
+lab/static/lab/app.js; lab/static/lab/table_text.js; lab/static/lab/user_picker.js.
 
 ## animal_ids
 ### Animal ID (mouse_id) versus Local identifier
@@ -345,7 +349,7 @@ A regulatory project licence is separate from a research Project.
 1. A Researcher or higher opens [Projects](/projects/) → **Add a project**.
    Enter Name, Description, Start date, End date, Active and **Members** as
    applicable, then **Save project**. End date must not precede start date. The
-   creator is added as a member automatically.
+   creator becomes the project's owner and a member automatically.
 2. Open the Project → **Add an experiment**. Fill its name/description/dates,
    choose a registered active **Experiment type**, then **Save experiment**.
    If a typed name matches several types, choose the full name or keep typing.
@@ -362,18 +366,35 @@ collaborative and membership-based. A project member can edit that project and
 all its experiments and recordings. An experiment's effective members are its
 own additional members plus inherited project members and the project and
 experiment creators. Experiment-only membership does not grant access to other
-experiments. Project creators manage project members; project or experiment
-creators manage the relevant experiment members. Lab managers and
-administrators can modify records and manage membership throughout the
-workspace. Where permitted, use the **Members** field on Edit forms; Services
-also offers **Manage members**.
+experiments. Lab managers and administrators can modify records and manage
+membership throughout the workspace. Where permitted, use the **Members** field
+on Edit forms; Services also offers **Manage members**.
+
+Each ordinary project has an **owner**, who manages its members. The
+**Creator** shown on the Edit page never changes, but ownership can be handed
+over:
+
+- The owner manages project members and the members of every experiment in
+  the project. An experiment's creator manages that experiment's own members.
+- To hand over, the owner opens **Edit**, chooses another member in **Owner**
+  and saves. An owner cannot remove themselves from **Members**, or leave the
+  project without an owner, until someone else is the owner.
+- Lab managers and administrators can choose any member as **Owner** or set
+  **No owner**. If they remove the owner from Members, they must choose a new
+  owner or **No owner** in the same save.
+- Older projects created before roles existed may have **No owner**. A
+  researcher who saves the project with at least one member selected becomes
+  its owner and stays a member. If an ownerless project already has members,
+  only those members can do this. Editing only the name, dates or description
+  does not change the owner.
+- Services have no owner; lab managers and administrators manage their members.
 
 [Services](/services/) holds lab-wide experiments. Select a service card, such
 as Genotyping if configured, to use the same recording/import workflows. Service
 names depend on configuration. Researchers or higher register experiment types
 through **Settings → Recording types**.
 
-Sources: lab/forms/projects.py; lab/views/projects.py; lab/access.py; lab/ui.py;
+Sources: lab/forms/projects.py; lab/forms/project_ownership.py; lab/views/projects.py; lab/access.py; lab/ui.py;
 lab/templates/lab/projects_page.html; lab/templates/lab/experiments_page.html;
 lab/templates/lab/services_page.html.
 
@@ -624,9 +645,11 @@ scientific abilities of the roles below them:
   manage import templates and recording types. Animal and procedure records
   are shared workspace records rather than individually owned.
 - **Lab Manager** includes Researcher access, can modify all scientific records
-  regardless of project membership, manages project/experiment membership,
-  lines and crossings, genotype categories and family maintenance.
-- **Administrator** includes Lab Manager access and manages user accounts,
+  regardless of project membership, manages project/experiment membership and
+  project owners, lines and crossings, genotype categories and family
+  maintenance. It can also create and edit Researcher and Read-only accounts
+  (see below).
+- **Administrator** includes Lab Manager access and manages all user accounts,
   roles and additional capabilities, workspace visualisation and AI provider
   settings. This application role is distinct from Django's technical
   superuser/**Admin** access.
@@ -635,16 +658,27 @@ Project and experiment membership controls collaborative editing, not
 visibility. Project membership is inherited by all its current and future
 experiments. Experiment-specific membership grants editing only in that
 experiment. Recording ownership is retained as creator attribution; any
-effective experiment member can edit the recording.
+effective experiment member can edit the recording. Each project's owner
+manages its membership; see projects.
 
 **AI Assistant user** and **Lines and Crossings Manager** are additional
-capabilities, not core roles. AI access does not bypass scientific record
-permissions. The lines/crossings capability lets a Researcher manage that
-catalogue; lab managers and administrators already can. Administrators manage
-ordinary accounts under **Settings → User access** with **Add user** or **Edit**:
-set the role, capabilities, active state and optionally a password reset. They
-cannot change their own role or deactivate themselves there, and technical
-superusers are managed only through Django administration.
+capabilities, not core roles. Lab managers, administrators and technical
+superusers always have both; Researchers and Read-only users need them ticked
+on their account. AI access does not bypass scientific record permissions.
+
+Accounts are managed under **Settings → User access**, listed alphabetically by
+name. **Add new user** creates an account; **Edit** changes name, email,
+colour, role, capabilities, active state and optionally resets the password.
+
+- Administrators can manage every ordinary account and assign any role.
+- Lab managers can create Researcher and Read-only accounts, and edit, reset
+  the password of or deactivate those accounts. They cannot assign the Lab
+  Manager or Administrator role, and other lab managers and administrators show
+  **Administrators only** instead of **Edit**.
+- Anyone editing their own account can change their details and password, but
+  the **Role** and **Active** fields are locked.
+- Technical superusers show **Protected** and are managed only through Django
+  administration.
 
 Sources: lab/access.py; lab/middleware.py; lab/forms/user_access.py;
 lab/views/user_access.py; lab/templates/lab/users_page.html;
@@ -682,13 +716,14 @@ full role and membership model.
 - **Visualisation** (Administrator): controls how animals are grouped in
   Procedure tables.
 - **AI Assistant** (Administrator, when enabled): configures the provider
-  connection; this does not automatically grant use of the assistant.
-- **User access** (Administrator with user-management capability): creates and
-  edits ordinary accounts, roles and additional capabilities.
+  connection. Who may use the assistant is set per account; see user_roles.
+- **User access** (Administrator or Lab Manager): creates and edits accounts,
+  roles and additional capabilities. Lab managers are limited to Researcher and
+  Read-only accounts and their own details; see user_roles.
 
 If an action is absent, consider role, additional capability,
 project/experiment membership or type/protocol availability. Ask an
-administrator for access changes;
+administrator or lab manager for access changes;
 the current AI tools cannot alter permissions or create catalogue entries.
 
 Sources: lab/views/settings.py; lab/forms/settings.py; lab/access.py;
@@ -704,10 +739,10 @@ The AI is hosted in the lab's own computer GPUs. This setup processes AI request
 instead of sending them to an external AI provider, although it can connect to internet-based
 LLMs thorugh its settings by using the OpenAI API. 
 
-The deployment must enable FLARE-AI and the signed-in user must have the
-additive **AI Assistant user** capability. It is separate from the core role:
-being staff, a lab manager, administrator or superuser does not by itself grant
-AI use, and AI access does not bypass record permissions. Opening an empty chat or resetting it
+The deployment must enable FLARE-AI. Lab managers, administrators and
+technical superusers can always use it; Researchers and Read-only users need the
+**AI Assistant user** capability on their account. AI access does not bypass
+record permissions. Opening an empty chat or resetting it
 warms the model with a hidden greeting, then displays starter questions. FLARE's
 usage events record at most one metadata-only AI usage entry per user per day,
 regardless of how many explicit prompts they send. They do not store prompt
@@ -723,8 +758,8 @@ changes are not sent back to the assistant.
 
 ### Attach a file to a question
 Next to the message box there is an **Attach** button. Use it to add one file to
-your question. FLARE-AI accepts CSV, XLSX, TXT and Markdown files of up to
-10 MB. After you choose a file, a chip shows its name and size, and a **Remove**
+your question. FLARE-AI accepts CSV, XLSX, TXT and Markdown files, and images
+(PNG, JPG, WEBP) and PDFs of up to 15 pages, each up to 10 MB. After you choose a file, a chip shows its name and size, and a **Remove**
 button clears it.
 
 The file lives only in your open browser tab. It is sent together with the next
@@ -736,6 +771,8 @@ discards the file; reopening the drawer requires you to select it again.
 FLARE-AI does not retain the file after the request or create a database record
 for it. While the request is being handled, Django may hold the upload in memory
 or in a temporary server file; that temporary data is released when the request
-ends. In this release the assistant only receives the file's name, size, type
-and extension. It cannot yet read the file's contents, so ask it to explain what
-it can do with the attached file before relying on a specific answer.
+ends. The assistant can read the rows of CSV and XLSX files (choosing a sheet
+in workbooks), and it sees images and PDF pages as pictures, for example to
+transcribe handwritten notes. Reading pictures needs a vision-capable model in
+**Settings → AI Assistant**. Always check transcribed values before saving
+anything.
