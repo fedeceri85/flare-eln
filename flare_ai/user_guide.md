@@ -33,9 +33,10 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Lines & Crossings](/lines-crossings/) is the genetic catalogue. All signed-in
   users can browse; lab managers, administrators and researchers with its
   additional capability can manage it.
-- [Settings](/settings/) shows personal User settings and the configuration
-  areas allowed by your role. User settings lets you change your attribution-tag
-  colour and account password.
+- [Settings](/settings/) (Researcher or higher; hidden from Read-only users)
+  holds the workspace configuration allowed by your role; see settings.
+  Personal **User settings**, where you change your attribution-tag colour and
+  account password, opens from your name tag in the header for every user.
 
 On lists, enter filters and press **Apply filters**; **Clear filters** resets
 them. Some lists first require **Show filters**; **Hide filters** collapses the
@@ -687,8 +688,12 @@ lab/templates/lab/edit_user_access.html; lab/migrations/0084_roles_and_membershi
 ## settings
 ### Workspace settings and role-based configuration
 
-[Settings](/settings/) shows only the cards allowed by the signed-in user's
-role. Help documentation does not grant permissions. See user_roles for the
+[Settings](/settings/) is available to Researchers and above. Its overview
+and the sidebar on every Settings page list only the areas allowed by the
+signed-in user's role, grouped as **Recording data**, **Animals & genetics**,
+**Project licence**, **Workspace** and **People**; empty groups are hidden.
+Personal User settings are not here: open them from your name tag in the
+header. Help documentation does not grant permissions. See user_roles for the
 full role and membership model.
 
 - **Import templates** (Researcher or higher): find a template, **Rename** or **Delete**, then complete
@@ -713,6 +718,11 @@ full role and membership model.
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and
   **Hide notes column** only hide table columns; values remain in add/edit forms.
+- **Protocols**, **Species** and **Procedure types** (Lab Manager or
+  Administrator, under Project licence): add, edit or delete entries. Each
+  table shows how many records use an entry; an entry in use cannot be deleted,
+  and **Allows regulated procedures** cannot be turned off while animals on the
+  protocol have procedure records.
 - **Visualisation** (Administrator): controls how animals are grouped in
   Procedure tables.
 - **AI Assistant** (Administrator, when enabled): configures the provider

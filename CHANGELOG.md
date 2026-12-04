@@ -1,5 +1,15 @@
 04/12/2026
-- Added personal User settings for every account. Users can choose their own attribution-tag colour and reach password change from Settings; the password shortcut has been removed from the global header.
+- Projects now have a transferable owner, separate from the permanent creator. The owner manages the project's members and its experiments' members, and can hand ownership to another member but cannot leave without doing so. Lab managers and administrators can set, change or clear the owner. Older projects without an owner can be claimed by the first researcher who saves them with members, which fixes researchers locking themselves out of legacy projects.
+- Lab managers can now open User access to create Researcher and Read-only accounts and to edit, reset the password of or deactivate them. They cannot assign higher roles or edit other lab managers, administrators or superusers. Nobody can change their own role or deactivate their own account, and the user list is sorted alphabetically by name.
+- Lab managers, administrators and superusers now always have the AI assistant and Lines & Crossings management; other users still need the capability ticked on their account. AI provider settings remain administrator-only.
+- Member and Owner fields are now searchable dropdowns: start typing a name or login to filter, and chosen people appear as coloured tags that can be removed with ×.
+- Added a "Regenerate temporary ID" button to the Animal IDs tab, for one animal or a selection. It rebuilds the ID from date of birth, crossing, breeding pair and local identifier, and linked records and history follow the renamed animal.
+- The header now shows your coloured name tag, which opens User settings. Settings is hidden from Read-only users. In the Procedures table, "Added by" shows initials in a narrow column and dates no longer wrap.
+- Protocols, Species and Procedure types are now managed from Settings by lab managers and above, instead of Django admin. Each table shows how many records use an entry, and entries in use cannot be deleted.
+- Settings pages now have a grouped sidebar (Recording data, Animals & genetics, Project licence, Workspace, People), with the current page highlighted.
+- The AI assistant's default name is now FLARE-AI. A name set in Settings → AI Assistant still takes precedence.
+- Expanded the README with features, setup, configuration and screenshots, and updated the in-app user guide that the AI assistant uses to answer how-to questions.
+- Added personal User settings for every account. Users can choose their own attribution-tag colour and change their password there; it opens from the coloured name tag in the header, which replaces the old password shortcut.
 - Researchers, lab managers and administrators now have write access to every Services experiment by default; Read-only users remain unable to change service records.
 - The Lines & Crossings Home card is now visible to every signed-in user. Users without catalogue-management permission get the same searchable tables in read-only mode; authorised users retain the editing controls.
 - Existing projects are no longer assigned to every researcher when workspace roles are introduced. Legacy projects start without explicit members and can be assigned deliberately.
