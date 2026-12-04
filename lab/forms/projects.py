@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from ..access import eligible_collaborators
 from ..models import Experiment, Project
-from ..user_display import UserMultipleChoiceField
+from ..user_display import UserMultipleChoiceField, use_user_picker
 from .project_ownership import ProjectOwnershipMixin
 from .recordings import recording_type_choices_for_instance
 
@@ -35,6 +35,7 @@ class ProjectForm(ProjectOwnershipMixin, forms.ModelForm):
             self.fields["members"].help_text = (
                 "Project members can edit this project and all its experiments and recordings."
             )
+            use_user_picker(self.fields["members"], "Type a name to add a member")
             self.setup_ownership(self.instance, actor)
         else:
             self.fields.pop("members")
@@ -100,6 +101,7 @@ class ExperimentForm(forms.ModelForm):
             self.fields["members"].help_text = (
                 "These members are additional to the members inherited from the project."
             )
+            use_user_picker(self.fields["members"], "Type a name to add a member")
         else:
             self.fields.pop("members")
 

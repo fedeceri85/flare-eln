@@ -10,7 +10,7 @@
 """
 
 from ..access import can_change_project_owner, eligible_collaborators, is_lab_manager
-from ..user_display import UserChoiceField
+from ..user_display import UserChoiceField, use_user_picker
 
 
 class ProjectOwnershipMixin:
@@ -32,6 +32,7 @@ class ProjectOwnershipMixin:
                    "To leave the project, first choose another member as owner.")
             ),
         )
+        use_user_picker(self.fields["owner"], "Type a name to choose the owner")
 
     def _owner_submitted(self):
         return self.add_prefix("owner") in self.data

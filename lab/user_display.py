@@ -151,3 +151,42 @@ class UserMultipleChoiceField(forms.ModelMultipleChoiceField):
         name = user_display_name(user)
         username = user.get_username()
         return name if name == username else f"{name} ({username})"
+
+
+class _UserPickerOptionsMixin:
+    """Expose each person's tag colours so the picker chips match user tags."""
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        user = getattr(value, "instance", None)
+        if user is not None:
+            background = user_colour(user)
+            foreground = tag_text_colour(background)
+            option["attrs"].update({
+                "data-bg": background,
+                "data-fg": foreground,
+                "data-border": tag_border_colour(background, foreground),
+            })
+        return option
+
+
+class UserPickerSelect(_UserPickerOptionsMixin, forms.Select):
+    pass
+
+
+class UserPickerSelectMultiple(_UserPickerOptionsMixin, forms.SelectMultiple):
+    pass
+
+
+def use_user_picker(field, placeholder):
+    """Render a user choice field as the searchable picker (lab/user_picker.js)."""
+    multiple = isinstance(field, forms.ModelMultipleChoiceField)
+    widget_class = UserPickerSelectMultiple if multiple else UserPickerSelect
+    field.widget = widget_class(attrs={
+        "data-user-picker": "multiple" if multiple else "single",
+        "data-placeholder": placeholder,
+    })
+    field.widget.is_required = field.required
+    # Re-assigning the queryset also refreshes the new widget's choices.
+    field.queryset = field.queryset.select_related("appearance")
+    return field

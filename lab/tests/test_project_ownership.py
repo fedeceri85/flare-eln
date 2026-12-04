@@ -151,3 +151,16 @@ class ProjectOwnershipTests(TestCase):
         experiment = Experiment.objects.create(project=project, name="Exp", recording_type=kind)
         self.assertTrue(can_manage_experiment_members(self.bob, experiment))
         self.assertFalse(can_manage_experiment_members(self.alice, experiment))
+
+    def test_member_and_owner_fields_render_as_searchable_pickers(self):
+        project = Project.objects.create(name="Owned", created_by=self.alice)
+        project.members.add(self.alice)
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("lab:edit_project", args=[project.pk]))
+        self.assertContains(response, 'data-user-picker="multiple"')
+        self.assertContains(response, 'data-user-picker="single"')
+        self.assertContains(response, "lab/user_picker.js")
+        form = response.context["form"]
+        owner_html = str(form["owner"])
+        self.assertIn('<option value="">No owner</option>', owner_html)
+        self.assertIn("data-bg=", owner_html)

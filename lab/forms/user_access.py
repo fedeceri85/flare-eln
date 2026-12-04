@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from ..access import CORE_ROLES
 from ..models import UserAppearance
 from .project_ownership import ProjectOwnershipMixin
-from ..user_display import UserMultipleChoiceField, random_user_colour
+from ..user_display import UserMultipleChoiceField, random_user_colour, use_user_picker
 
 
 ROLE_CHOICES = [
@@ -176,6 +176,7 @@ class ProjectMembersForm(ProjectOwnershipMixin, forms.Form):
         self.fields["members"].__class__ = UserMultipleChoiceField
         self.fields["members"].queryset = eligible_collaborators()
         self.fields["members"].initial = project.members.all()
+        use_user_picker(self.fields["members"], "Type a name to add a member")
         self.setup_ownership(project, actor)
 
     def clean(self):
