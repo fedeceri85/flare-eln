@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..forms import ExperimentForm, ProjectForm
+from ..history import track_project_experiment_changes
 from ..models import Experiment, Project, RecordingType
 from ..ui import (
     EXPERIMENT_FILTER_SPECS,
@@ -140,7 +141,9 @@ def add_project(request):
         form = ProjectForm(request.POST)
 
         if form.is_valid():
-            project = form.save()
+            with track_project_experiment_changes(actor=request.user, source="web") as history:
+                project = form.save()
+                history.created(project)
             messages.success(
                 request,
                 f"Project {project.name} was created successfully.",
@@ -167,7 +170,12 @@ def edit_project(request, project_pk):
         form = ProjectForm(request.POST, instance=project)
 
         if form.is_valid():
-            project = form.save()
+            with track_project_experiment_changes(
+                actor=request.user,
+                source="web",
+                records=[project],
+            ):
+                project = form.save()
             messages.success(
                 request,
                 f"Project {project.name} was updated successfully.",
@@ -306,9 +314,11 @@ def add_experiment(request, project_pk):
         form = ExperimentForm(request.POST)
 
         if form.is_valid():
-            experiment = form.save(commit=False)
-            experiment.project = project
-            experiment.save()
+            with track_project_experiment_changes(actor=request.user, source="web") as history:
+                experiment = form.save(commit=False)
+                experiment.project = project
+                experiment.save()
+                history.created(experiment)
             messages.success(
                 request,
                 f"Experiment {experiment.name} was created successfully.",
@@ -354,7 +364,12 @@ def edit_experiment(request, project_pk, experiment_pk):
         form = ExperimentForm(request.POST, instance=experiment)
 
         if form.is_valid():
-            experiment = form.save()
+            with track_project_experiment_changes(
+                actor=request.user,
+                source="web",
+                records=[experiment],
+            ):
+                experiment = form.save()
             messages.success(
                 request,
                 f"Experiment {experiment.name} was updated successfully.",

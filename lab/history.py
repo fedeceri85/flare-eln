@@ -14,7 +14,15 @@ from django.db.models import Q
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
 
-from .models import HistoryEvent, Mouse, Procedure, Recording, SharedAnimalIdentity
+from .models import (
+    Experiment,
+    HistoryEvent,
+    Mouse,
+    Procedure,
+    Project,
+    Recording,
+    SharedAnimalIdentity,
+)
 
 
 _active_animal_tracker = ContextVar("active_animal_history_tracker", default=None)
@@ -43,6 +51,14 @@ def procedure_snapshot(procedure):
     return {
         field.name: _json_value(getattr(procedure, field.attname))
         for field in Procedure._meta.concrete_fields
+    }
+
+
+def project_experiment_snapshot(record):
+    """Return a deterministic snapshot of project and experiment metadata."""
+    return {
+        field.name: _json_value(getattr(record, field.attname))
+        for field in record._meta.concrete_fields
     }
 
 
@@ -142,6 +158,9 @@ HISTORY_ACTION_LABELS = {
     "delete": "Deleted",
     "cancel": "Cancelled",
     "restore": "Restored",
+    "archive": "Archived",
+    "deactivate": "Deactivated",
+    "reactivate": "Reactivated",
 }
 HISTORY_SOURCE_LABELS = {
     "web": "Web interface",
@@ -502,6 +521,102 @@ class RecordingChangeTracker:
         return events
 
 
+class ProjectExperimentChangeTracker:
+    """Capture infrequent container metadata changes without adding user UI."""
+
+    MODELS = {
+        "project": Project,
+        "experiment": Experiment,
+    }
+
+    def __init__(self, *, actor=None, source, batch_id=None):
+        if actor is not None and not getattr(actor, "is_authenticated", False):
+            actor = None
+        self.actor = actor
+        self.actor_name = actor.get_username() if actor is not None else ""
+        self.source = source
+        self.batch_id = batch_id or uuid4()
+        self._before = {}
+        self._labels = {}
+        self._recorded = False
+
+    @staticmethod
+    def _record_type(record):
+        if isinstance(record, Project):
+            return "project"
+        if isinstance(record, Experiment):
+            return "experiment"
+        raise TypeError("Only projects and experiments can be tracked.")
+
+    @staticmethod
+    def _label(record):
+        if isinstance(record, Experiment):
+            return f"{record.project.name} — {record.name}"[:255]
+        return record.name[:255]
+
+    def watch(self, records):
+        if isinstance(records, (Project, Experiment)):
+            records = [records]
+        for record in records:
+            record_type = self._record_type(record)
+            stored = self.MODELS[record_type].objects.get(pk=record.pk)
+            key = (record_type, record.pk)
+            self._before.setdefault(key, project_experiment_snapshot(stored))
+            self._labels.setdefault(key, self._label(stored))
+        return self
+
+    def created(self, records):
+        if isinstance(records, (Project, Experiment)):
+            records = [records]
+        for record in records:
+            key = (self._record_type(record), record.pk)
+            self._before.setdefault(key, None)
+            self._labels.setdefault(key, self._label(record))
+        return self
+
+    @staticmethod
+    def _action(record_type, before, after):
+        if before is None:
+            return "create"
+        if after is None:
+            return "delete"
+        if record_type == "project" and before.get("active") != after.get("active"):
+            return "reactivate" if after.get("active") else "deactivate"
+        if record_type == "experiment" and before.get("archived") != after.get("archived"):
+            return "archive" if after.get("archived") else "restore"
+        return "update"
+
+    def record(self):
+        if self._recorded:
+            return []
+        self._recorded = True
+        events = []
+        for (record_type, record_id), before in self._before.items():
+            model = self.MODELS[record_type]
+            record = model.objects.filter(pk=record_id).first()
+            after = project_experiment_snapshot(record) if record is not None else None
+            if before == after:
+                continue
+            if record is not None:
+                self._labels[(record_type, record_id)] = self._label(record)
+            events.append(HistoryEvent(
+                record_type=record_type,
+                record_id=str(record_id),
+                record_label=self._labels.get((record_type, record_id), ""),
+                action=self._action(record_type, before, after),
+                source=self.source,
+                actor=self.actor,
+                actor_name=self.actor_name,
+                before=before,
+                after=after,
+                changes=snapshot_changes(before, after),
+                batch_id=self.batch_id,
+            ))
+        if events:
+            HistoryEvent.objects.bulk_create(events)
+        return events
+
+
 class ProcedureChangeTracker:
     def __init__(self, *, actor=None, source, batch_id=None):
         if actor is not None and not getattr(actor, "is_authenticated", False):
@@ -683,6 +798,15 @@ def track_recording_changes(*, actor=None, source, recordings=()):
     with transaction.atomic():
         tracker = RecordingChangeTracker(actor=actor, source=source)
         tracker.watch(recordings)
+        yield tracker
+        tracker.record()
+
+
+@contextmanager
+def track_project_experiment_changes(*, actor=None, source, records=()):
+    with transaction.atomic():
+        tracker = ProjectExperimentChangeTracker(actor=actor, source=source)
+        tracker.watch(records)
         yield tracker
         tracker.record()
 
