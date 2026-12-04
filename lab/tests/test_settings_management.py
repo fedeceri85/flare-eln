@@ -6,13 +6,15 @@ from django.urls import reverse
 
 from ..models import GenotypeCategory, Experiment, Project, Recording, RecordingField, RecordingType
 from .test_navigation import Markup
+from ._support import grant_role
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class SettingsManagementTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.admin = get_user_model().objects.create_user(username="settings-admin", is_staff=True)
+        cls.admin = get_user_model().objects.create_user(username="settings-manager")
+        grant_role(cls.admin, "lab_manager")
         cls.user = get_user_model().objects.create_user(username="settings-user")
         cls.kind = RecordingType.objects.create(name="Settings recording", slug="settings-recording")
         cls.field = RecordingField.objects.create(recording_type=cls.kind, key="metric", label="Metric", data_type="integer")
@@ -30,6 +32,13 @@ class SettingsManagementTests(TestCase):
             self.url("recording_types"), self.url("add_recording_type"), self.url("edit_recording_type", self.kind.pk),
             self.url("delete_recording_type", self.kind.pk), self.url("add_recording_field", self.kind.pk),
             self.url("edit_recording_field", self.kind.pk, self.field.pk),
+        ]
+
+    def manager_only_routes(self):
+        return [
+            self.url("genotype_categories"),
+            self.url("add_genotype_category"),
+            self.url("edit_genotype_category", self.category.pk),
         ]
 
     def field_data(self, **overrides):
@@ -50,11 +59,11 @@ class SettingsManagementTests(TestCase):
         response = self.client.get(self.url("settings_page"))
         self.assertContains(response, self.url("import_templates"))
         self.assertNotContains(response, self.url("genotype_categories"))
-        self.assertNotContains(response, self.url("recording_types"))
+        self.assertContains(response, self.url("recording_types"))
 
     def test_all_management_routes_reject_non_admin_get_and_post(self):
         self.client.force_login(self.user)
-        for url in self.admin_routes():
+        for url in self.manager_only_routes():
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 403)
                 self.assertEqual(self.client.post(url, {"label": "Unauthorized"}).status_code, 403)
@@ -63,7 +72,7 @@ class SettingsManagementTests(TestCase):
         self.category.refresh_from_db()
         self.assertEqual(self.category.label, "Settings genotype")
         self.client.logout()
-        for url in self.admin_routes():
+        for url in self.manager_only_routes():
             self.assertEqual(self.client.get(url).status_code, 302)
 
     def test_admin_pages_render_with_settings_navigation_and_post_requires_csrf(self):

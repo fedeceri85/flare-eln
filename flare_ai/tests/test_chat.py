@@ -128,9 +128,9 @@ class ChatEndpointTests(TestCase):
         self.assertNotContains(response, "data-flare-ai-chat")
 
     @override_settings(FLARE_AI_GROUP_NAME="Missing AI group")
-    def test_missing_configured_group_fails_closed(self):
+    def test_renaming_configured_group_does_not_revoke_stable_permission(self):
         self.grant_access()
-        self.assertEqual(self.post_stream().status_code, 403)
+        self.assertEqual(self.post_stream().status_code, 200)
 
     def test_superuser_without_group_membership_is_rejected(self):
         superuser = get_user_model().objects.create_superuser(

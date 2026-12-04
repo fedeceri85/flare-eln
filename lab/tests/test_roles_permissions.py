@@ -1,0 +1,165 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from ..access import can_modify_experiment, can_modify_project
+from ..models import Experiment, HistoryEvent, Mouse, Project, Protocol, Recording, RecordingType
+from ._access_support import grant_role
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class ObjectPermissionTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = grant_role(User.objects.create_user(username="project-owner"), "researcher")
+        self.project_member = grant_role(User.objects.create_user(username="project-member"), "researcher")
+        self.experiment_member = grant_role(User.objects.create_user(username="experiment-member"), "researcher")
+        self.outsider = grant_role(User.objects.create_user(username="outsider"), "researcher")
+        self.manager = grant_role(User.objects.create_user(username="manager"), "lab_manager")
+        self.staff_only = grant_role(
+            User.objects.create_user(username="staff-only", is_staff=True), "researcher"
+        )
+        self.kind = RecordingType.objects.create(name="Roles type", slug="roles-type")
+        self.project = Project.objects.create(name="Membership project", created_by=self.owner)
+        self.project.members.set([self.owner, self.project_member])
+        self.experiment = Experiment.objects.create(
+            project=self.project,
+            name="Membership experiment",
+            recording_type=self.kind,
+            created_by=self.owner,
+        )
+        self.experiment.members.set([self.owner, self.experiment_member])
+        self.recording = Recording.objects.create(
+            experiment=self.experiment,
+            recording_type=self.kind,
+            owner=self.outsider,
+            recording_date=date(2026, 12, 1),
+        )
+        self.edit_url = reverse(
+            "lab:edit_recording",
+            args=[self.project.pk, self.experiment.pk, self.recording.pk],
+        )
+
+    def test_effective_members_and_manager_override_ignore_recording_owner(self):
+        for user in (self.owner, self.project_member, self.experiment_member, self.manager):
+            with self.subTest(user=user.username):
+                self.assertTrue(can_modify_experiment(user, self.experiment))
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.edit_url).status_code, 200)
+
+        for user in (self.outsider, self.staff_only):
+            with self.subTest(user=user.username):
+                self.assertFalse(can_modify_experiment(user, self.experiment))
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(self.edit_url).status_code, 403)
+
+    def test_project_removal_keeps_explicit_experiment_access(self):
+        self.experiment.members.add(self.project_member)
+        self.project.members.remove(self.project_member)
+        self.assertFalse(can_modify_project(self.project_member, self.project))
+        self.assertTrue(can_modify_experiment(self.project_member, self.experiment))
+
+    def test_services_require_explicit_membership(self):
+        services = Project.objects.get(is_service=True)
+        service_experiment = services.experiments.filter(recording_type__isnull=False).first()
+        add_url = reverse(
+            "lab:add_recording", args=[services.pk, service_experiment.pk],
+        )
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(add_url).status_code, 403)
+        services.members.add(self.outsider)
+        self.assertEqual(self.client.get(add_url).status_code, 200)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class ReadOnlyPermissionTests(TestCase):
+    def setUp(self):
+        self.viewer = grant_role(
+            get_user_model().objects.create_user(username="viewer", password="password"),
+            "read_only",
+        )
+        self.client.force_login(self.viewer)
+        self.protocol = Protocol.objects.create(
+            protocol_number=990,
+            licence_reference="VIEW",
+            name="Viewer protocol",
+        )
+        self.mouse = Mouse.objects.create(mouse_id="VIEW-1", protocol=self.protocol)
+
+    def test_viewer_can_browse_export_and_share_but_not_open_mutation_forms(self):
+        self.assertEqual(self.client.get(reverse("lab:mice_page")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("lab:lines_crossings_page")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("lab:add_litter_all")).status_code, 403)
+        share = self.client.post(
+            reverse("lab:create_animal_share"), {"selected_mouse": [self.mouse.pk]},
+        )
+        self.assertEqual(share.status_code, 200)
+        report = self.client.post(
+            reverse("lab:animal_report"),
+            {"selected_mouse": [self.mouse.pk], "format": "xlsx", "custom_line": ""},
+        )
+        self.assertEqual(report.status_code, 200)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"], FLARE_AI_ENABLED=True)
+class UserAccessAdministrationTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = grant_role(
+            User.objects.create_user(username="access-admin", password="password"),
+            "administrator",
+        )
+        self.researcher = grant_role(User.objects.create_user(username="ordinary"), "researcher")
+        self.superuser = User.objects.create_superuser(username="root-user", password="password")
+        self.client.force_login(self.admin)
+
+    def test_administrator_creates_one_role_capabilities_and_audit_event(self):
+        response = self.client.post(reverse("lab:add_user_access"), {
+            "username": "new-viewer",
+            "first_name": "New",
+            "last_name": "Viewer",
+            "email": "viewer@example.test",
+            "is_active": "on",
+            "role": "read_only",
+            "can_use_ai": "on",
+            "can_manage_lines_crossings": "on",
+            "password": "Strong-test-password-938!",
+        })
+        self.assertRedirects(response, reverse("lab:users_page"))
+        user = get_user_model().objects.get(username="new-viewer")
+        self.assertTrue(user.has_perm("lab.role_read_only"))
+        self.assertFalse(user.has_perm("lab.role_researcher"))
+        self.assertTrue(user.has_perm("lab.manage_lines_crossings"))
+        self.assertTrue(user.groups.filter(permissions__codename="use_assistant").exists())
+        event = HistoryEvent.objects.get(record_type="user-access", record_id=str(user.pk))
+        self.assertEqual(event.action, "create")
+        self.assertEqual(event.actor, self.admin)
+        self.assertNotIn("password", str(event.after).lower())
+
+    def test_user_access_page_uses_application_table_and_protects_superusers(self):
+        response = self.client.get(reverse("lab:users_page"))
+        self.assertContains(response, "user-access-table")
+        self.assertContains(response, "role-badge")
+        self.assertContains(response, "Technical superuser")
+        self.assertContains(response, "Protected")
+        self.assertEqual(
+            self.client.get(reverse("lab:edit_user_access", args=[self.superuser.pk])).status_code,
+            403,
+        )
+
+    def test_researcher_cannot_administer_users_and_admin_cannot_demote_self(self):
+        self.client.force_login(self.researcher)
+        self.assertEqual(self.client.get(reverse("lab:users_page")).status_code, 403)
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("lab:edit_user_access", args=[self.admin.pk]), {
+            "username": self.admin.username,
+            "is_active": "on",
+            "role": "researcher",
+            "password": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "You cannot change your own role")
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.has_perm("lab.role_administrator"))

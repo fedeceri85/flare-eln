@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ..models import Mouse, ProcedureType, Protocol, WorkspaceSettings
+from ._support import grant_role
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -12,7 +13,8 @@ class VisualisationSettingsTests(TestCase):
     """Settings card + form behaviour for the DOB-separation toggle."""
 
     def setUp(self):
-        self.staff = get_user_model().objects.create_user(username="vis-staff", is_staff=True)
+        self.staff = get_user_model().objects.create_user(username="vis-admin")
+        grant_role(self.staff, "administrator")
         self.user = get_user_model().objects.create_user(username="vis-user")
 
     def url(self, route):

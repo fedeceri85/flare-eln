@@ -536,6 +536,7 @@ def recordings_page(request, project_pk, experiment_pk):
             ),
             "experiments_url": experiments_url,
             "experiments_link_label": experiments_link_label,
+            "can_modify_experiment": can_modify_experiment(request.user, experiment),
         },
     )
 
@@ -545,6 +546,8 @@ def select_recording_mouse(request, project_pk, experiment_pk):
         project_pk,
         experiment_pk,
     )
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
     fallback_url = add_recording_url(project, experiment)
     return_url = safe_return_url(request, fallback_url)
     selected_mouse_id_values = selected_mouse_ids(request)
@@ -663,6 +666,8 @@ def add_recording(request, project_pk, experiment_pk):
         project_pk,
         experiment_pk,
     )
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
     recordings_url = experiment_recordings_url(project, experiment)
     return_url = safe_return_url(request, recordings_url)
     form_url = (
@@ -905,3 +910,4 @@ def delete_recording(request, project_pk, experiment_pk, recording_pk):
             "return_url": return_url,
         },
     )
+from ..access import can_modify_experiment

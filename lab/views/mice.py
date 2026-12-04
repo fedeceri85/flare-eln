@@ -86,7 +86,7 @@ from .common import (
 )
 
 
-def _apply_bulk_mouse_updates(mice, form, procedure_history=None):
+def _apply_bulk_mouse_updates(mice, form, procedure_history=None, actor=None):
     drafts = form.cleaned_data.get("procedure_drafts", [])
     if drafts:
         locked = list(Mouse.objects.select_for_update().filter(pk__in=[mouse.pk for mouse in mice]).order_by("pk"))
@@ -176,6 +176,9 @@ def _apply_bulk_mouse_updates(mice, form, procedure_history=None):
             raise ValidationError("One or more selected animals no longer allow regulated procedures. No changes were saved.")
         for mouse in final_mice:
             for values in drafts:
+                values = dict(values)
+                if not values.get("performed_by"):
+                    values["performed_by"] = actor
                 procedure = Procedure.objects.create(mouse=mouse, **values)
                 if procedure_history is not None:
                     procedure_history.created(procedure)
@@ -189,13 +192,15 @@ def apply_bulk_mouse_updates(mice, form, *, actor=None, source="web"):
         with track_procedure_changes(actor=actor, source=source) as procedure_history:
             if renamed_mice:
                 tracker.watch_with_children(renamed_mice)
-            return _apply_bulk_mouse_updates(mice, form, procedure_history)
+            return _apply_bulk_mouse_updates(mice, form, procedure_history, actor)
 
 
 def create_mouse_procedure(mouse, form, *, actor=None, source="web"):
     with track_procedure_changes(actor=actor, source=source) as history:
         procedure = form.save(commit=False)
         procedure.mouse = mouse
+        if procedure.performed_by_id is None:
+            procedure.performed_by = actor
         procedure.save()
         history.created(procedure)
         return procedure
@@ -867,7 +872,7 @@ def _edit_selected_mice(request, selected_protocol=None):
             # of going to the summary. The individual procedure edit links and the
             # bulk editor's re-render both return to the original destination.
             **editor_context(request, selected_mice, selected_protocol, return_url=return_url),
-            "litter_procedure_form": BulkProcedureCreateForm(),
+            "litter_procedure_form": BulkProcedureCreateForm(actor=request.user),
             "procedure_fields_enabled": can_add_bulk_procedure,
             "form": form,
             "initial_edit_tab": "individual" if len(selected_mice) > 1 else "shared",
@@ -1168,7 +1173,7 @@ def add_litter(request, protocol_number=None, licence_reference=None):
         "selected_protocol": selected_protocol,
         "return_url": return_url,
         "can_add_litter_procedure": can_add_litter_procedure,
-        "litter_procedure_form": BulkProcedureCreateForm(),
+        "litter_procedure_form": BulkProcedureCreateForm(actor=request.user),
         "protocol_procedure_permissions": protocol_procedure_permissions,
         "possible_duplicate_warning": possible_duplicate_warning,
         "crossing_lookup_url": reverse("lab:crossing_lookup"),

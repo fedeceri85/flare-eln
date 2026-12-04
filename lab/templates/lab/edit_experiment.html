@@ -9,6 +9,7 @@
 {% endblock %}
 
 {% block content %}
+    <p><strong>Creator:</strong> {{ creator.get_username|default:"Unknown (legacy experiment)" }}</p>
     <form id="primary-form" method="post" class="form-card">
         {% csrf_token %}
         <input

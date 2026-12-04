@@ -46,6 +46,9 @@ urlpatterns = [
     path("settings/import-templates/<int:pk>/rename/", protected(views.rename_import_template), name="rename_import_template"),
     path("settings/import-templates/<int:pk>/delete/", protected(views.delete_import_template), name="delete_import_template"),
     path("settings/visualisation/", protected(views.visualisation_settings), name="visualisation_settings"),
+    path("settings/users/", protected(views.users_page), name="users_page"),
+    path("settings/users/add/", protected(views.edit_user_access), name="add_user_access"),
+    path("settings/users/<int:user_pk>/edit/", protected(views.edit_user_access), name="edit_user_access"),
     path(
         "login/",
         auth_views.LoginView.as_view(
@@ -58,6 +61,21 @@ urlpatterns = [
         "logout/",
         auth_views.LogoutView.as_view(),
         name="logout",
+    ),
+    path(
+        "password/change/",
+        protected(auth_views.PasswordChangeView.as_view(
+            template_name="lab/password_change.html",
+            success_url="/password/change/done/",
+        )),
+        name="password_change",
+    ),
+    path(
+        "password/change/done/",
+        protected(auth_views.PasswordChangeDoneView.as_view(
+            template_name="lab/password_change_done.html",
+        )),
+        name="password_change_done",
     ),
     path(
         "",
@@ -188,6 +206,11 @@ urlpatterns = [
         "projects/<int:project_pk>/edit/",
         protected(views.edit_project),
         name="edit_project",
+    ),
+    path(
+        "projects/<int:project_pk>/members/",
+        protected(views.edit_project_members),
+        name="edit_project_members",
     ),
     path(
         "projects/<int:project_pk>/experiments/",

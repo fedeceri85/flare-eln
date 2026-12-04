@@ -56,10 +56,13 @@ def procedure_snapshot(procedure):
 
 def project_experiment_snapshot(record):
     """Return a deterministic snapshot of project and experiment metadata."""
-    return {
+    snapshot = {
         field.name: _json_value(getattr(record, field.attname))
         for field in record._meta.concrete_fields
     }
+    if record.pk:
+        snapshot["members"] = sorted(record.members.values_list("pk", flat=True))
+    return snapshot
 
 
 def recording_snapshot(recording):

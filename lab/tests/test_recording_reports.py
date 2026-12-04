@@ -34,6 +34,9 @@ class RecordingReportTests(AuthenticatedTestCase):
         self.experiment = Experiment.objects.create(project=self.project, name="Export experiment", recording_type=self.kind)
         other_experiment = Experiment.objects.create(project=self.project, name="Other experiment", recording_type=self.kind)
         other_user = get_user_model().objects.create_user(username="other-recording-owner")
+        self.project.created_by = other_user
+        self.project.save(update_fields=["created_by"])
+        self.project.members.add(other_user)
         self.recordings = [Recording.objects.create(
             experiment=self.experiment, recording_type=self.kind, owner=owner,
             recording_date=date(2026, 10, day), data_paths=[f"/data/{day}"], notes=f"Notes {day}",

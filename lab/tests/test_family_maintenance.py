@@ -12,12 +12,14 @@ from ..family_maintenance import resolve_missing_family_links, scan_missing_fami
 from ..models import HistoryEvent, Mouse, Protocol
 from ..parentage import graph_state, validate_parentage
 from ..views.maintenance import SESSION_KEY
+from ._support import grant_role
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class FamilyMaintenanceTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username='maintenance-technician')
+        grant_role(self.user, "lab_manager")
         self.client.force_login(self.user)
         self.protocol = Protocol.objects.create(protocol_number=870, licence_reference='MAINT', name='Maintenance')
         self.parent = Mouse.objects.create(mouse_id='Parent / 001', protocol=self.protocol, sex='F')
@@ -33,7 +35,7 @@ class FamilyMaintenanceTests(TestCase):
         return {'scan_id': scan['id'], 'current_page': '1', 'action': 'resolve',
                 'family_link': keys if keys is not None else scan['selected'], **extra}
 
-    def test_non_staff_access_settings_tab_and_scan_is_read_only(self):
+    def test_lab_manager_access_settings_tab_and_scan_is_audited(self):
         with patch('lab.parentage.graph_state', side_effect=AssertionError('Opening Settings scanned the database')):
             response = self.client.get(self.url)
         self.assertContains(response, 'Find matching parents')
@@ -160,6 +162,7 @@ class FamilyMaintenanceTests(TestCase):
     def test_a_scan_cannot_be_used_by_another_user(self):
         scan = self.scan()
         other = get_user_model().objects.create_user(username='other-technician')
+        grant_role(other, "lab_manager")
         client = Client(); client.force_login(other)
         response = client.post(self.url, self.payload(scan))
         self.assertContains(response, 'no longer current')

@@ -1,12 +1,20 @@
 'Projects views and helpers.'
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..forms import ExperimentForm, ProjectForm
+from ..access import (
+    can_create_project,
+    can_manage_experiment_members,
+    can_manage_project_members,
+    can_modify_experiment,
+    can_modify_project,
+)
 from ..history import track_project_experiment_changes
 from ..models import Experiment, Project, RecordingType
 from ..ui import (
@@ -87,6 +95,7 @@ def projects_page(request):
         is_service=False,
     )
     projects = apply_filter_specs(projects, PROJECT_FILTER_SPECS, filter_values)
+    projects = projects.distinct()
     projects = order_projects_page_queryset(projects, sort, direction)
 
     paginator = Paginator(projects, 25)
@@ -117,6 +126,7 @@ def projects_page(request):
                 direction,
                 query_params,
                 return_url=request.get_full_path(),
+                user=request.user,
             ),
             "filter_form": build_filter_form(
                 PROJECT_FILTER_SPECS,
@@ -130,11 +140,14 @@ def projects_page(request):
             ),
             "record_count": build_record_count(page_obj, "project"),
             "pagination": build_pagination(page_obj, query_params),
+            "can_add_project": can_create_project(request.user),
         },
     )
 
 
 def add_project(request):
+    if not can_create_project(request.user):
+        raise PermissionDenied
     return_url = safe_return_url(request, reverse("lab:projects_page"))
 
     if request.method == "POST":
@@ -142,7 +155,11 @@ def add_project(request):
 
         if form.is_valid():
             with track_project_experiment_changes(actor=request.user, source="web") as history:
-                project = form.save()
+                project = form.save(commit=False)
+                project.created_by = request.user
+                project.save()
+                form.save_m2m()
+                project.members.add(request.user)
                 history.created(project)
             messages.success(
                 request,
@@ -164,10 +181,15 @@ def add_project(request):
 
 def edit_project(request, project_pk):
     project = get_object_or_404(Project, pk=project_pk, is_service=False)
+    if not can_modify_project(request.user, project):
+        raise PermissionDenied
+    may_manage_members = can_manage_project_members(request.user, project)
     return_url = safe_return_url(request, reverse("lab:projects_page"))
 
     if request.method == "POST":
-        form = ProjectForm(request.POST, instance=project)
+        form = ProjectForm(
+            request.POST, instance=project, can_manage_members=may_manage_members,
+        )
 
         if form.is_valid():
             with track_project_experiment_changes(
@@ -176,13 +198,15 @@ def edit_project(request, project_pk):
                 records=[project],
             ):
                 project = form.save()
+                if project.created_by_id:
+                    project.members.add(project.created_by_id)
             messages.success(
                 request,
                 f"Project {project.name} was updated successfully.",
             )
             return redirect(return_url)
     else:
-        form = ProjectForm(instance=project)
+        form = ProjectForm(instance=project, can_manage_members=may_manage_members)
 
     return render(
         request,
@@ -191,6 +215,7 @@ def edit_project(request, project_pk):
             "form": form,
             "project": project,
             "return_url": return_url,
+            "creator": project.created_by,
         },
     )
 
@@ -256,6 +281,7 @@ def experiments_page(request, project_pk):
                 direction,
                 query_params,
                 return_url=request.get_full_path(),
+                user=request.user,
             ),
             "filter_form": build_filter_form(
                 EXPERIMENT_FILTER_SPECS,
@@ -269,12 +295,13 @@ def experiments_page(request, project_pk):
             ),
             "record_count": build_record_count(page_obj, "experiment"),
             "pagination": build_pagination(page_obj, query_params),
+            "can_add_experiment": can_modify_project(request.user, project),
         },
     )
 
 
 def services_page(request):
-    ensure_services_project()
+    project = ensure_services_project()
 
     experiments = (
         Experiment.objects
@@ -291,12 +318,16 @@ def services_page(request):
         "lab/services_page.html",
         {
             "cards": build_service_experiment_cards(experiments),
+            "service_project": project,
+            "can_manage_members": can_manage_project_members(request.user, project),
         },
     )
 
 
 def add_experiment(request, project_pk):
     project = get_object_or_404(Project, pk=project_pk, is_service=False)
+    if not can_modify_project(request.user, project):
+        raise PermissionDenied
     return_url = safe_return_url(
         request,
         experiments_page_url(project),
@@ -317,7 +348,10 @@ def add_experiment(request, project_pk):
             with track_project_experiment_changes(actor=request.user, source="web") as history:
                 experiment = form.save(commit=False)
                 experiment.project = project
+                experiment.created_by = request.user
                 experiment.save()
+                form.save_m2m()
+                experiment.members.add(request.user)
                 history.created(experiment)
             messages.success(
                 request,
@@ -355,13 +389,18 @@ def edit_experiment(request, project_pk, experiment_pk):
         pk=experiment_pk,
         project=project,
     )
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
+    may_manage_members = can_manage_experiment_members(request.user, experiment)
     return_url = safe_return_url(
         request,
         experiments_page_url(project),
     )
 
     if request.method == "POST":
-        form = ExperimentForm(request.POST, instance=experiment)
+        form = ExperimentForm(
+            request.POST, instance=experiment, can_manage_members=may_manage_members,
+        )
 
         if form.is_valid():
             with track_project_experiment_changes(
@@ -376,7 +415,9 @@ def edit_experiment(request, project_pk, experiment_pk):
             )
             return redirect(return_url)
     else:
-        form = ExperimentForm(instance=experiment)
+        form = ExperimentForm(
+            instance=experiment, can_manage_members=may_manage_members,
+        )
 
     return render(
         request,
@@ -386,5 +427,6 @@ def edit_experiment(request, project_pk, experiment_pk):
             "project": project,
             "experiment": experiment,
             "return_url": return_url,
+            "creator": experiment.created_by,
         },
     )

@@ -1,6 +1,7 @@
 from datetime import date
 from urllib.parse import parse_qs, urlencode, urlsplit
 from django.test import override_settings
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from ..models import Experiment, HistoryEvent, Project, RecordingType
 from ._support import AuthenticatedTestCase
@@ -40,6 +41,11 @@ class ProjectsPageTests(AuthenticatedTestCase):
             active=True,
             is_service=True,
         )
+        self.alice = get_user_model().objects.create_user(username="alice")
+        self.bob = get_user_model().objects.create_user(username="bob")
+        self.active_project.members.add(self.alice, self.user)
+        self.inactive_project.members.add(self.alice, self.user)
+        self.other_active_project.members.add(self.bob, self.user)
 
     def test_home_page_renders_active_projects_card(self):
         response = self.client.get(reverse("lab:home"))
@@ -82,7 +88,7 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         for label in (
             "Name",
-            "Lab Member",
+            "Members",
             "Description",
             "Start Date",
             "End Date",
@@ -125,8 +131,8 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.inactive_project.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
 
-    def test_projects_page_filters_by_partial_lab_member(self):
-        response = self.client.get(f"{self.projects_url}?lab_member=ali")
+    def test_projects_page_filters_by_partial_member(self):
+        response = self.client.get(f"{self.projects_url}?member=ali")
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.active_project.name)
@@ -134,9 +140,9 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.inactive_project.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
 
-    def test_inactive_projects_page_filters_by_partial_lab_member(self):
+    def test_inactive_projects_page_filters_by_partial_member(self):
         response = self.client.get(
-            f"{self.projects_url}?status=inactive&lab_member=ali"
+            f"{self.projects_url}?status=inactive&member=ali"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -151,7 +157,6 @@ class ProjectsPageTests(AuthenticatedTestCase):
             {
                 "return_url": self.projects_url,
                 "name": "New Synapse Project",
-                "lab_member": "CD",
                 "description": "New project description",
                 "start_date": "2026-04-01",
                 "end_date": "2026-09-01",
@@ -163,7 +168,8 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertEqual(response["Location"], self.projects_url)
 
         project = Project.objects.get(name="New Synapse Project")
-        self.assertEqual(project.lab_member, "CD")
+        self.assertEqual(project.created_by, self.user)
+        self.assertIn(self.user, project.members.all())
         self.assertEqual(project.description, "New project description")
         self.assertEqual(project.start_date, date(2026, 4, 1))
         self.assertEqual(project.end_date, date(2026, 9, 1))
@@ -179,7 +185,6 @@ class ProjectsPageTests(AuthenticatedTestCase):
             {
                 "return_url": self.projects_url,
                 "name": "Updated Cortex Mapping",
-                "lab_member": "EF",
                 "description": "Updated description",
                 "start_date": "2026-05-01",
                 "end_date": "2026-10-01",
@@ -192,7 +197,6 @@ class ProjectsPageTests(AuthenticatedTestCase):
 
         self.active_project.refresh_from_db()
         self.assertEqual(self.active_project.name, "Updated Cortex Mapping")
-        self.assertEqual(self.active_project.lab_member, "EF")
         self.assertEqual(self.active_project.description, "Updated description")
         self.assertEqual(self.active_project.start_date, date(2026, 5, 1))
         self.assertEqual(self.active_project.end_date, date(2026, 10, 1))

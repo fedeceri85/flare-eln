@@ -147,7 +147,7 @@
             {% include 'lab/components/error_summary.html' %}
             <section class="form-card">
                 <h2>Crossings</h2>
-                <p class="import-help">Create missing lines and crossings before continuing. {% if request.user.is_staff %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask an administrator to add your line before proceeding.{% endif %}</p>
+                <p class="import-help">Create missing lines and crossings before continuing. {% if can_manage_lines_crossings %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask a line/crossing manager to add your line before proceeding.{% endif %}</p>
                 {% if form.crossing_rows %}<div class="table-scroll"><table class="data-table procedure-matrix import-crossing-table">
                     <thead><tr><th scope="col">Source strain description</th><th scope="col">Existing crossing</th></tr></thead>
                     <tbody>{% for row in form.crossing_rows %}<tr>
@@ -218,7 +218,7 @@
                                 <strong>{{ procedure.procedure_name }}</strong>
                                 <dl class="import-inline-details">
                                     <div><dt>Date</dt><dd>{{ procedure.date|default:'—' }}</dd></div>
-                                    <div><dt>Lab member</dt><dd>{{ procedure.lab_member|default:'—' }}</dd></div>
+                                    <div><dt>Performed by</dt><dd>{{ procedure.performed_by.get_username|default:procedure.lab_member|default:'—' }}</dd></div>
                                 </dl>
                             </li>{% endfor %}</ul>{% else %}<span class="import-cell-note">No procedures to add.</span>{% endif %}
                         </td>{% endif %}

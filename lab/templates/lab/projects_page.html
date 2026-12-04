@@ -25,12 +25,12 @@
 
         <div class="actions">
 
-            <a
+            {% if can_add_project %}<a
                 class="button button-primary"
                 href="{% url 'lab:add_project' %}?return_url={{ request.get_full_path|urlencode }}"
             >
                 Add a project
-            </a>
+            </a>{% endif %}
         </div>
     </div>
 

@@ -1,0 +1,6 @@
+{% extends 'lab/base.html' %}
+{% block title %}Project members{% endblock %}
+{% block page_title %}Project members{% endblock %}
+{% block page_subtitle %}<p>{{ project.name }}</p>{% endblock %}
+{% block main_class %}container container-narrow{% endblock %}
+{% block content %}<form method="post" class="form-card">{% csrf_token %}{% include 'lab/components/form_fields.html' with form=form %}<div class="actions"><button class="button button-primary" type="submit">Save members</button></div></form>{% endblock %}

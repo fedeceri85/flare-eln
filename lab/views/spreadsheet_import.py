@@ -93,6 +93,8 @@ def import_image_file(request, image_id):
 
 def import_recordings(request, project_pk, experiment_pk, draft_id=None):
     project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
     recordings_url = reverse("lab:recordings_page", args=[project.pk, experiment.pk])
     if experiment.recording_type_id is None:
         messages.error(request, "Select an experiment type before importing recordings.")
@@ -289,3 +291,5 @@ def import_recordings(request, project_pk, experiment_pk, draft_id=None):
             tabs=[{"key": key, "label": label, "active": key == step, "url": request.path + "?step=" + key} for key, label in STEPS],
         )
         return render(request, "lab/import_recordings.html", context)
+from django.core.exceptions import PermissionDenied
+from ..access import can_modify_experiment

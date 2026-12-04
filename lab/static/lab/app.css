@@ -1577,6 +1577,27 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .settings-page .settings-table .actions { flex-wrap: nowrap; gap: 6px; }
 .settings-section-title { margin: 0; color: var(--ink); font-size: 14px; font-weight: 650; }
 .settings-help { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.user-access-toolbar { justify-content: space-between; margin-bottom: 12px; }
+.user-access-toolbar .settings-help { max-width: 680px; margin: 0; }
+.user-access-card { max-width: 1100px; }
+.user-access-table { min-width: 680px; table-layout: auto; }
+.user-access-table :is(th, td) { padding: 11px 14px; }
+.user-access-table td { vertical-align: middle; }
+.user-access-table .user-access-identity { width: 38%; min-width: 230px; }
+.user-access-table .user-access-rights { width: 42%; }
+.user-access-secondary { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.role-badge, .capability-badge { display: inline-block; margin: 2px 5px 2px 0; padding: 3px 8px; border-radius: 999px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.role-badge { background: #e8f1fb; color: #174a7e; font-weight: 650; }
+.capability-badge { background: #eef2f5; color: #3f4f5f; }
+.muted-text { color: var(--muted); }
+.status-label { display: inline-flex; align-items: center; gap: 6px; color: #17685e; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #26856f; }
+.status-label-muted { color: var(--muted); }
+.status-label-muted .status-dot { background: #9aa8b5; }
+.user-access-form-wrap { max-width: 820px; }
+.user-access-form .form-subset { margin: 0 0 24px; padding: 0; border: 0; }
+.user-access-form .form-subset:last-of-type { margin-bottom: 0; }
+.user-access-form .form-subset legend { margin-bottom: 12px; color: var(--ink); font-size: 15px; font-weight: 700; }
 @media (max-width: 640px) {
     .record-list-page .page-action-bar { position: static; }
     .record-list-page .filter-form--compact .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

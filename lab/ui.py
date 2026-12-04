@@ -190,9 +190,8 @@ PROJECT_TABLE_COLUMN_SPECS = [
         "cell_class": "compact-text-cell",
     },
     {
-        "key": "lab_member",
-        "label": "Lab Member",
-        "sort": "lab_member",
+        "key": "member_names",
+        "label": "Members",
         "cell_class": "compact-text-cell",
     },
     {
@@ -228,11 +227,11 @@ PROJECT_FILTER_SPECS = [
         "placeholder": "Type project name",
     },
     {
-        "name": "lab_member",
-        "label": "Lab Member",
+        "name": "member",
+        "label": "Member username",
         "type": "text",
-        "lookup": "lab_member__icontains",
-        "placeholder": "Type lab member",
+        "lookup": "members__username__icontains",
+        "placeholder": "Type member username",
     },
 ]
 
@@ -636,6 +635,8 @@ def build_table_page_size_control(query_params, current_page_size):
 
 
 def build_home_cards(user=None):
+    from .access import can_manage_lines_crossings
+
     cards = [
         {
             "title": "Experimental animals and procedures",
@@ -661,7 +662,7 @@ def build_home_cards(user=None):
         },
     ]
 
-    if user and user.is_authenticated and user.is_staff:
+    if user and user.is_authenticated and can_manage_lines_crossings(user):
         cards.append(
             {
                 "title": "Lines & Crossings",
@@ -880,6 +881,7 @@ def build_projects_table(
     current_direction,
     query_params,
     return_url=None,
+    user=None,
 ):
     columns = [
         *build_sortable_columns(
@@ -896,6 +898,8 @@ def build_projects_table(
     rows = []
 
     for project in projects:
+        from .access import can_modify_project
+        may_edit = True if user is None else can_modify_project(user, project)
         edit_url = reverse("lab:edit_project", args=[project.pk])
 
         if return_url:
@@ -911,7 +915,7 @@ def build_projects_table(
                     {
                         "value": "Edit",
                         "class": "action-cell",
-                        "url": edit_url,
+                        "url": edit_url if may_edit else "",
                         "link_class": "table-row-action",
                     },
                 ],
@@ -932,6 +936,7 @@ def build_experiments_table(
     current_direction,
     query_params,
     return_url=None,
+    user=None,
 ):
     columns = [
         *build_sortable_columns(
@@ -948,6 +953,8 @@ def build_experiments_table(
     rows = []
 
     for experiment in experiments:
+        from .access import can_modify_experiment
+        may_edit = True if user is None else can_modify_experiment(user, experiment)
         edit_url = reverse(
             "lab:edit_experiment",
             args=[experiment.project_id, experiment.pk],
@@ -965,7 +972,7 @@ def build_experiments_table(
                     {
                         "value": "Edit",
                         "class": "action-cell",
-                        "url": edit_url,
+                        "url": edit_url if may_edit else "",
                         "link_class": "table-row-action",
                     },
                 ],
@@ -1764,11 +1771,16 @@ def format_procedure_status(procedures, severity_exceeded=False):
             )
         )
 
-    if procedure.lab_member:
+    performer = (
+        procedure.performed_by.get_username()
+        if procedure.performed_by_id
+        else procedure.lab_member
+    )
+    if performer:
         parts.append(
             format_html(
                 '<div class="procedure-detail">{}</div>',
-                procedure.lab_member,
+                performer,
             )
         )
 

@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
+from ._support import grant_capability, grant_role
 
 from ..genetics_catalogue import rename_line, reorder_crossing
 from ..models import Crossing, CrossingLine, Mouse, MouseGenotype, MouseLine, Protocol, Species, resolve_crossing
@@ -14,7 +15,8 @@ from ..models import Crossing, CrossingLine, Mouse, MouseGenotype, MouseLine, Pr
 class GeneticsCatalogueTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.staff = get_user_model().objects.create_user(username='catalogue-staff', is_staff=True)
+        cls.staff = get_user_model().objects.create_user(username='catalogue-manager')
+        grant_role(cls.staff, "lab_manager")
         cls.species = Species.objects.get(name='Mouse')
         cls.a = MouseLine.objects.create(species=cls.species, name='Alpha')
         cls.b = MouseLine.objects.create(species=cls.species, name='beta')
@@ -279,3 +281,50 @@ class GeneticsCatalogueTests(TestCase):
         self.client.force_login(user)
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.assertEqual(self.client.post(self.url, {'action': 'reorder_crossing', 'crossing_id': self.crossing.pk, 'selected_lines': f'{self.b.pk},{self.a.pk}'}).status_code, 403)
+
+    def test_all_roles_can_browse_but_only_capable_users_see_and_use_edit_controls(self):
+        for role in ("read_only", "researcher", "lab_manager", "administrator"):
+            user = get_user_model().objects.create_user(username=f"catalogue-{role}")
+            grant_role(user, role)
+            self.client.force_login(user)
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, self.a.name)
+            if role in {"lab_manager", "administrator"}:
+                self.assertContains(response, "Add lines")
+            else:
+                self.assertNotContains(response, "Add lines")
+                self.assertEqual(
+                    self.client.post(self.url, {
+                        "action": "rename_line", "line_id": self.a.pk, "name": "Forbidden",
+                    }).status_code,
+                    403,
+                )
+
+        specialist = get_user_model().objects.create_user(username="catalogue-specialist")
+        grant_capability(specialist, "lab.manage_lines_crossings")
+        self.client.force_login(specialist)
+        self.assertContains(self.client.get(self.url), "Add lines")
+        response = self.client.post(self.url, {
+            "action": "rename_line", "line_id": self.a.pk,
+            "name": "Specialist rename", "aliases": "",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.name, "Specialist rename")
+
+        viewer_with_capability = get_user_model().objects.create_user(
+            username="catalogue-viewer-specialist"
+        )
+        grant_role(viewer_with_capability, "read_only")
+        grant_capability(viewer_with_capability, "lab.manage_lines_crossings")
+        self.client.force_login(viewer_with_capability)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Add lines")
+        self.assertEqual(
+            self.client.post(self.url, {
+                "action": "rename_line", "line_id": self.a.pk, "name": "Forbidden",
+            }).status_code,
+            403,
+        )

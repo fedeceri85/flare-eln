@@ -1,11 +1,12 @@
-from django.conf import settings
-
-
 def user_can_use_ai(user):
-    """Return whether an authenticated user belongs to the configured AI group."""
-    group_name = getattr(settings, "FLARE_AI_GROUP_NAME", "").strip()
-    return bool(
-        group_name
-        and user.is_authenticated
-        and user.groups.filter(name=group_name).exists()
+    """Return whether an authenticated user has the additive AI capability."""
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    permission_filter = {
+        "content_type__app_label": "flare_ai",
+        "codename": "use_assistant",
+    }
+    return (
+        user.user_permissions.filter(**permission_filter).exists()
+        or user.groups.filter(permissions__content_type__app_label="flare_ai", permissions__codename="use_assistant").exists()
     )

@@ -3,12 +3,45 @@ from django.contrib.auth.signals import (
     user_logged_out,
     user_login_failed,
 )
+from django.conf import settings
+from django.contrib.auth.models import Group, Permission
 from django.dispatch import receiver
-from django.db import transaction
-from django.db.models.signals import post_delete
+from django.db import OperationalError, ProgrammingError, transaction
+from django.db.models.signals import post_delete, post_save
 
 from .models import LoginEvent
 from .models import RecordingDocument, RecordingImage, SpreadsheetImportImage
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL, dispatch_uid="lab_default_researcher_role")
+def assign_default_researcher_role(sender, instance, created, raw=False, **kwargs):
+    """Give direct account creation the same collaborative default as before."""
+    if not created or raw or instance.is_superuser:
+        return
+    try:
+        group = Group.objects.filter(
+            permissions__content_type__app_label="lab",
+            permissions__codename="role_researcher",
+        ).first()
+    except (OperationalError, ProgrammingError):
+        return
+    if group is not None:
+        instance.groups.add(group)
+
+
+@receiver(post_save, sender=Group, dispatch_uid="lab_configured_ai_group_permission")
+def grant_configured_ai_permission(sender, instance, created, raw=False, **kwargs):
+    """Provision the configured compatibility group; checks use the permission."""
+    if raw or instance.name != getattr(settings, "FLARE_AI_GROUP_NAME", "").strip():
+        return
+    try:
+        permission = Permission.objects.filter(
+            content_type__app_label="flare_ai", codename="use_assistant",
+        ).first()
+    except (OperationalError, ProgrammingError):
+        return
+    if permission is not None:
+        instance.permissions.add(permission)
 
 
 @receiver(post_delete, sender=RecordingImage, dispatch_uid="lab_recording_image_deleted")

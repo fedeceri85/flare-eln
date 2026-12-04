@@ -30,7 +30,8 @@ function makeEditor(preview = true) {
   const snapshot = element({ name: 'existing_procedures-snapshot', value: preview ? 'signed-token' : '' });
   const save = element({ disabled: !preview, hidden: !preview });
   const cancel = element({ disabled: false, hidden: !preview });
-  const deleteButton = element({ disabled: false, hidden: false });
+  const cancelRecordsButton = element({ disabled: false, hidden: false });
+  const cancellationReason = element({ name: 'existing_procedures-cancellation_reason', value: 'Entered in error' });
   const previewButton = element();
   const status = element();
   const count = element();
@@ -41,20 +42,23 @@ function makeEditor(preview = true) {
   };
   const form = element({
     dataset: {},
-    elements: [all, ...rows, toggle, field, snapshot, previewButton, save, cancel, deleteButton],
+    elements: [all, ...rows, toggle, field, snapshot, cancellationReason, previewButton, save, cancel, cancelRecordsButton],
     querySelector(selector) {
-      return ({ '[data-procedure-select-all]': all, '[data-procedure-save]': save, '[data-procedure-cancel]': cancel, '[data-procedure-delete]': deleteButton,
+      return ({ '[data-procedure-select-all]': all, '[data-procedure-save]': save, '[data-procedure-cancel]': cancel,
+        '[data-procedure-cancel-records]': cancelRecordsButton,
         '[name="existing_procedures-snapshot"]': snapshot, '[data-procedure-status]': status,
+        '[name="existing_procedures-cancellation_reason"]': cancellationReason,
         '[data-procedure-selection-count]': count, '[data-procedure-preview]': previewContainer })[selector];
     },
     querySelectorAll(selector) {
       return ({ '[data-procedure-row-checkbox]': rows, '[data-procedure-update-field]': [group],
-        'button[type="submit"]': [previewButton, save, deleteButton] })[selector] || [];
+        'button[type="submit"]': [previewButton, save, cancelRecordsButton] })[selector] || [];
     },
   });
   const section = { replaced: null, querySelector() { return form; }, querySelectorAll() { return []; },
     replaceWith(replacement) { this.replaced = replacement; } };
-  return { section, form, rows, all, toggle, field, snapshot, save, cancel, deleteButton, status, count, previewContainer, previewButton };
+  return { section, form, rows, all, toggle, field, snapshot, save, cancel, cancelRecordsButton,
+    cancellationReason, status, count, previewContainer, previewButton };
 }
 function fixture() {
   const ui = makeEditor();
@@ -162,47 +166,47 @@ test('edits during preview discard late response and keep new control enablement
 });
 
 
-test('delete remains directly available as selection changes and asks confirmation for selected count', async () => {
+test('cancellation remains directly available as selection changes and asks confirmation for selected count', async () => {
   const ui = fixture();
   ui.all.checked = true;
   await ui.all.emit('change');
-  assert.equal(ui.deleteButton.hidden, false);
-  assert.equal(ui.deleteButton.disabled, false);
+  assert.equal(ui.cancelRecordsButton.hidden, false);
+  assert.equal(ui.cancelRecordsButton.disabled, false);
   ui.setConfirmation(false);
-  await ui.submit('delete');
-  assert.match(ui.confirmCalls[0], /Delete 2 selected procedure records/);
+  await ui.submit('cancel');
+  assert.match(ui.confirmCalls[0], /Cancel 2 selected procedure records/);
   assert.equal(ui.submitted, undefined);
   assert.equal(ui.rows.filter(row => row.checked).length, 2);
 });
 
-test('confirmed deletion does not require a preview and only locks the procedure form', async () => {
+test('confirmed cancellation does not require a preview and only locks the procedure form', async () => {
   const ui = fixture();
   ui.snapshot.value = '';
-  const pending = ui.submit('delete');
-  assert.equal(ui.submitted.body.entries.get('existing_procedure_action'), 'delete');
-  assert.equal(ui.submitted.body.entries.get('existing_procedures-confirm_delete'), '1');
-  assert.match(ui.status.textContent, /Deleting/);
+  const pending = ui.submit('cancel');
+  assert.equal(ui.submitted.body.entries.get('existing_procedure_action'), 'cancel');
+  assert.equal(ui.submitted.body.entries.get('existing_procedures-confirm_cancel'), '1');
+  assert.match(ui.status.textContent, /Cancelling/);
   assert.ok(ui.rows.every(row => row.disabled));
   ui.fail();
   await pending;
-  assert.equal(ui.deleteButton.hidden, false);
-  assert.equal(ui.deleteButton.disabled, false);
+  assert.equal(ui.cancelRecordsButton.hidden, false);
+  assert.equal(ui.cancelRecordsButton.disabled, false);
   assert.equal(ui.primaryMouseForm.notes, 'Unsaved mouse edits');
 });
 
-test('zero selection cannot confirm or send a deletion', async () => {
+test('zero selection cannot confirm or send a cancellation', async () => {
   const ui = fixture();
   ui.all.checked = false;
   await ui.all.emit('change');
-  assert.equal(ui.deleteButton.disabled, true);
-  await ui.submit('delete');
+  assert.equal(ui.cancelRecordsButton.disabled, true);
+  await ui.submit('cancel');
   assert.equal(ui.confirmCalls.length, 0);
   assert.equal(ui.submitted, undefined);
 });
 
-test('confirmed deletion only refreshes the procedure editor', async () => {
+test('confirmed cancellation only refreshes the procedure editor', async () => {
   const ui = fixture();
-  const pending = ui.submit('delete');
+  const pending = ui.submit('cancel');
   assert.equal(ui.submitted.body.entries.has('apply_bulk_edit'), false);
   ui.finish();
   await pending;

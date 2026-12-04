@@ -206,7 +206,7 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
             source="web",
             procedures=[procedure],
         ):
-            form = ProcedureEditForm(request.POST, instance=procedure)
+            form = ProcedureEditForm(request.POST, instance=procedure, actor=request.user)
             if form.is_valid():
                 form.save()
                 saved = True
@@ -218,7 +218,7 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
             )
             return redirect(cancel_url)
     else:
-        form = ProcedureEditForm(instance=procedure)
+        form = ProcedureEditForm(instance=procedure, actor=request.user)
 
     return render(
         request,

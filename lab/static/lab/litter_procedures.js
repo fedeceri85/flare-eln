@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const importing = form.dataset?.procedureScope === "import";
     const editingAnimals = form.dataset?.procedureScope === "animal";
     const scope = importing ? "import" : editingAnimals ? "selection" : "litter";
-    const names = ["procedure_type", "date", "lab_member", "notes"];
+    const names = ["procedure_type", "date", "performed_by", "notes"];
     const fields = Object.fromEntries(names.map(name => [name, form.elements.namedItem("new_procedure-" + name)]));
     const rows = document.querySelector("[data-litter-procedures-rows]");
     const table = document.querySelector("[data-litter-procedures-table]");
@@ -42,8 +42,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const row = document.createElement("tr");
             names.forEach(name => {
                 const cell = document.createElement("td");
-                const option = name === "procedure_type" && Array.from(fields.procedure_type.options).find(option => option.value === String(draft[name]));
-                cell.textContent = name === "procedure_type" ? (option ? option.textContent : "Unavailable procedure type") : (draft[name] || "—");
+                const option = ["procedure_type", "performed_by"].includes(name)
+                    && Array.from(fields[name].options).find(option => option.value === String(draft[name]));
+                if (name === "procedure_type") cell.textContent = option ? option.textContent : "Unavailable procedure type";
+                else if (name === "performed_by") cell.textContent = option ? option.textContent : (draft.lab_member || "—");
+                else cell.textContent = draft[name] || "—";
                 row.appendChild(cell);
             });
             const actions = document.createElement("td");

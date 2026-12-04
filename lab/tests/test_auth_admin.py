@@ -54,7 +54,7 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Admin Console")
         self.assertContains(response, 'href="/settings/"')
-        self.assertContains(response, 'href="/admin/"')
+        self.assertNotContains(response, 'href="/admin/"')
         self.assertContains(response, "Lines &amp; Crossings")
         self.assertContains(response, 'href="/lines-crossings/"')
 

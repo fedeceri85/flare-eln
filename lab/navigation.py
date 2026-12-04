@@ -32,6 +32,8 @@ PAGE_TITLES = {
     "recording_types": "Recording types", "add_recording_type": "Add recording type", "edit_recording_type": "Edit recording type",
     "delete_recording_type": "Delete recording type", "add_recording_field": "Add recording field", "edit_recording_field": "Edit recording field",
     "ai_settings": "AI Assistant",
+    "users_page": "User access", "add_user_access": "Add user", "edit_user_access": "Edit user access",
+    "password_change": "Change password", "password_change_done": "Password changed",
     "delete_recording": "Delete recording", "delete_selected_recordings": "Delete selected recordings", "select_recording_mouse": "Select animals",
     "edit_mouse": "Edit animal", "rename_mouse": "Rename animal",
     "delete_mouse": "Delete animal", "restore_mouse": "Restore animal", "edit_mouse_procedure": "Edit procedure",
@@ -126,7 +128,7 @@ def build_navigation(context):
         "maintenance", "settings_page", "import_templates", "rename_import_template", "delete_import_template",
         "genotype_categories", "add_genotype_category", "edit_genotype_category",
         "recording_types", "add_recording_type", "edit_recording_type", "delete_recording_type", "add_recording_field", "edit_recording_field",
-        "ai_settings",
+        "ai_settings", "users_page", "add_user_access", "edit_user_access",
     }:
         section = "settings"
     elif name == "lines_crossings_page":
@@ -173,6 +175,10 @@ def build_navigation(context):
             crumb(title)
         elif name == "ai_settings":
             crumb("AI Assistant")
+        elif name in {"users_page", "add_user_access", "edit_user_access"}:
+            crumb("User access", reverse("lab:users_page"))
+            if name != "users_page":
+                crumb(title)
         elif name != "settings_page":
             crumb("Import templates", reverse("lab:import_templates"))
         if name in {"rename_import_template", "delete_import_template"}:

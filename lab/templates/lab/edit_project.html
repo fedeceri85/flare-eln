@@ -5,6 +5,7 @@
 {% block main_class %}container container-narrow{% endblock %}
 
 {% block content %}
+    <p><strong>Creator:</strong> {{ creator.get_username|default:"Unknown (legacy project)" }}</p>
     <form id="primary-form" method="post" class="form-card">
         {% csrf_token %}
         <input

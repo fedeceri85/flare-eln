@@ -15,9 +15,9 @@ established by the user or the records. Legacy code names such as `Mouse`,
 
 Sign in with your website account. The navigation has **Home**, **Animals**,
 **Procedures**, **Projects**, **Services**, **Reports**, **Lines & Crossings**
-and **Settings**. **Enter code** sits beside your username. Staff also see
-**Admin**. **Log out** ends your website session. Breadcrumbs and **Back to …**
-return to the surrounding page.
+and **Settings**. **Enter code** and **Password** sit beside your username.
+Only technical superusers see **Admin**. **Log out** ends your website session.
+Breadcrumbs and **Back to …** return to the surrounding page.
 
 - [Animals](/mice/) lists animals across protocols, including older records
   without a protocol.
@@ -29,9 +29,9 @@ return to the surrounding page.
   genotyping when configured. A service card opens its recordings.
 - [Reports](/reports/) includes the Home Office Return and an Animals shortcut.
 - [Lines & Crossings](/lines-crossings/) is the genetic catalogue. All signed-in
-  users can browse; staff can manage it.
-- [Settings](/settings/) contains import templates, family maintenance, and
-  additional staff configuration.
+  users can browse; lab managers, administrators and researchers with its
+  additional capability can manage it.
+- [Settings](/settings/) shows the configuration areas allowed by your role.
 
 On lists, enter filters and press **Apply filters**; **Clear filters** resets
 them. Some lists first require **Show filters**; **Hide filters** collapses the
@@ -59,12 +59,15 @@ can show **contains errors**. Existing procedure edits and image management
 have separate saves; cancelling the main form does not undo those operations.
 
 Detailed topics: animal_ids, add_animals, edit_animals, genetics, parentage,
-procedures, projects, recordings, files_and_images, spreadsheet_import, reports,
-sharing and settings. The assistant explains these workflows and can prepare a
-temporary Add animals draft from a conversation. The returned link opens the
-normal populated form for review; the assistant cannot click Save, submit the
-form or create records. Use search_mice for its supported live animal searches.
-This manual cannot establish which laboratory records or files actually exist.
+procedures, projects, recordings, history, files_and_images,
+spreadsheet_import, reports, sharing, user_roles and settings. The assistant
+explains these workflows and can prepare a temporary Add animals draft from a
+conversation. The returned link opens the normal populated form for review;
+the assistant cannot click Save, submit the form or create records. Use
+search_mice for its supported live animal searches. This manual cannot
+establish which laboratory records or files actually exist. Missing edit or
+configuration controls usually reflect the signed-in user's role, capability
+or project/experiment membership; see user_roles.
 
 Sources: lab/navigation.py; lab/ui.py; lab/templates/lab/base.html;
 lab/templates/lab/components/filter_form.html; lab/templates/lab/components/table.html;
@@ -189,12 +192,19 @@ before applying shared changes.
    Existing procedure changes have their own preview/save workflow.
 
 **Delete selected** opens a separate confirmation page. Review the animals and
-impact before completing **Delete selected animals**. Associated procedures
-are deleted; recording links are removed, while recordings remain. Deletion is
-permanent and must be done by the user, not the guide tool.
+impact before completing **Delete selected animals**. This archives the animal
+instead of erasing its scientific record: its procedures, family relationships
+and recording links are retained. Archived animals disappear from normal
+animal selection and are read-only. Open **Animals → Archived animals**, filter
+if needed, then open the Animal ID or press **Restore**. Confirm **Restore
+animal** to return it and its retained relationships to normal use without
+changing its biological Alive/Deceased status. Deletion and restoration are
+recorded in History and must be done by a Researcher or higher, not the guide
+tool.
 
 Sources: lab/templates/lab/animal_summary.html; lab/templates/lab/edit_selected_mice.html;
-lab/templates/lab/delete_selected_mice.html; lab/forms/bulk_mice.py;
+lab/templates/lab/delete_selected_mice.html; lab/templates/lab/archived_mice.html;
+lab/templates/lab/restore_mouse.html; lab/forms/bulk_mice.py;
 lab/templates/lab/components/individual_animal_overrides.html; lab/static/lab/app.js.
 
 ## genetics
@@ -288,8 +298,9 @@ the animals. The matrix shows their procedures by type. **View all animals**
 opens the ungrouped list. Tick animals → **View selected** → **Edit animals**,
 or open one Animal ID → **Edit animals**. Open **Procedures**.
 
-Under **Add new procedure**, enter **Procedure type**, **Date**, **Lab member**
-and **Lab-book page**, then **Add procedure**. Repeat for further entries.
+Under **Add new procedure**, enter **Procedure type**, **Date**, **Performed
+by** and Notes, then **Add procedure**. The signed-in user is selected initially;
+another eligible research collaborator can be selected. Repeat for further entries.
 These are pending until the main **Save changes**, which creates one procedure
 per entry for every selected animal. It does not replace an existing procedure
 of the same type. During animal creation, the final **Add animals** saves them
@@ -302,11 +313,14 @@ requires removing existing procedures first.
 
 For existing procedures, tick the exact procedure rows and the fields to change.
 Enter new values → **Preview procedure changes** → review Before/After →
-**Save procedure changes**. Checked blanks clear optional dates, lab members
-or lab members. Previews expire after one hour. These edits save separately
-from animal details. A procedure row's **Edit** opens an individual editor with
-**Save procedure**. **Delete selected procedures** has its own confirmation and
-targets the selected procedure records only.
+**Save procedure changes**. Checked blanks clear optional dates, performers or
+notes. Previews expire after one hour. These edits save separately from animal
+details. A procedure row's **Edit** opens an individual editor with **Save
+procedure**. To remove an erroneous procedure from active use, enter the
+required **Cancellation reason** and press **Cancel procedure**. In bulk, select
+the exact procedure rows, enter the reason and press **Cancel selected
+procedures**. Cancellation retains the procedure and its reason in the animal's
+History; it is not a hard deletion.
 
 The read-only summary lists procedures; use **Edit animals** to change them.
 
@@ -322,9 +336,10 @@ research; an Experiment belongs to a Project and selects the recording type;
 a Recording is one dated entry with metadata, optional animals, notes and paths.
 A regulatory project licence is separate from a research Project.
 
-1. Open [Projects](/projects/) → **Add a project**. Enter Name, Lab member,
-   Description, Start date, End date and Active as applicable, then **Save
-   project**. End date must not precede start date.
+1. A Researcher or higher opens [Projects](/projects/) → **Add a project**.
+   Enter Name, Description, Start date, End date, Active and **Members** as
+   applicable, then **Save project**. End date must not precede start date. The
+   creator is added as a member automatically.
 2. Open the Project → **Add an experiment**. Fill its name/description/dates,
    choose a registered active **Experiment type**, then **Save experiment**.
    If a typed name matches several types, choose the full name or keep typing.
@@ -336,12 +351,23 @@ Use the appropriate tab for older items. Row **Edit** links open the forms;
 **Save changes** applies edits. Inactive/Archived are status changes, not record
 deletions. An Experiment's type is locked once it contains recordings.
 
+Projects and experiments are visible workspace-wide, but modification is
+collaborative and membership-based. A project member can edit that project and
+all its experiments and recordings. An experiment's effective members are its
+own additional members plus inherited project members and the project and
+experiment creators. Experiment-only membership does not grant access to other
+experiments. Project creators manage project members; project or experiment
+creators manage the relevant experiment members. Lab managers and
+administrators can modify records and manage membership throughout the
+workspace. Where permitted, use the **Members** field on Edit forms; Services
+also offers **Manage members**.
+
 [Services](/services/) holds lab-wide experiments. Select a service card, such
 as Genotyping if configured, to use the same recording/import workflows. Service
-names depend on configuration. Staff register experiment types through
-**Settings → Recording types**.
+names depend on configuration. Researchers or higher register experiment types
+through **Settings → Recording types**.
 
-Sources: lab/forms/projects.py; lab/views/projects.py; lab/ui.py;
+Sources: lab/forms/projects.py; lab/views/projects.py; lab/access.py; lab/ui.py;
 lab/templates/lab/projects_page.html; lab/templates/lab/experiments_page.html;
 lab/templates/lab/services_page.html.
 
@@ -364,11 +390,13 @@ least one animal; each must have a crossing, and all must share one crossing.
 The genotyping crossing is inferred. Use separate records for different
 crossings. Linking animals does not copy them or create genotype snapshots.
 
-The table's **View** opens the editor for recordings you may modify. Edit fields
-or the animal selection → **Save changes**. Only the owner or staff can modify
-a recording, so another user's View action may be absent. **Share** provides a
-code/link. **Images (N)** opens registered image attachments. Expand multi-animal
-cells for IDs; **View all** opens their combined summary.
+The table's **Edit** action appears when you may modify the experiment. Edit
+fields or the animal selection → **Save changes**. Effective experiment
+members can modify any recording in it; the recording owner remains creator
+attribution, not an edit boundary. Lab managers and administrators can modify
+all recordings. **History** opens the recording audit trail. **Share** provides
+a code/link. **Images (N)** opens registered image attachments. Expand
+multi-animal cells for IDs; **View all** opens their combined summary.
 
 Use **Show filters** → available fields → **Apply filters**. Fields vary by
 recording type. Notes/paths can be hidden in tables but still available in the
@@ -388,6 +416,40 @@ lab/templates/lab/recordings_page.html; lab/templates/lab/components/recording_f
 lab/templates/lab/select_recording_mouse.html; lab/templates/lab/components/new_animal_recording.html;
 lab/templates/lab/edit_recording.html; lab/ui.py.
 
+## history
+### View record history and understand retained records
+
+FLARE-ELN keeps append-only audit events for important scientific changes. An
+event shows when it occurred, the action, who made it, its source and the
+changed values. **Unknown** can appear when an older or automated change has no
+available user attribution. History documents changes; it is not an undo
+button and cannot be edited from the website.
+
+- Open an Animal summary and select **History**. For each selected animal this
+  combines animal changes with its procedure events and recording changes that
+  involved it. It records creation, edits, Animal ID renames, parentage and
+  genotype changes, procedure creation/edit/cancellation, animal archival and
+  restoration, and relevant recording changes. A cancellation reason is shown
+  with its procedure event.
+- On an Experiment's Recordings table, choose a row's **History** action. The
+  Recording history page shows creation, field and animal-link edits and
+  attachment changes captured for that recording. Recording deletion is
+  captured too, but after deletion there is no recording row from which to
+  open this page; formerly linked animals can retain that event in their
+  combined History.
+- Spreadsheet imports, family maintenance, management commands and the web
+  interface are identified separately in the Source column when applicable.
+
+History capture starts when this feature is installed; it does not reconstruct
+every change that occurred beforehand. Project and experiment metadata,
+membership changes, and user-access changes are also captured for audit, but
+this release has no dedicated user-facing history page for those event types.
+Do not claim that a missing visible event proves a change never occurred.
+
+Sources: lab/history.py; lab/models.py (HistoryEvent);
+lab/templates/lab/animal_summary.html; lab/templates/lab/recording_history.html;
+lab/views/common.py; lab/views/recordings.py; lab/views/user_access.py.
+
 ## files_and_images
 ### Recording paths and attached images
 
@@ -400,8 +462,9 @@ Mac, Windows and container mount paths can differ.
 Images are separate attachments. When adding a recording, use **Media** →
 **Browse images** or drag/drop, then save. For an existing recording, open
 **View** → **Manage images**, or the list's **Images (N)**. Open **Add images**,
-choose files and **Upload images** where shown. Owners/staff can manage images;
-other signed-in users can view available ones.
+choose files and **Upload images** where shown. Effective experiment members,
+lab managers and administrators can manage images; other signed-in users can
+view available ones.
 
 Accepted formats: JPEG, PNG, WebP, TIFF; up to 10 at a time, 20 MB each. Stored
 files are compressed viewing copies. Multipage TIFFs use only the first page.
@@ -539,23 +602,65 @@ animal reusing an old ID does not inherit its deleted predecessor's codes.
 Sources: docs/sharing.md; lab/templates/lab/components/share_dialogs.html;
 lab/templates/lab/open_share_code.html; lab/views/sharing.py.
 
+## user_roles
+### Workspace roles, memberships and additional capabilities
+
+Every ordinary active account has one core role. Higher roles include the
+scientific abilities of the roles below them:
+
+- **Read-only** can view workspace records and existing attachments, open
+  History, generate/download reports and exports, use existing share codes and
+  create share links. It cannot create, edit, archive, restore, cancel, delete,
+  import, run maintenance or change configuration. Membership or an additional
+  capability never makes a Read-only account a Researcher.
+- **Researcher** can also create and edit shared animals and procedures, create
+  projects, and work in projects/experiments where membership permits. It can
+  manage import templates and recording types. Animal and procedure records
+  are shared workspace records rather than individually owned.
+- **Lab Manager** includes Researcher access, can modify all scientific records
+  regardless of project membership, manages project/experiment membership,
+  lines and crossings, genotype categories and family maintenance.
+- **Administrator** includes Lab Manager access and manages user accounts,
+  roles and additional capabilities, workspace visualisation and AI provider
+  settings. This application role is distinct from Django's technical
+  superuser/**Admin** access.
+
+Project and experiment membership controls collaborative editing, not
+visibility. Project membership is inherited by all its current and future
+experiments. Experiment-specific membership grants editing only in that
+experiment. Recording ownership is retained as creator attribution; any
+effective experiment member can edit the recording.
+
+**AI Assistant user** and **Lines and Crossings Manager** are additional
+capabilities, not core roles. AI access does not bypass scientific record
+permissions. The lines/crossings capability lets a Researcher manage that
+catalogue; lab managers and administrators already can. Administrators manage
+ordinary accounts under **Settings → User access** with **Add user** or **Edit**:
+set the role, capabilities, active state and optionally a password reset. They
+cannot change their own role or deactivate themselves there, and technical
+superusers are managed only through Django administration.
+
+Sources: lab/access.py; lab/middleware.py; lab/forms/user_access.py;
+lab/views/user_access.py; lab/templates/lab/users_page.html;
+lab/templates/lab/edit_user_access.html; lab/migrations/0084_roles_and_membership.py.
+
 ## settings
-### Workspace settings and staff configuration
+### Workspace settings and role-based configuration
 
-[Settings](/settings/) gives signed-in users **Import templates** and
-**Maintenance**. Staff also see **Genotype categories**/**Recording types**
-and the header's **Admin** link. Help documentation does not grant permissions.
+[Settings](/settings/) shows only the cards allowed by the signed-in user's
+role. Help documentation does not grant permissions. See user_roles for the
+full role and membership model.
 
-- **Import templates**: find a template, **Rename** or **Delete**, then complete
+- **Import templates** (Researcher or higher): find a template, **Rename** or **Delete**, then complete
   that form/confirmation. Create them in imports via **Save as template**.
   These store column associations, not upload-specific choices or approvals.
-- **Maintenance**: **Find matching parents** scans without changes. Review,
-  uncheck unwanted matches → **Link selected parents** to save links. Available
-  to all signed-in users; see parentage for scope/expiry.
-- **Genotype categories** (staff): **Add genotype category** or **Edit**. Set
+- **Maintenance** (Lab Manager or Administrator): **Find matching parents**
+  scans without changes. Review, uncheck unwanted matches → **Link selected
+  parents** to save links; see parentage for scope/expiry.
+- **Genotype categories** (Lab Manager or Administrator): **Add genotype category** or **Edit**. Set
   Label, Code, Position, Active → **Save changes**. Existing codes are locked.
   Uncheck Active to retire a category while retaining historical results.
-- **Recording types** (staff): **Add recording type**, enter Name, Plural name,
+- **Recording types** (Researcher or higher): **Add recording type**, enter Name, Plural name,
   Slug, Description, Active → **Save changes**. **Edit type and fields** opens
   an existing type. **Add recording field** configures Key, Label, Data type,
   Required, Choices, Units, Default value, Active, Display in table, Filterable
@@ -565,12 +670,19 @@ and the header's **Admin** link. Help documentation does not grant permissions.
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and
   **Hide notes column** only hide table columns; values remain in add/edit forms.
+- **Visualisation** (Administrator): controls how animals are grouped in
+  Procedure tables.
+- **AI Assistant** (Administrator, when enabled): configures the provider
+  connection; this does not automatically grant use of the assistant.
+- **User access** (Administrator with user-management capability): creates and
+  edits ordinary accounts, roles and additional capabilities.
 
-If an action is absent, consider staff permissions, recording ownership, or
-type/protocol availability. Ask an administrator for configuration changes;
+If an action is absent, consider role, additional capability,
+project/experiment membership or type/protocol availability. Ask an
+administrator for access changes;
 the current AI tools cannot alter permissions or create catalogue entries.
 
-Sources: lab/views/settings.py; lab/forms/settings.py;
+Sources: lab/views/settings.py; lab/forms/settings.py; lab/access.py;
 lab/templates/lab/settings_form.html; lab/templates/lab/import_templates.html;
 lab/templates/lab/maintenance.html; lab/templates/lab/recording_types.html.
 
@@ -583,8 +695,10 @@ The AI is hosted in the lab's own computer GPUs. This setup processes AI request
 instead of sending them to an external AI provider, although it can connect to internet-based
 LLMs thorugh its settings by using the OpenAI API. 
 
-Only members of the administrator-configured AI Django group can see or use the
-assistant, including staff and superusers. Opening an empty chat or resetting it
+The deployment must enable FLARE-AI and the signed-in user must have the
+additive **AI Assistant user** capability. It is separate from the core role:
+being staff, a lab manager, administrator or superuser does not by itself grant
+AI use, and AI access does not bypass record permissions. Opening an empty chat or resetting it
 warms the model with a hidden greeting, then displays starter questions. FLARE's
 usage events record at most one metadata-only AI usage entry per user per day,
 regardless of how many explicit prompts they send. They do not store prompt

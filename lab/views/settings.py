@@ -12,36 +12,70 @@ from django.urls import reverse
 from ..forms.import_templates import ImportTemplateNameForm
 from ..forms.settings import GenotypeCategoryForm, RecordingFieldForm, RecordingTypeForm, VisualisationSettingsForm
 from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, WorkspaceSettings
+from ..access import can_manage_lab_settings, can_manage_users, can_manage_workspace_settings, is_researcher
 
 
 def administrator_required(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if not request.user.is_staff:
+        if not can_manage_workspace_settings(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def lab_manager_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not can_manage_lab_settings(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def researcher_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not is_researcher(request.user):
             raise PermissionDenied
         return view(request, *args, **kwargs)
     return wrapped
 
 
 def settings_page(request):
-    cards = [{
-        "title": "Import templates",
-        "description": "Rename or delete spreadsheet column templates for each experiment type.",
-        "url": reverse("lab:import_templates"),
-    }]
-    cards.append({"title": "Maintenance", "description": "Find matching animal records and link recorded parent IDs across the workspace.", "url": reverse("lab:maintenance")})
-    if request.user.is_staff:
+    cards = []
+    if is_researcher(request.user):
+        cards.extend([
+            {
+                "title": "Import templates",
+                "description": "Rename or delete spreadsheet column templates for each experiment type.",
+                "url": reverse("lab:import_templates"),
+            },
+            {
+                "title": "Recording types",
+                "description": "Manage experiment types and their recording fields.",
+                "url": reverse("lab:recording_types"),
+            },
+        ])
+    if can_manage_lab_settings(request.user):
         cards.extend([
             {"title": "Genotype categories", "description": "Manage genotype labels, ordering and availability.", "url": reverse("lab:genotype_categories")},
-            {"title": "Recording types", "description": "Manage experiment types and their recording fields.", "url": reverse("lab:recording_types")},
-            {"title": "Visualisation", "description": "Control how animals are grouped in Procedure tables.", "url": reverse("lab:visualisation_settings")},
+            {"title": "Maintenance", "description": "Find matching animal records and link recorded parent IDs across the workspace.", "url": reverse("lab:maintenance")},
         ])
+    if can_manage_workspace_settings(request.user):
+        cards.append({"title": "Visualisation", "description": "Control how animals are grouped in Procedure tables.", "url": reverse("lab:visualisation_settings")})
         if getattr(settings, "FLARE_AI_ENABLED", False):
             cards.append({
                 "title": "AI Assistant",
                 "description": "Configure the AI assistant connection.",
                 "url": reverse("flare_ai:ai_settings"),
             })
+    if can_manage_users(request.user):
+        cards.append({
+            "title": "User access",
+            "description": "Create accounts and assign roles and capabilities.",
+            "url": reverse("lab:users_page"),
+        })
     return render(request, "lab/settings.html", {"cards": cards})
 
 
@@ -71,12 +105,12 @@ def save_settings_form(request, form, success_url):
     return None
 
 
-@administrator_required
+@lab_manager_required
 def genotype_categories(request):
     return render(request, "lab/genotype_categories.html", {"categories": GenotypeCategory.objects.all()})
 
 
-@administrator_required
+@lab_manager_required
 def edit_genotype_category(request, pk=None):
     category = get_object_or_404(GenotypeCategory, pk=pk) if pk is not None else None
     form = GenotypeCategoryForm(request.POST if request.method == "POST" else None, instance=category)
@@ -88,12 +122,12 @@ def edit_genotype_category(request, pk=None):
     })
 
 
-@administrator_required
+@researcher_required
 def recording_types(request):
     return render(request, "lab/recording_types.html", {"recording_types": RecordingType.objects.all()})
 
 
-@administrator_required
+@researcher_required
 def edit_recording_type(request, pk=None):
     recording_type = get_object_or_404(RecordingType, pk=pk) if pk is not None else None
     form = RecordingTypeForm(request.POST if request.method == "POST" else None, instance=recording_type)
@@ -108,7 +142,7 @@ def edit_recording_type(request, pk=None):
     })
 
 
-@administrator_required
+@researcher_required
 def edit_recording_field(request, pk, field_pk=None):
     recording_type = get_object_or_404(RecordingType, pk=pk)
     field = get_object_or_404(RecordingField, pk=field_pk, recording_type=recording_type) if field_pk is not None else None
@@ -122,7 +156,7 @@ def edit_recording_field(request, pk, field_pk=None):
     })
 
 
-@administrator_required
+@researcher_required
 def delete_recording_type(request, pk):
     recording_type = get_object_or_404(RecordingType, pk=pk)
     error = None
@@ -137,11 +171,13 @@ def delete_recording_type(request, pk):
     return render(request, "lab/recording_type_delete.html", {"recording_type": recording_type, "error": error})
 
 
+@researcher_required
 def import_templates(request):
     templates = SpreadsheetImportTemplate.objects.select_related("recording_type", "created_by")
     return render(request, "lab/import_templates.html", {"templates": templates})
 
 
+@researcher_required
 def rename_import_template(request, pk):
     template = get_object_or_404(SpreadsheetImportTemplate, pk=pk)
     form = ImportTemplateNameForm(request.POST if request.method == "POST" else None, instance=template)
@@ -157,6 +193,7 @@ def rename_import_template(request, pk):
     return render(request, "lab/import_template_edit.html", {"template": template, "form": form})
 
 
+@researcher_required
 def delete_import_template(request, pk):
     template = get_object_or_404(SpreadsheetImportTemplate, pk=pk)
     if request.method == "POST":

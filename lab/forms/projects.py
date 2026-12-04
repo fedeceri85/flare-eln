@@ -3,6 +3,7 @@
 from django import forms
 from django.db.models import Q
 
+from ..access import eligible_collaborators
 from ..models import Experiment, Project
 from .recordings import recording_type_choices_for_instance
 
@@ -12,17 +13,27 @@ class ProjectForm(forms.ModelForm):
         model = Project
         fields = [
             "name",
-            "lab_member",
             "description",
             "start_date",
             "end_date",
             "active",
+            "members",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "end_date": forms.DateInput(attrs={"type": "date"}),
         }
+
+    def __init__(self, *args, can_manage_members=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if can_manage_members:
+            self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].help_text = (
+                "Project members can edit this project and all its experiments and recordings."
+            )
+        else:
+            self.fields.pop("members")
 
     def clean(self):
         cleaned_data = super().clean()
@@ -59,6 +70,7 @@ class ExperimentForm(forms.ModelForm):
             "start_date",
             "end_date",
             "archived",
+            "members",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
@@ -66,8 +78,16 @@ class ExperimentForm(forms.ModelForm):
             "end_date": forms.DateInput(attrs={"type": "date"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, can_manage_members=True, **kwargs):
         super().__init__(*args, **kwargs)
+
+        if can_manage_members:
+            self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].help_text = (
+                "These members are additional to the members inherited from the project."
+            )
+        else:
+            self.fields.pop("members")
 
         self.recording_type_queryset = recording_type_choices_for_instance(
             self.instance

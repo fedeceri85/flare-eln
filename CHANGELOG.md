@@ -1,4 +1,9 @@
 04/12/2026
+- Added administrator, lab manager, researcher, and read-only workspace roles, with separate AI and Lines & Crossings specialist capabilities.
+- Added collaborative project and experiment memberships. Effective members can modify all recordings in an experiment, while immutable creator/owner fields remain attribution rather than edit boundaries.
+- Added administrator user-access management for accounts, roles, capabilities, activation, and password resets, with audit events for access changes.
+- Lines and crossings are now visible to every authenticated user and editable only by lab managers, administrators, and researchers granted the catalogue capability.
+- Replaced procedure performer free text in normal workflows with authenticated-user attribution while retaining legacy values for old records.
 - Added an append-only audit ledger for scientifically relevant records, retaining who made each change, when it occurred, its source, and the previous and new values.
 - Added visible animal history, with one clear table per animal covering animal changes, procedure creation and cancellation, and linked recording activity.
 - Added recording history for web and spreadsheet-import creation, edits, linked-animal changes, attachment additions/removals, and deletion. Attachment history stores metadata without duplicating files.

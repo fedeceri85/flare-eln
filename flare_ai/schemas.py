@@ -221,7 +221,7 @@ class ProjectSearchInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: SearchText | None = Field(default=None, description="Partial project name, ignoring case.")
-    lab_member: SearchText | None = Field(default=None, description="Partial lab member name.")
+    member: SearchText | None = Field(default=None, description="Partial project member username.")
     description: SearchText | None = Field(default=None, description="Literal text in the project description.")
     active: bool | None = Field(default=None, description="Whether the project is active.")
     is_service: bool | None = Field(default=None, description="Set true to find the lab-wide service project.")

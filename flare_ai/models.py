@@ -18,6 +18,10 @@ class AIProviderSettings(models.Model):
     class Meta:
         verbose_name = "AI Provider Settings"
         verbose_name_plural = "AI Provider Settings"
+        permissions = [
+            ("use_assistant", "Can use the AI assistant"),
+            ("configure_assistant", "Can configure the AI assistant"),
+        ]
 
     def __str__(self):
         return "AI Provider Settings"

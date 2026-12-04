@@ -16,6 +16,7 @@ from django.http import JsonResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from ..access import can_manage_lines_crossings
 from ..forms import (
     BulkMouseLineCreateForm,
     CrossingCreateForm,
@@ -215,7 +216,7 @@ def catalogue_letter(name):
 
 
 def lines_crossings_page(request):
-    can_manage_catalogue = request.user.is_staff
+    can_manage_catalogue = can_manage_lines_crossings(request.user)
     if not can_manage_catalogue and request.method != "GET":
         raise PermissionDenied
     species = selected_species_from_request(request)
@@ -381,9 +382,6 @@ def lines_crossings_page(request):
 
 
 def line_lookup(request):
-    if not request.user.is_staff:
-        raise PermissionDenied
-
     species_id = request.GET.get("species")
     query = (request.GET.get("q") or "").strip()
     lines = MouseLine.objects.filter(active=True)

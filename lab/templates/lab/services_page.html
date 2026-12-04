@@ -8,6 +8,7 @@
 {% endblock %}
 
 {% block content %}
+    {% if can_manage_members %}<div class="actions"><a class="button" href="{% url 'lab:edit_project_members' service_project.pk %}">Manage members</a></div>{% endif %}
 
     {% if cards %}
         {% include "lab/components/card_grid.html" with cards=cards %}

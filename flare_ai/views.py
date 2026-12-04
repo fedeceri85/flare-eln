@@ -250,7 +250,7 @@ def reset_chat(request):
 @login_required(login_url="lab:login")
 def ai_settings(request):
     """Staff-only page to configure the AI assistant provider connection."""
-    if not request.user.is_staff:
+    if not (request.user.is_superuser or request.user.has_perm("lab.role_administrator")):
         raise PermissionDenied
     instance = AIProviderSettings.singleton()
     if request.method == "POST":

@@ -563,6 +563,7 @@ def commit_import(draft_id, owner, experiment, approvals):
             raise ValidationError([f"Animal {mouse.pk}, {field}: {', '.join(messages)}" for field, messages in form.errors.items()])
         procedure = form.save(commit=False)
         procedure.mouse = mouse
+        procedure.performed_by = owner
         procedure.save()
         procedure_history.created(procedure)
         procedure_ids.append(procedure.pk)

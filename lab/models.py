@@ -745,6 +745,14 @@ class Procedure(models.Model):
 
     date = models.DateField(null=True, blank=True)
     lab_member = models.CharField(max_length=100, blank=True)
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="performed_procedures",
+        verbose_name="Performed by",
+    )
 
     mouse = models.ForeignKey(
         Mouse,
@@ -791,6 +799,19 @@ class Project(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     lab_member = models.CharField(max_length=100, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="created_projects",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="projects",
+    )
 
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
@@ -804,6 +825,11 @@ class Project(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def member_names(self):
+        names = [member.get_full_name() or member.get_username() for member in self.members.all()]
+        return ", ".join(sorted(names, key=str.casefold))
+
 
 class Experiment(models.Model):
     experiment_id = models.AutoField(primary_key=True)
@@ -811,6 +837,19 @@ class Experiment(models.Model):
     project = models.ForeignKey(
         Project,
         on_delete=models.PROTECT,
+        related_name="experiments",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="created_experiments",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
         related_name="experiments",
     )
 
@@ -1074,11 +1113,9 @@ class Recording(models.Model):
         return ", ".join(mouse_ids)
 
     def can_be_modified_by(self, user):
-        return bool(
-            user
-            and user.is_authenticated
-            and (user.is_staff or self.owner_id == user.id)
-        )
+        from .access import can_modify_experiment
+
+        return can_modify_experiment(user, self.experiment)
 
     def clean(self):
         super().clean()
@@ -1370,6 +1407,14 @@ class WorkspaceSettings(models.Model):
     class Meta:
         verbose_name = "Workspace Settings"
         verbose_name_plural = "Workspace Settings"
+        permissions = [
+            ("role_read_only", "Has the Read-only role"),
+            ("role_researcher", "Has the Researcher role"),
+            ("role_lab_manager", "Has the Lab Manager role"),
+            ("role_administrator", "Has the Administrator role"),
+            ("manage_user_access", "Can manage FLARE user access"),
+            ("manage_lines_crossings", "Can manage lines and crossings"),
+        ]
 
     def __str__(self):
         return "Workspace Settings"

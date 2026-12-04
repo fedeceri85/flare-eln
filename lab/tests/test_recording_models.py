@@ -5,7 +5,7 @@ from django.test import override_settings
 from django.urls import reverse
 from ..forms.recordings import RecordingForm
 from ..models import Experiment, Mouse, Project, Protocol, Recording, RecordingField, RecordingType
-from ._support import AuthenticatedTestCase, create_recording
+from ._support import AuthenticatedTestCase, create_recording, grant_role
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
@@ -22,7 +22,9 @@ class RecordingModelTests(AuthenticatedTestCase):
         )
         self.project = Project.objects.create(
             name="Auditory project",
+            created_by=self.user,
         )
+        self.project.members.add(self.user)
         self.imaging_type = RecordingType.objects.get(slug="imaging")
         self.abr_type = RecordingType.objects.get(slug="abr")
         self.experiment = Experiment.objects.create(
@@ -193,7 +195,7 @@ class RecordingModelTests(AuthenticatedTestCase):
 
                 self.assertIn("data_paths", context.exception.message_dict)
 
-    def test_recording_can_be_modified_by_owner_or_staff(self):
+    def test_recording_modification_follows_experiment_membership_and_manager_role(self):
         User = get_user_model()
         owner = User.objects.create_user(
             username="recording-owner",
@@ -217,6 +219,8 @@ class RecordingModelTests(AuthenticatedTestCase):
             data_paths=["/data/imaging/owned-session"],
             values={"sequence_number": 1},
         )
+        self.experiment.members.add(owner)
+        grant_role(staff_user, "lab_manager")
 
         self.assertTrue(recording.can_be_modified_by(owner))
         self.assertTrue(recording.can_be_modified_by(staff_user))

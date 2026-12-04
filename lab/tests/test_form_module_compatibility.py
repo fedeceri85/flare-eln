@@ -41,12 +41,12 @@ class FormModuleCompatibilityTests(SimpleTestCase):
     def test_declared_fields_keep_their_existing_order(self):
         expected = {
             "HomeOfficeReturnForm": ["licence_reference", "start_date", "end_date", "output_mode"],
-            "ProjectForm": ["name", "lab_member", "description", "start_date", "end_date", "active"],
-            "ExperimentForm": ["name", "description", "start_date", "end_date", "archived", "recording_type_query"],
+            "ProjectForm": ["name", "description", "start_date", "end_date", "active", "members"],
+            "ExperimentForm": ["name", "description", "start_date", "end_date", "archived", "members", "recording_type_query"],
             "RecordingForm": ["mice", "recording_date", "data_paths", "notes"],
             "MouseEditForm": ["date_of_birth", "marking_type", "tattoo", "breeding_pair", "crossing_definition", "sex", "colour", "status", "protocol_start_date", "cull_date", "protocol", "severity", "notes"],
             "LitterCreateForm": ["marking_type", "no_id_available", "mouse_id_prefix", "mouse_numbers", "breeding_pair", "colour", "date_of_birth", "crossing_definition", "status", "protocol", "protocol_start_date", "cull_date", "severity", "notes", "procedure_drafts"],
-            "BaseProcedureForm": ["procedure_type", "date", "lab_member", "notes"],
+            "BaseProcedureForm": ["procedure_type", "date", "performed_by", "lab_member", "notes"],
         }
         for name, names in expected.items():
             with self.subTest(form=name):

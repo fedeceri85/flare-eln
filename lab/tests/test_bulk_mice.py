@@ -51,6 +51,7 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
             name="Services",
             is_service=True,
         )
+        self.services_project.members.add(self.user)
         self.genotyping_experiment = Experiment.objects.get(
             project=self.services_project,
             name="Genotyping",

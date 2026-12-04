@@ -17,6 +17,7 @@ from ..models import (
     Procedure, ProcedureType, Recording, RecordingField, RecordingType, Species, SpreadsheetImportDraft, resolve_crossing,
 )
 from .test_navigation import Markup
+from ._support import grant_capability
 from ..spreadsheet_import.engine import animal_groups, build_review, commit_import, draft_table, initial_resolution
 from ..spreadsheet_import.forms import AnimalsForm, GeneticsForm, MappingForm, SetupForm
 from ..spreadsheet_import.mapping import crossing_candidates, crossing_suggestion, new_definition, parse_date, validate_definition
@@ -67,6 +68,7 @@ class SpreadsheetImportTests(TestCase):
 
     def test_add_crossing_link_on_genetics_step_shown_only_to_staff(self):
         staff = get_user_model().objects.create_user(username="import-staff", is_staff=True)
+        grant_capability(staff, "lab.manage_lines_crossings")
         self.client.force_login(staff)
         response = self.client.get(self.url(self.draft(owner=staff)), {"step": "genetics"})
         self.assertContains(response, "add-crossing-link")
@@ -75,7 +77,7 @@ class SpreadsheetImportTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url(self.draft()), {"step": "genetics"})
         self.assertNotContains(response, "add-crossing-link")
-        self.assertContains(response, "Ask an administrator to add your line before proceeding.")
+        self.assertContains(response, "Ask a line/crossing manager to add your line before proceeding.")
 
     def test_colour_import_creates_animals_and_requires_approval_for_existing(self):
         for heading in ("Colour", "Color", "Coat colour", "Coat color"):

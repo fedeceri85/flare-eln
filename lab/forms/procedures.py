@@ -2,6 +2,7 @@
 
 from django import forms
 
+from ..access import eligible_collaborators
 from ..models import Procedure, ProcedureType
 from .common import HTML_DATE_FORMAT
 
@@ -12,6 +13,7 @@ class BaseProcedureForm(forms.ModelForm):
         fields = [
             "procedure_type",
             "date",
+            "performed_by",
             "lab_member",
             "notes",
         ]
@@ -24,15 +26,20 @@ class BaseProcedureForm(forms.ModelForm):
                 format=HTML_DATE_FORMAT,
                 attrs={"type": "date"},
             ),
+            "lab_member": forms.HiddenInput(),
         }
 
     def __init__(self, *args, **kwargs):
         self.mouse = kwargs.pop("mouse", None)
+        actor = kwargs.pop("actor", None)
         super().__init__(*args, **kwargs)
 
         self.fields["procedure_type"].queryset = (
             ProcedureType.objects.all().order_by("name")
         )
+        self.fields["performed_by"].queryset = eligible_collaborators()
+        if not self.instance.pk and actor is not None:
+            self.fields["performed_by"].initial = actor
 
 
 class ProcedureCreateForm(BaseProcedureForm):
@@ -113,7 +120,7 @@ def validate_procedure_drafts(drafts):
             raise forms.ValidationError(f"Procedure {index}: invalid procedure details.")
         procedure_form = BulkProcedureCreateForm({
             f"new_procedure-{name}": draft.get(name, "")
-            for name in ("procedure_type", "date", "lab_member", "notes")
+            for name in ("procedure_type", "date", "performed_by", "lab_member", "notes")
         })
         if not procedure_form.is_valid():
             errors = "; ".join(
@@ -135,8 +142,11 @@ class ExistingProcedureBulkForm(forms.Form):
     procedure_type = forms.ModelChoiceField(queryset=ProcedureType.objects.all(), required=False)
     update_date = forms.BooleanField(required=False, label="Update date")
     date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format=HTML_DATE_FORMAT))
-    update_lab_member = forms.BooleanField(required=False, label="Update lab member")
-    lab_member = forms.CharField(required=False, max_length=100)
+    update_performed_by = forms.BooleanField(required=False, label="Update performer")
+    performed_by = forms.ModelChoiceField(queryset=eligible_collaborators(), required=False)
+    # Accepted for old drafts and imports, but no longer shown in the editor.
+    update_lab_member = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    lab_member = forms.CharField(required=False, max_length=100, widget=forms.HiddenInput)
     update_notes = forms.BooleanField(required=False, label="Update notes")
     notes = forms.CharField(required=False, label="Notes", widget=forms.Textarea(attrs={"rows": 2}))
     cancellation_reason = forms.CharField(
@@ -144,7 +154,7 @@ class ExistingProcedureBulkForm(forms.Form):
         label="Cancellation reason",
         widget=forms.Textarea(attrs={"rows": 2}),
     )
-    editable_fields = ("procedure_type", "date", "lab_member", "notes")
+    editable_fields = ("procedure_type", "date", "performed_by", "notes")
 
     def __init__(self, *args, procedures, cancelling=False, **kwargs):
         self.cancelling = cancelling
@@ -167,7 +177,7 @@ class ExistingProcedureBulkForm(forms.Form):
                 self.add_error("cancellation_reason", "Explain why these procedure records are being cancelled.")
             data["cancellation_reason"] = reason
             return data
-        if not any(data.get(f"update_{name}") for name in self.editable_fields):
+        if not any(data.get(f"update_{name}") for name in (*self.editable_fields, "lab_member")):
             raise forms.ValidationError("Choose at least one field to update.")
         if data.get("update_procedure_type") and not data.get("procedure_type"):
             self.add_error("procedure_type", "Select a valid procedure type.")
@@ -178,5 +188,8 @@ class ExistingProcedureBulkForm(forms.Form):
         for name in self.editable_fields:
             if self.cleaned_data.get(f"update_{name}"):
                 value = self.cleaned_data[name]
-                result["procedure_type_id" if name == "procedure_type" else name] = value.pk if name == "procedure_type" else value
+                target = f"{name}_id" if name in {"procedure_type", "performed_by"} else name
+                result[target] = value.pk if name in {"procedure_type", "performed_by"} and value else None if name == "performed_by" else value
+        if self.cleaned_data.get("update_lab_member"):
+            result["lab_member"] = self.cleaned_data.get("lab_member", "")
         return result

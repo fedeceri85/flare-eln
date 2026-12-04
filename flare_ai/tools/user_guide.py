@@ -14,10 +14,12 @@ GuideTopic = Literal[
     "procedures",
     "projects",
     "recordings",
+    "history",
     "files_and_images",
     "spreadsheet_import",
     "reports",
     "sharing",
+    "user_roles",
     "settings",
     "flare_ai_guide",
     "all",
@@ -32,7 +34,8 @@ def user_guide(topic: GuideTopic = "overview") -> dict:
     FLARE-ELN is species-generic; use animals unless a specific species is known.
     Use for website help, field meanings, Animal ID versus local identifier,
     adding/editing animals, genotypes, parents, procedures, projects, recordings,
-    files/images, spreadsheet imports, reports, sharing and settings.
+    files/images, history, spreadsheet imports, reports, sharing, user roles
+    and settings.
     For received codes, share links, or the Enter code button, use topic='sharing'.
     For technical information about how the Flare-AI assistant work, use  topic='flare_ai_guide'.
     This returns documentation, not live laboratory records, and saves nothing.
