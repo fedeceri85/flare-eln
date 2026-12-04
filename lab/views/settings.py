@@ -10,8 +10,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from ..forms.import_templates import ImportTemplateNameForm
-from ..forms.settings import GenotypeCategoryForm, RecordingFieldForm, RecordingTypeForm, VisualisationSettingsForm
-from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, WorkspaceSettings
+from ..forms.settings import (
+    GenotypeCategoryForm,
+    RecordingFieldForm,
+    RecordingTypeForm,
+    UserAppearanceForm,
+    VisualisationSettingsForm,
+)
+from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, UserAppearance, WorkspaceSettings
 from ..access import can_manage_lab_settings, can_manage_users, can_manage_workspace_settings, is_researcher
 
 
@@ -43,7 +49,11 @@ def researcher_required(view):
 
 
 def settings_page(request):
-    cards = []
+    cards = [{
+        "title": "User settings",
+        "description": "Change your display colour or password.",
+        "url": reverse("lab:user_settings"),
+    }]
     if is_researcher(request.user):
         cards.extend([
             {
@@ -77,6 +87,23 @@ def settings_page(request):
             "url": reverse("lab:users_page"),
         })
     return render(request, "lab/settings.html", {"cards": cards})
+
+
+def user_settings(request):
+    appearance, _created = UserAppearance.objects.get_or_create(user=request.user)
+    form = UserAppearanceForm(
+        request.POST if request.method == "POST" else None,
+        instance=appearance,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        request.user._state.fields_cache.pop("appearance", None)
+        messages.success(request, "Your display colour was updated.")
+        return redirect("lab:user_settings")
+    return render(request, "lab/user_settings.html", {
+        "form": form,
+        "parent_url": reverse("lab:settings_page"),
+    })
 
 
 @administrator_required

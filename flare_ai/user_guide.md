@@ -33,7 +33,9 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Lines & Crossings](/lines-crossings/) is the genetic catalogue. All signed-in
   users can browse; lab managers, administrators and researchers with its
   additional capability can manage it.
-- [Settings](/settings/) shows the configuration areas allowed by your role.
+- [Settings](/settings/) shows personal User settings and the configuration
+  areas allowed by your role. User settings lets you change your attribution-tag
+  colour and account password.
 
 On lists, enter filters and press **Apply filters**; **Clear filters** resets
 them. Some lists first require **Show filters**; **Hide filters** collapses the

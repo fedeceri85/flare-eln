@@ -25,7 +25,7 @@ PAGE_TITLES = {
     "add_experiment": "Add experiment", "edit_experiment": "Edit experiment",
     "add_recording": "Add recording", "edit_recording": "Edit recording",
     "import_recordings": "Import from spreadsheet", "import_recordings_draft": "Import from spreadsheet",
-    "maintenance": "Maintenance", "settings_page": "Settings", "import_templates": "Import templates",
+    "maintenance": "Maintenance", "settings_page": "Settings", "user_settings": "User settings", "import_templates": "Import templates",
     "recording_images": "Recording images", "recording_history": "Recording history",
     "rename_import_template": "Rename import template", "delete_import_template": "Delete import template",
     "genotype_categories": "Genotype categories", "add_genotype_category": "Add genotype category", "edit_genotype_category": "Edit genotype category",
@@ -125,7 +125,8 @@ def build_navigation(context):
     if name == "home":
         section = "home"
     elif name in {
-        "maintenance", "settings_page", "import_templates", "rename_import_template", "delete_import_template",
+        "maintenance", "settings_page", "user_settings", "password_change", "password_change_done",
+        "import_templates", "rename_import_template", "delete_import_template",
         "genotype_categories", "add_genotype_category", "edit_genotype_category",
         "recording_types", "add_recording_type", "edit_recording_type", "delete_recording_type", "add_recording_field", "edit_recording_field",
         "ai_settings", "users_page", "add_user_access", "edit_user_access",
@@ -160,7 +161,11 @@ def build_navigation(context):
         links = []
     elif section == "settings":
         crumb("Settings", reverse("lab:settings_page"))
-        if name in {"genotype_categories", "add_genotype_category", "edit_genotype_category"}:
+        if name in {"user_settings", "password_change", "password_change_done"}:
+            crumb("User settings", reverse("lab:user_settings"))
+            if name != "user_settings":
+                crumb(title)
+        elif name in {"genotype_categories", "add_genotype_category", "edit_genotype_category"}:
             crumb("Genotype categories", reverse("lab:genotype_categories"))
             if name != "genotype_categories":
                 crumb(title)

@@ -34,7 +34,6 @@
             <div class="account-actions">
                 <span class="account-name">{{ request.user|display_name }}</span>
                 <a class="account-link open-code-link" href="{% url 'lab:open_share_code' %}" data-open-code>Enter code</a>
-                <a class="account-link" href="{% url 'lab:password_change' %}">Password</a>
                 {% if request.user.is_superuser %}
                     <a class="account-link" href="{% url 'admin:index' %}">Admin</a>
                 {% endif %}

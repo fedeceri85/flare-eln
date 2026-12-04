@@ -7,6 +7,7 @@ READ_ONLY_POST_ALLOWLIST = {
     "login",
     "logout",
     "password_change",
+    "user_settings",
     "animal_report",
     "recording_report",
     "create_animal_share",

@@ -5,7 +5,7 @@ from .views.maintenance import maintenance
 from .views import sharing as sharing_views
 from .views.animal_reports import animal_report
 from .views.recording_reports import recording_report
-from django.urls import path, register_converter
+from django.urls import path, register_converter, reverse_lazy
 
 from . import converters, views
 
@@ -33,6 +33,7 @@ urlpatterns = [
     path("projects/<int:project_pk>/experiments/<int:experiment_pk>/recordings/<int:recording_pk>/images/", protected(views.recording_images), name="recording_images"),
     path("settings/maintenance/", protected(maintenance), name="maintenance"),
     path("settings/", protected(views.settings_page), name="settings_page"),
+    path("settings/user/", protected(views.user_settings), name="user_settings"),
     path("settings/genotype-categories/", protected(views.genotype_categories), name="genotype_categories"),
     path("settings/genotype-categories/new/", protected(views.edit_genotype_category), name="add_genotype_category"),
     path("settings/genotype-categories/<int:pk>/edit/", protected(views.edit_genotype_category), name="edit_genotype_category"),
@@ -66,7 +67,7 @@ urlpatterns = [
         "password/change/",
         protected(auth_views.PasswordChangeView.as_view(
             template_name="lab/password_change.html",
-            success_url="/password/change/done/",
+            success_url=reverse_lazy("lab:password_change_done"),
         )),
         name="password_change",
     ),

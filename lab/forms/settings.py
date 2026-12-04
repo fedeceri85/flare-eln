@@ -1,7 +1,23 @@
-"""Administrator forms for recording schemas and genotype vocabulary."""
+"""Personal and workspace settings forms."""
 from django import forms
 
-from ..models import GenotypeCategory, RecordingField, RecordingType, WorkspaceSettings
+from ..models import (
+    GenotypeCategory,
+    RecordingField,
+    RecordingType,
+    UserAppearance,
+    WorkspaceSettings,
+)
+
+
+class UserAppearanceForm(forms.ModelForm):
+    class Meta:
+        model = UserAppearance
+        fields = ["colour"]
+        widgets = {"colour": forms.TextInput(attrs={"type": "color"})}
+        help_texts = {
+            "colour": "Used behind your name and initials in attribution tags.",
+        }
 
 
 class GenotypeCategoryForm(forms.ModelForm):
