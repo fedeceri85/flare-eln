@@ -48,12 +48,9 @@ def researcher_required(view):
     return wrapped
 
 
+@researcher_required
 def settings_page(request):
-    cards = [{
-        "title": "User settings",
-        "description": "Change your display colour or password.",
-        "url": reverse("lab:user_settings"),
-    }]
+    cards = []
     if is_researcher(request.user):
         cards.extend([
             {

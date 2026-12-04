@@ -55,8 +55,8 @@ MOUSE_TABLE_COLUMN_SPECS = [
         "key": "added_by",
         "label": "Added by",
         "sort": "added_by__username",
-        "format": "user_tag",
-        "cell_class": "compact-text-cell",
+        "format": "procedure_user_tag",
+        "cell_class": "initials-cell",
     },
     {
         "key": "date_of_birth",
@@ -663,7 +663,7 @@ def build_table_page_size_control(query_params, current_page_size):
 
 
 def build_home_cards(user=None):
-    from .access import can_manage_lines_crossings
+    from .access import can_manage_lines_crossings, is_researcher
 
     cards = [
         {
@@ -702,11 +702,12 @@ def build_home_cards(user=None):
                 "url": reverse("lab:lines_crossings_page"),
             }
         )
-        cards.append({
-            "title": "Settings",
-            "description": "Manage spreadsheet import templates and workspace settings.",
-            "url": reverse("lab:settings_page"),
-        })
+        if is_researcher(user):
+            cards.append({
+                "title": "Settings",
+                "description": "Manage spreadsheet import templates and workspace settings.",
+                "url": reverse("lab:settings_page"),
+            })
 
     return cards
 
@@ -1793,6 +1794,9 @@ def format_value(value, value_format=None):
 
     if value_format == "user_tag":
         return user_tag_html(value)
+
+    if value_format == "procedure_user_tag":
+        return procedure_user_tag_html(value)
 
     if value_format == "user_tags":
         users = value.all() if hasattr(value, "all") else value
