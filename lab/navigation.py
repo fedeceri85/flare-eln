@@ -130,7 +130,7 @@ def build_navigation(context):
     if name == "home":
         section = "home"
     elif name in {
-        "maintenance", "settings_page", "user_settings", "password_change", "password_change_done",
+        "maintenance", "settings_page",
         "import_templates", "rename_import_template", "delete_import_template",
         "genotype_categories", "add_genotype_category", "edit_genotype_category",
         "recording_types", "add_recording_type", "edit_recording_type", "delete_recording_type", "add_recording_field", "edit_recording_field",
@@ -138,6 +138,8 @@ def build_navigation(context):
         *PROJECT_LICENCE_ROUTES,
     }:
         section = "settings"
+    elif name in {"user_settings", "password_change", "password_change_done"}:
+        section = "account"
     elif name == "lines_crossings_page":
         section = "genetics"
     elif name == "reports_page":
@@ -152,7 +154,7 @@ def build_navigation(context):
         section = "mice"
 
     links = [
-        {"label": label, "url": reverse(f"lab:{view}"), "active": key == section}
+        {"key": key, "label": label, "url": reverse(f"lab:{view}"), "active": key == section}
         for key, label, view in SECTIONS
         if key != "mice"
     ]
@@ -165,13 +167,13 @@ def build_navigation(context):
     if name == "login":
         breadcrumbs = [{"label": "Log in", "url": ""}]
         links = []
+    elif section == "account":
+        crumb("User settings", reverse("lab:user_settings"))
+        if name != "user_settings":
+            crumb(title)
     elif section == "settings":
         crumb("Settings", reverse("lab:settings_page"))
-        if name in {"user_settings", "password_change", "password_change_done"}:
-            crumb("User settings", reverse("lab:user_settings"))
-            if name != "user_settings":
-                crumb(title)
-        elif name in {"genotype_categories", "add_genotype_category", "edit_genotype_category"}:
+        if name in {"genotype_categories", "add_genotype_category", "edit_genotype_category"}:
             crumb("Genotype categories", reverse("lab:genotype_categories"))
             if name != "genotype_categories":
                 crumb(title)

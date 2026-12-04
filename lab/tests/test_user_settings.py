@@ -22,13 +22,15 @@ class UserSettingsTests(TestCase):
         self.user_settings_url = reverse("lab:user_settings")
         self.password_url = reverse("lab:password_change")
 
-    def test_every_user_sees_personal_settings_card_and_password_moves_from_header(self):
-        settings_page = self.client.get(self.settings_url)
-        self.assertContains(settings_page, self.user_settings_url)
-        self.assertContains(settings_page, "User settings")
-
+    def test_header_name_links_to_personal_settings_and_settings_page_has_no_card(self):
         home = self.client.get(reverse("lab:home"))
+        self.assertContains(home, f'class="account-name" href="{self.user_settings_url}"')
+        self.assertContains(home, "user-tag--custom")
         self.assertNotContains(home, f'href="{self.password_url}"')
+
+        # The test user is read-only: Settings is hidden from the nav and closed.
+        self.assertNotContains(home, f'href="{self.settings_url}"')
+        self.assertEqual(self.client.get(self.settings_url).status_code, 403)
 
         personal = self.client.get(self.user_settings_url)
         self.assertEqual(personal.status_code, 200)

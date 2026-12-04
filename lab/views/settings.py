@@ -18,7 +18,7 @@ from ..forms.settings import (
     VisualisationSettingsForm,
 )
 from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, UserAppearance, WorkspaceSettings
-from ..access import can_manage_lab_settings, can_manage_project_licences, can_manage_users, can_manage_workspace_settings, is_researcher
+from ..access import can_manage_lab_settings, can_manage_project_licences, can_manage_users, can_manage_workspace_settings, has_full_user_admin, is_researcher
 
 
 def administrator_required(view):
@@ -48,12 +48,9 @@ def researcher_required(view):
     return wrapped
 
 
+@researcher_required
 def settings_page(request):
-    cards = [{
-        "title": "User settings",
-        "description": "Change your display colour or password.",
-        "url": reverse("lab:user_settings"),
-    }]
+    cards = []
     if is_researcher(request.user):
         cards.extend([
             {
@@ -85,7 +82,11 @@ def settings_page(request):
     if can_manage_users(request.user):
         cards.append({
             "title": "User access",
-            "description": "Create accounts and assign roles and capabilities.",
+            "description": (
+                "Create accounts and assign roles and capabilities."
+                if has_full_user_admin(request.user) else
+                "Create and edit Researcher and Read-only accounts."
+            ),
             "url": reverse("lab:users_page"),
         })
     return render(request, "lab/settings.html", {"cards": cards})

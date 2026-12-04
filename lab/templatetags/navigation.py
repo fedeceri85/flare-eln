@@ -1,6 +1,7 @@
 from django import template
 from django.conf import settings
 
+from lab.access import is_researcher
 from lab.navigation import build_navigation, contextual_url
 
 register = template.Library()
@@ -19,3 +20,11 @@ def page_navigation(context):
 @register.simple_tag
 def record_link(url, request):
     return contextual_url(url, request)
+
+
+@register.filter
+def nav_link_visible(link, user):
+    """Every Settings card needs Researcher or above; read-only users reach
+    their own settings from their name in the header instead. Checked here,
+    not in build_navigation, so building navigation stays query-free."""
+    return link.get("key") != "settings" or is_researcher(user)

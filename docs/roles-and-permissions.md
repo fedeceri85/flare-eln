@@ -14,7 +14,7 @@ The application now uses central role and capability checks:
 - Project and experiment membership controls collaborative modification, while creator fields retain attribution.
 - Recording ownership is attribution rather than an edit boundary for effective experiment members.
 - `is_staff` is reserved for Django administration and does not grant laboratory privileges.
-- Administrators manage ordinary accounts, roles and specialist capabilities through the User access page.
+- Administrators manage ordinary accounts, roles and specialist capabilities through the User access page. Lab managers use the same page with a restricted scope (see [Lab manager](#lab-manager)).
 - Existing installations are mapped to the new roles and memberships by the data migration.
 
 ## Access-control concepts
@@ -61,6 +61,7 @@ Lab managers can:
 - Modify lines and crossings without joining an additional capability group.
 - Manage genotype categories.
 - Run workspace family maintenance and apply its proposed parent links.
+- Use the User access page to create Researcher and Read-only accounts, and to edit, reset the password of, or deactivate those accounts, including their specialist capabilities. They can edit their own account details but not their own role or active status. They cannot assign the Lab Manager or Administrator role, or edit other lab managers, administrators, or superusers.
 
 ### Researcher
 
@@ -214,4 +215,4 @@ The group assignments are editable database configuration; the permission identi
 
 - Import templates and recording types will receive more fine-grained modification permissions later.
 
-Read-only users may generate exports and sharing links. Animal archival/restoration and procedure cancellation remain researcher actions. The User access page enforces one core role per ordinary account and allows administrators to assign the two current specialist capabilities.
+Read-only users may generate exports and sharing links. Animal archival/restoration and procedure cancellation remain researcher actions. The User access page enforces one core role per ordinary account and allows administrators and lab managers (within their scope) to assign the two current specialist capabilities. Nobody can change their own role or deactivate their own account.
