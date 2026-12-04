@@ -1,7 +1,8 @@
 {% extends 'lab/settings_base.html' %}
+{% block settings_width %}narrow{% endblock %}
 {% block title %}Project licence admin{% endblock %}
 {% block page_title %}Project licence admin{% endblock %}
 {% block page_subtitle %}<p>Manage the protocols, species and procedure types used under the project licence.</p>{% endblock %}
 {% block settings_content %}
-    {% include 'lab/components/card_grid.html' with cards=cards %}
+    {% include 'lab/components/settings_rows.html' with items=items only %}
 {% endblock %}

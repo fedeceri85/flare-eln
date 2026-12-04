@@ -1,5 +1,5 @@
 {% extends 'lab/settings_base.html' %}
-{% block main_class %}container {% if show_recording_fields %}container-fluid{% else %}container-narrow{% endif %}{% endblock %}
+{% block settings_width %}{% if show_recording_fields %}fluid{% else %}narrow{% endif %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 {% block page_subtitle %}{% if recording_type %}<p>{{ recording_type.name }}</p>{% endif %}{% endblock %}

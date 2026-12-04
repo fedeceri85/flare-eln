@@ -74,12 +74,12 @@ def _require(user, record=None):
 
 def project_licence_admin(request):
     _require(request.user)
-    cards = [
+    items = [
         {"title": config["title"], "description": config["description"],
          "url": reverse("lab:licence_table", args=[kind])}
         for kind, config in LICENCE_TABLES.items()
     ]
-    return render(request, "lab/project_licence_admin.html", {"cards": cards})
+    return render(request, "lab/project_licence_admin.html", {"items": items})
 
 
 def _cell(record, attribute):

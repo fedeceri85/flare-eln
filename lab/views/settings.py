@@ -1,7 +1,6 @@
 """Shared application settings and spreadsheet template metadata management."""
 from functools import wraps
 
-from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
@@ -18,7 +17,8 @@ from ..forms.settings import (
     VisualisationSettingsForm,
 )
 from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, UserAppearance, WorkspaceSettings
-from ..access import can_manage_lab_settings, can_manage_project_licences, can_manage_users, can_manage_workspace_settings, has_full_user_admin, is_researcher
+from ..access import can_manage_lab_settings, can_manage_workspace_settings, is_researcher
+from ..settings_menu import settings_sections
 
 
 def administrator_required(view):
@@ -50,46 +50,7 @@ def researcher_required(view):
 
 @researcher_required
 def settings_page(request):
-    cards = []
-    if is_researcher(request.user):
-        cards.extend([
-            {
-                "title": "Import templates",
-                "description": "Rename or delete spreadsheet column templates for each experiment type.",
-                "url": reverse("lab:import_templates"),
-            },
-            {
-                "title": "Recording types",
-                "description": "Manage experiment types and their recording fields.",
-                "url": reverse("lab:recording_types"),
-            },
-        ])
-    if can_manage_lab_settings(request.user):
-        cards.extend([
-            {"title": "Genotype categories", "description": "Manage genotype labels, ordering and availability.", "url": reverse("lab:genotype_categories")},
-            {"title": "Maintenance", "description": "Find matching animal records and link recorded parent IDs across the workspace.", "url": reverse("lab:maintenance")},
-        ])
-    if can_manage_project_licences(request.user):
-        cards.append({"title": "Project licence admin", "description": "Manage protocols, species and procedure types.", "url": reverse("lab:project_licence_admin")})
-    if can_manage_workspace_settings(request.user):
-        cards.append({"title": "Visualisation", "description": "Control how animals are grouped in Procedure tables.", "url": reverse("lab:visualisation_settings")})
-        if getattr(settings, "FLARE_AI_ENABLED", False):
-            cards.append({
-                "title": "AI Assistant",
-                "description": "Configure the AI assistant connection.",
-                "url": reverse("flare_ai:ai_settings"),
-            })
-    if can_manage_users(request.user):
-        cards.append({
-            "title": "User access",
-            "description": (
-                "Create accounts and assign roles and capabilities."
-                if has_full_user_admin(request.user) else
-                "Create and edit Researcher and Read-only accounts."
-            ),
-            "url": reverse("lab:users_page"),
-        })
-    return render(request, "lab/settings.html", {"cards": cards})
+    return render(request, "lab/settings.html", {"sections": settings_sections(request.user)})
 
 
 def user_settings(request):

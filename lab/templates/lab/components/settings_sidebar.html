@@ -1,0 +1,20 @@
+{% url 'lab:settings_page' as overview_url %}
+<nav class="settings-sidebar" aria-label="Settings" data-settings-sidebar>
+    <div class="settings-sidebar-panel">
+        <a class="settings-nav-link settings-nav-overview" href="{{ overview_url }}"{% if overview_current %} aria-current="page"{% endif %}>Overview</a>
+        {% for group in groups %}
+            <div class="settings-nav-group">
+                {% if group.url %}
+                    <a class="settings-nav-heading" href="{{ group.url }}"{% if group.current %} aria-current="page"{% endif %}>{{ group.title }}</a>
+                {% else %}
+                    <p class="settings-nav-heading">{{ group.title }}</p>
+                {% endif %}
+                <ul>
+                    {% for item in group.items %}
+                        <li><a class="settings-nav-link" href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endfor %}
+    </div>
+</nav>

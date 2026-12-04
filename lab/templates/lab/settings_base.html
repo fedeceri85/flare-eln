@@ -1,6 +1,8 @@
-{% extends 'lab/base.html' %}
-{% block main_class %}container container-fluid{% endblock %}
+{% extends 'lab/base.html' %}{% load settings_menu %}
+{# Settings pages share a left sidebar. Pages set their content width with settings_width: wide (default), narrow or fluid. #}
+{% block main_class %}container container-wide settings-shell settings-shell--{% block settings_width %}wide{% endblock %}{% endblock %}
 {% block content %}
+    {% block settings_sidebar %}{% settings_sidebar %}{% endblock %}
     <div class="settings-page record-list-page">
         {% block settings_content %}{% endblock %}
     </div>
