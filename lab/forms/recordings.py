@@ -17,7 +17,7 @@ from ..models import (
     RecordingField,
     RecordingType,
 )
-from .common import HTML_DATE_FORMAT, normalize_choice_values
+from .common import HTML_DATE_FORMAT, html_date_input, normalize_choice_values
 from ..user_display import user_display_name, user_initials
 
 
@@ -390,7 +390,7 @@ class RecordingForm(forms.Form):
 
         if recording_field.data_type == RecordingField.DATE:
             return forms.DateField(
-                widget=forms.DateInput(attrs={"type": "date"}),
+                widget=html_date_input(),
                 **common_kwargs,
             )
 

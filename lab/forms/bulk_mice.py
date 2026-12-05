@@ -15,6 +15,7 @@ from ..models import (
     MAX_SEVERITY_CHOICES,
     genotype_category_choices,
 )
+from .common import html_date_input
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import validate_procedure_drafts
 from ..utils import generate_mouse_id
@@ -103,7 +104,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     protocol_start_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Protocol start date",
     )
 
@@ -113,7 +114,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     cull_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Cull date",
     )
 
@@ -149,7 +150,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     date_of_birth = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Date of birth",
     )
 

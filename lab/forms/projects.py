@@ -6,6 +6,7 @@ from django.db.models import Q
 from ..access import eligible_collaborators
 from ..models import Experiment, Project
 from ..user_display import UserMultipleChoiceField, use_user_picker
+from .common import html_date_input
 from .project_ownership import ProjectOwnershipMixin
 from .recordings import recording_type_choices_for_instance
 
@@ -23,8 +24,8 @@ class ProjectForm(ProjectOwnershipMixin, forms.ModelForm):
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "start_date": html_date_input(),
+            "end_date": html_date_input(),
         }
 
     def __init__(self, *args, can_manage_members=True, actor=None, **kwargs):
@@ -88,8 +89,8 @@ class ExperimentForm(forms.ModelForm):
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "start_date": html_date_input(),
+            "end_date": html_date_input(),
         }
 
     def __init__(self, *args, can_manage_members=True, **kwargs):

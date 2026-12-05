@@ -5,6 +5,7 @@ from django import forms
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
+from ..forms.common import html_date_input
 from ..forms.recordings import RecordingForm
 from ..models import (
     ANIMAL_ID_MIN_LENGTH,
@@ -240,7 +241,7 @@ class AnimalsForm(forms.Form):
             fields = {
                 "mode": forms.ChoiceField(choices=choices, label="Action", widget=forms.Select(attrs={"data-import-animal-action": ""})),
                 "mouse_id": forms.CharField(required=False, label="Animal ID (unique)", max_length=100, widget=forms.TextInput(attrs={"data-import-animal-search": reverse("lab:mouse_lookup"), "autocomplete": "off"})),
-                "date_of_birth": forms.DateField(required=False, label="Birth date override", widget=forms.DateInput(attrs={"type": "date"})),
+                "date_of_birth": forms.DateField(required=False, label="Birth date override", widget=html_date_input()),
                 "tattoo": forms.CharField(required=False, max_length=100, label="Local identifier override (tattoo, ear clip)"),
                 "colour": forms.CharField(required=False, max_length=100, label="Colour override"),
                 "breeding_pair": forms.CharField(required=False, max_length=100, label="Breeding pair override"),

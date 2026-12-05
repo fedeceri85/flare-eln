@@ -21,6 +21,7 @@ from .genetics import (
     configure_genotype_modes,
     uses_shared_genotype,
 )
+from .common import html_date_input
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import BulkProcedureCreateForm, validate_procedure_drafts
 
@@ -72,7 +73,7 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
 
     date_of_birth = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Date of birth",
         help_text="Required when No ID available is checked.",
     )
@@ -96,12 +97,12 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
     )
     protocol_start_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Protocol start date",
     )
     cull_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Cull date",
     )
     severity = forms.ChoiceField(
