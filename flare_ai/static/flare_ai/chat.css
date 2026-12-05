@@ -1,7 +1,16 @@
+/* The launcher floats over the bottom-right corner. Reserve that much space at
+   the end of every page so the last content (such as table pagination) can
+   always be scrolled clear of it. */
+:root { --flare-ai-launcher-clearance: 72px; }
+
+body:has(.flare-ai-launcher) > main {
+    padding-bottom: max(48px, var(--flare-ai-launcher-clearance));
+}
+
 .flare-ai-launcher {
     position: fixed;
     right: 24px;
-    bottom: 5px;
+    bottom: 16px;
     z-index: 70;
     display: inline-flex;
     align-items: center;
