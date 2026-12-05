@@ -200,6 +200,11 @@ button.button {
     vertical-align: top;
 }
 
+/* Row content sits on one line across columns, however tall the row. */
+.data-table td {
+    vertical-align: middle;
+}
+
 .data-table th {
     position: sticky;
     top: 0;
