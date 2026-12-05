@@ -1,4 +1,5 @@
 05/12/2026
+- Animal summaries now open in a popup over the page you are on instead of a separate page: click an Animal ID, tick animals and press **View selected**, or press **Summary**/**View all** in a recording's Animals column. Close it with **Close**, Esc or by clicking outside it, or press **Open full page** for the standalone summary. Ctrl/Cmd-click still opens the summary in a new tab. Editing from the popup opens the full editor, and saving or cancelling returns you to the page you were on with the summary reopened.
 - Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
 - Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
 - Fixed: editing a recording or project no longer erases saved dates.

@@ -1994,3 +1994,12 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .procedure-cancel-group .help-text { margin: 0; color: var(--muted); font-size: 12px; }
 .user-picker.is-disabled .user-picker-chip { opacity: .55; }
 
+
+/* Animal summary popup: the summary page framed in a dialog over the current page. */
+.summary-popup { box-sizing: border-box; display: none; flex-direction: column; width: min(1480px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 20px 70px #17395c33; }
+.summary-popup[open] { display: flex; }
+.summary-popup::backdrop { background: #13293d88; }
+.summary-popup-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.summary-popup-frame { flex: 1; width: 100%; border: 0; background: var(--canvas); }
+.embedded-page { --header-height: 0px; }
+.embedded-page .container { max-width: none; padding: 14px 24px 32px; }

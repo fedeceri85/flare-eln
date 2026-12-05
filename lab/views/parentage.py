@@ -3,6 +3,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.db.models import F, Q
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
 from ..family import build_family_sections, build_parent_groups, offspring_groups
@@ -24,6 +25,7 @@ def render_combined(request, mice, return_url):
     })
 
 
+@xframe_options_sameorigin
 @require_safe
 def view_selected_mice_all(request):
     try:
@@ -33,6 +35,7 @@ def view_selected_mice_all(request):
     return render_combined(request, mice, safe_return_url(request, reverse("lab:mice_page")))
 
 
+@xframe_options_sameorigin
 @require_safe
 def animal_relatives(request, mouse_pk):
     mouse = get_object_or_404(Mouse.all_objects, pk=mouse_pk)

@@ -181,6 +181,16 @@ summary**. For several animals, tick rows in Animals → **Edit selected**, or
 Procedures → **View selected** → **Edit animals**. A summary also offers
 **Share animal(s)** and **Generate report**.
 
+Summaries open in a popup over the current page, so the list and its filters
+stay where they were. This includes a recording's **Summary**/**View all**
+link in the Recordings table. Close it with **Close**, Esc or by clicking outside it;
+**Open full page** shows the standalone summary, and Ctrl/Cmd-click on an
+Animal ID opens it in a new tab. Animal IDs inside the popup (parents,
+offspring, genotype rows) open in the same popup. **Edit animals**, procedure
+**Edit** links and **Generate report** open full pages; saving or cancelling
+an edit returns to the page you were on with the summary popup reopened.
+Deleting animals returns without reopening it.
+
 The summary has **Animal details**, **Genotype details** for multiple animals,
 **Parents and offspring**, **Procedures**, and **Experimental records**. Expand
 differing summary values to see individual details. Multiple-animal summaries

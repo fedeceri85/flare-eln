@@ -13,6 +13,13 @@ def app_version():
 
 
 @register.simple_tag(takes_context=True)
+def is_embedded_page(context):
+    """Pages opened inside the animal summary popup drop the app chrome."""
+    request = context.get("request")
+    return bool(request and request.GET.get("embed") == "1")
+
+
+@register.simple_tag(takes_context=True)
 def page_navigation(context):
     return build_navigation(context)
 
