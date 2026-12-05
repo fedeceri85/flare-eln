@@ -1,8 +1,10 @@
 /*
- * Opens animal summaries in a dialog over the current page instead of
- * navigating away. The summary is framed with ?embed=1, which hides the app
- * chrome and sends every other link to the top window. Modified clicks
- * (new tab, new window) keep their normal behaviour.
+ * Opens animal summaries and the Edit recording form in a dialog over the
+ * current page instead of navigating away. The page is framed with ?embed=1,
+ * which hides the app chrome; summaries send every other link to the top
+ * window, while the edit form posts inside the frame and, once saved, hands
+ * the destination back to the page underneath. Modified clicks (new tab, new
+ * window) keep their normal behaviour.
  */
 (function () {
     const RESERVED_MOUSE_PATHS = new Set([
@@ -17,12 +19,17 @@
         return Boolean(match && !RESERVED_MOUSE_PATHS.has(match[1]));
     }
 
-    function summaryLink(target, origin) {
+    function isRecordingEditPath(pathname) {
+        return /^\/projects\/\d+\/experiments\/\d+\/recordings\/\d+\/edit\/$/.test(pathname);
+    }
+
+    function summaryLink(target, origin, {includeEdits = false} = {}) {
         const link = target && target.closest && target.closest('a[href]');
         if (!link || link.hasAttribute('download') || link.dataset.summaryPopup === 'off') return null;
         if (link.target && !['_self', '_top', ''].includes(link.target)) return null;
         const url = new URL(link.getAttribute('href'), origin + '/');
-        if (url.origin !== origin || !isSummaryPath(url.pathname)) return null;
+        if (url.origin !== origin) return null;
+        if (!isSummaryPath(url.pathname) && !(includeEdits && isRecordingEditPath(url.pathname))) return null;
         // The View selected button only becomes a summary link once rows are ticked.
         if (url.pathname.endsWith('/view-selected/') && !url.searchParams.has('selected_mouse')) return null;
         return url;
@@ -72,21 +79,38 @@
     function buildDialog(doc) {
         const dialog = doc.createElement('dialog');
         dialog.className = 'summary-popup';
-        dialog.setAttribute('aria-label', 'Animal summary');
         dialog.innerHTML = [
             '<div class="summary-popup-bar">',
             '  <a class="button" data-summary-popup-full href="#" data-summary-popup="off">Open full page</a>',
-            '  <button type="button" class="button" data-summary-popup-close aria-label="Close animal summary">Close</button>',
+            '  <button type="button" class="button" data-summary-popup-close>Close</button>',
             '</div>',
-            '<iframe class="summary-popup-frame" title="Animal summary" data-summary-popup-frame></iframe>',
+            '<iframe class="summary-popup-frame" data-summary-popup-frame></iframe>',
         ].join('');
         doc.body.appendChild(dialog);
         const frame = dialog.querySelector('[data-summary-popup-frame]');
         const fullLink = dialog.querySelector('[data-summary-popup-full]');
-        dialog.querySelector('[data-summary-popup-close]').addEventListener('click', () => dialog.close());
-        // Clicking the dimmed backdrop (the dialog element itself) closes it.
-        dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-        dialog.addEventListener('close', () => { frame.src = 'about:blank'; });
+        const closeButton = dialog.querySelector('[data-summary-popup-close]');
+        let dirty = false;
+        const isEditing = () => dialog.classList.contains('summary-popup-form');
+        // Closing an edit with unsaved changes asks first; summaries close straight away.
+        function requestClose() {
+            if (isEditing() && dirty && !doc.defaultView.confirm('Discard your unsaved changes to this recording?')) return;
+            dialog.close();
+        }
+        dialog.requestPopupClose = requestClose;
+        closeButton.addEventListener('click', requestClose);
+        dialog.addEventListener('cancel', event => { event.preventDefault(); requestClose(); });
+        // Clicking the dimmed backdrop closes a summary, but never an edit form.
+        dialog.addEventListener('click', event => { if (event.target === dialog && !isEditing()) dialog.close(); });
+        dialog.addEventListener('close', () => { frame.src = 'about:blank'; dirty = false; });
+        function configure(url) {
+            const label = isRecordingEditPath(url.pathname) ? 'Edit recording' : 'Animal summary';
+            dialog.classList.toggle('summary-popup-form', label === 'Edit recording');
+            dialog.setAttribute('aria-label', label);
+            frame.title = label;
+            closeButton.setAttribute('aria-label', 'Close ' + label.toLowerCase());
+            dirty = false;
+        }
         // Tab switches only replace the frame's history entry, so read its location on use.
         fullLink.addEventListener('click', () => {
             try {
@@ -101,21 +125,30 @@
             // A summary that redirected elsewhere (missing animals, refused access)
             // lands on a normal page: show that page in the window instead.
             const body = frame.contentDocument && frame.contentDocument.body;
+            // A saved edit: show its destination, with the success message, in the window.
+            if (body && body.hasAttribute('data-popup-done')) {
+                doc.defaultView.location.assign(body.dataset.nextUrl || doc.defaultView.location.href);
+                return;
+            }
             if (body && !body.hasAttribute('data-embedded-page')) {
                 doc.defaultView.location.assign(location.href);
                 return;
             }
             // Follow tab switches and in-frame navigation so the full-page link stays accurate.
             fullLink.href = fullPageUrl(new URL(location.href));
+            dirty = false;
+            const markDirty = () => { dirty = true; };
+            frame.contentDocument.addEventListener('input', markDirty);
+            frame.contentDocument.addEventListener('change', markDirty);
         });
-        return {dialog, frame, fullLink};
+        return {dialog, frame, fullLink, configure};
     }
 
     function initTopPage(doc, win) {
         let popup = null;
         doc.addEventListener('click', event => {
             if (!isPlainClick(event)) return;
-            const url = summaryLink(event.target, win.location.origin);
+            const url = summaryLink(event.target, win.location.origin, {includeEdits: true});
             if (!url) return;
             event.preventDefault();
             open(url);
@@ -123,6 +156,7 @@
 
         function open(url) {
             popup = popup || buildDialog(doc);
+            popup.configure(url);
             const here = withoutParam(new URL(win.location.href), REOPEN_PARAM);
             popup.frame.src = embeddedUrl(url, here);
             popup.fullLink.href = fullPageUrl(url);
@@ -140,6 +174,20 @@
     }
 
     function initEmbeddedPage(doc, win) {
+        const parentDialog = win.parent !== win && win.frameElement && win.frameElement.closest('dialog');
+        const closePopup = () => parentDialog.requestPopupClose ? parentDialog.requestPopupClose() : parentDialog.close();
+        // Cancel (or any link back to the page underneath) just closes the popup.
+        doc.addEventListener('click', event => {
+            if (!parentDialog || !isPlainClick(event)) return;
+            const link = event.target.closest && event.target.closest('a[href]');
+            if (!link) return;
+            const url = new URL(link.getAttribute('href'), win.location.href);
+            const parent = new URL(win.parent.location.href);
+            if (url.origin === parent.origin && url.pathname === parent.pathname && url.search === parent.search) {
+                event.preventDefault();
+                closePopup();
+            }
+        });
         // Animal links inside the popup (family members, individual rows) stay in the popup.
         doc.addEventListener('click', event => {
             if (!isPlainClick(event)) return;
@@ -169,14 +217,11 @@
             return replaceState(state, title, url);
         };
         doc.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && win.parent !== win && !doc.querySelector('dialog[open]')) {
-                const parentDialog = win.frameElement && win.frameElement.closest('dialog');
-                if (parentDialog) parentDialog.close();
-            }
+            if (event.key === 'Escape' && parentDialog && !doc.querySelector('dialog[open]')) closePopup();
         });
     }
 
-    const api = {isSummaryPath, summaryLink, embeddedUrl, fullPageUrl, reopeningReturnUrl};
+    const api = {isSummaryPath, isRecordingEditPath, summaryLink, embeddedUrl, fullPageUrl, reopeningReturnUrl};
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
         return;

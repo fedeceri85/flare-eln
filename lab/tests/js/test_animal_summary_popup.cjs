@@ -61,3 +61,12 @@ test('links leaving the popup return to the page underneath with the popup reope
     assert.equal(reopeningReturnUrl('/mice/report/?selected_mouse=A', origin, '/mice/'), null);
     assert.equal(reopeningReturnUrl('/x/?return_url=%2Fmice%2F', origin, '/mice/'), null);
 });
+
+test('the recording Edit link opens in the popup only from the page underneath', () => {
+    const {isRecordingEditPath, summaryLink: popupLink} = require('../../static/lab/animal_summary_popup.js');
+    assert.ok(isRecordingEditPath('/projects/1/experiments/2/recordings/3/edit/'));
+    assert.equal(isRecordingEditPath('/settings/recording-types/3/edit/'), false);
+    const edit = '/projects/1/experiments/2/recordings/3/edit/?return_url=%2Fprojects%2F1%2Fexperiments%2F2%2Frecordings%2F';
+    assert.equal(popupLink(link(edit), origin), null);
+    assert.equal(popupLink(link(edit), origin, {includeEdits: true}).pathname, '/projects/1/experiments/2/recordings/3/edit/');
+});

@@ -47,6 +47,7 @@ from .common import (
     experiment_for_project_or_404,
     experiment_recordings_url,
     experiments_page_url,
+    popup_aware_redirect,
     order_mice_page_queryset,
     recording_mice_query_value,
     safe_return_url,
@@ -767,6 +768,7 @@ def add_recording(request, project_pk, experiment_pk):
 
 
 
+@xframe_options_sameorigin
 def edit_recording(request, project_pk, experiment_pk, recording_pk):
     project, experiment = experiment_for_project_or_404(
         project_pk,
@@ -817,7 +819,7 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
                 request,
                 f"Recording {recording.pk} was updated successfully.",
             )
-            return redirect(return_url)
+            return popup_aware_redirect(request, return_url)
     else:
         form = RecordingForm(
             experiment=experiment,

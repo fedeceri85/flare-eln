@@ -117,3 +117,49 @@ class AnimalSummaryPopupTests(AuthenticatedTestCase):
         self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
         self.assertContains(response, "data-embedded-page")
         self.assertNotContains(response, "data-app-header")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class RecordingEditPopupTests(AuthenticatedTestCase):
+    def setUp(self):
+        protocol = Protocol.objects.create(protocol_number=84, licence_reference="POPREC", name="Popup recording protocol")
+        self.mouse = Mouse.objects.create(mouse_id="Popup-rec", protocol=protocol)
+        kind = RecordingType.objects.create(name="Popup assay", slug="popup-assay")
+        project = Project.objects.create(name="Popup recording project")
+        experiment = Experiment.objects.create(project=project, name="Popup recording experiment", recording_type=kind)
+        self.recording = create_recording(
+            experiment=experiment, recording_type=kind, owner=self.user, recording_date=date(2026, 3, 4), mice=[self.mouse],
+        )
+        self.edit_url = reverse("lab:edit_recording", args=[project.pk, experiment.pk, self.recording.pk])
+        self.list_url = reverse("lab:recordings_page", args=[project.pk, experiment.pk]) + "?page=2"
+
+    def data(self, **overrides):
+        return {"recording_date": "2026-12-01", "mice": self.mouse.pk, "data_paths": "", "notes": "Popup note", "return_url": self.list_url, **overrides}
+
+    def test_embedded_edit_form_posts_inside_the_frame(self):
+        response = self.client.get(self.edit_url, {"embed": "1", "return_url": self.list_url})
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+        self.assertContains(response, '<base target="_self">')
+        self.assertContains(response, "data-embedded-page")
+        self.assertNotContains(response, "data-app-header")
+
+    def test_saving_in_the_popup_hands_the_destination_to_the_page_underneath(self):
+        response = self.client.post(f"{self.edit_url}?embed=1", self.data())
+        self.assertEqual(response.status_code, 200)
+        markup = Markup(response.content.decode())
+        self.assertEqual(markup.find("body")[0].attrs["data-next-url"], self.list_url)
+        self.assertNotContains(response, "was updated successfully")
+        self.recording.refresh_from_db()
+        self.assertEqual(self.recording.notes, "Popup note")
+        # The success message is still waiting for the page underneath.
+        self.assertContains(self.client.get(self.list_url), f"Recording {self.recording.pk} was updated successfully.")
+
+    def test_invalid_popup_edit_stays_in_the_frame(self):
+        response = self.client.post(f"{self.edit_url}?embed=1", self.data(recording_date=""))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-embedded-page")
+        self.assertNotContains(response, "data-popup-done")
+
+    def test_full_page_edit_still_redirects(self):
+        response = self.client.post(self.edit_url, self.data())
+        self.assertRedirects(response, self.list_url, fetch_redirect_response=False)

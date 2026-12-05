@@ -9,7 +9,7 @@ from urllib.parse import (
 
 from django.db.models import F, Prefetch, Q, prefetch_related_objects
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -44,6 +44,15 @@ def safe_return_url(request, fallback_url):
         return return_url
 
     return fallback_url
+
+
+def popup_aware_redirect(request, url):
+    """Redirect after a successful save. Inside the popup (``?embed=1``), hand the
+    destination to the page underneath instead, which navigates to it and shows
+    the flash messages there."""
+    if request.GET.get("embed") == "1":
+        return render(request, "lab/popup_done.html", {"next_url": url})
+    return redirect(url)
 
 
 def url_with_query_params(url, **params):

@@ -16,7 +16,7 @@
     <script src="{% static 'lab/sticky_table_headers.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/user_picker.js' %}?v=user-picker-2" defer></script>
     {% if request.user.is_authenticated %}<script src="{% static 'lab/animal_summary_popup.js' %}?v=summary-popup-1" defer></script>{% endif %}
-    {% if embedded %}<base target="_top">{% endif %}
+    {% if embedded %}<base target="{% block embedded_link_target %}_top{% endblock %}">{% endif %}
 </head>
 <body class="{% if not request.user.is_authenticated %}login-page{% endif %}{% if embedded %} embedded-page{% endif %}"{% if embedded %} data-embedded-page{% endif %}>
 {% if not embedded %}

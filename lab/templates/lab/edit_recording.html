@@ -4,6 +4,8 @@
 {% block title %}Edit recording {{ recording.pk }}{% endblock %}
 {% block page_title %}Edit recording{% endblock %}
 {% block main_class %}container container-narrow{% endblock %}
+{# In the popup the form posts inside the frame; the save closes the popup. #}
+{% block embedded_link_target %}_self{% endblock %}
 
 {% block page_subtitle %}
     <p>

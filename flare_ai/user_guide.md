@@ -432,8 +432,12 @@ least one animal; each must have a crossing, and all must share one crossing.
 The genotyping crossing is inferred. Use separate records for different
 crossings. Linking animals does not copy them or create genotype snapshots.
 
-The table's **Edit** action appears when you may modify the experiment. Edit
-fields or the animal selection → **Save changes**. Effective experiment
+The table's **Edit** action appears when you may modify the experiment. It
+opens the Edit recording form in a popup over the table. Edit fields or the
+animal selection → **Save changes**, which closes the popup and refreshes the
+table; errors stay in the popup. **Cancel**, **Close** or Esc close it (asking
+first if there are unsaved changes); clicking outside does not. **Add animals**
+continues on full pages and returns to the full Edit recording page. Effective experiment
 members can modify any recording in it; the recording owner remains creator
 attribution, not an edit boundary. Lab managers and administrators can modify
 all recordings. The Edit page also shows the recording's **History** at the
