@@ -925,7 +925,10 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .primary-nav a.active { color: var(--blue); border-bottom-color: var(--blue); background: #f7faff; }
 .account-actions { margin-left: auto; gap: 12px; flex-wrap: nowrap; flex-shrink: 0; }
 .account-name { display: inline-flex; max-width: 160px; text-decoration: none; border-radius: 999px; }
-.account-name .user-tag { margin: 0; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+.account-name .user-tag:has(.user-tag-subtitle) { padding: 3px 12px; border-radius: 14px; line-height: 1.2; text-align: center; }
+.user-tag-name, .user-tag-subtitle { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.user-tag-subtitle { font-size: 9px; font-weight: 600; letter-spacing: .05em; opacity: .75; text-transform: uppercase; }
+.account-name .user-tag { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
 .account-name:hover .user-tag, .account-name:focus-visible .user-tag { filter: brightness(0.95); text-decoration: underline; }
 .account-link { appearance: none; border: 0; padding: 5px 0; background: none; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .account-link:hover { color: var(--blue); text-decoration: underline; }

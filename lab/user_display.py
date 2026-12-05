@@ -76,11 +76,17 @@ def tag_border_colour(background, foreground):
     return "#" + "".join(f"{value:02x}" for value in mixed)
 
 
-def user_tag_html(user=None, fallback="", label=None, title=None):
-    """Render a compact, accessible attribution tag."""
+def user_tag_html(user=None, fallback="", label=None, title=None, subtitle=None):
+    """Render a compact, accessible attribution tag. A subtitle (such as the
+    user's role) is shown on a second line inside the tag."""
     if not user:
         return format_html('<span class="user-tag user-tag--neutral">{}</span>', fallback or "—")
     name = label or user_display_name(user)
+    if subtitle:
+        name = format_html(
+            '<span class="user-tag-name">{}</span><span class="user-tag-subtitle">{}</span>',
+            name, subtitle,
+        )
     background = user_colour(user)
     foreground = tag_text_colour(background)
     return format_html(

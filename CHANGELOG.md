@@ -1,4 +1,5 @@
 05/12/2026
+- The header now shows your role (Read-only, Researcher, Lab Manager or Administrator) below your name inside the name tag at the top right.
 - Procedures table: procedure cells no longer show a checkmark. Each shows who performed the latest procedure ("Done" if nobody was recorded) and "N procedures" when there are several. Clicking a cell opens the animal's Procedures tab.
 - An animal whose severity experienced exceeds its protocol's maximum is now flagged once, in the Severity column ("Exceeds protocol max (…)"), instead of turning every procedure checkmark red.
 - Table cells are now vertically centred, so content in tall rows (for example with long notes) lines up across columns.
