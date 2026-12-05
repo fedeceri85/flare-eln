@@ -418,11 +418,34 @@ class ProcedurePageLicenceTests(AuthenticatedTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "2 procedures total")
+        self.assertContains(response, ">2 procedures<")
+        self.assertNotContains(response, "procedures total")
         self.assertContains(response, "NEW")
         self.assertNotContains(response, "EARLIER-MEMBER")
+        self.assertNotContains(response, "&#10003;")
+        # The cell opens the animal summary on its Procedures tab.
+        summary = reverse("lab:animal_summary", args=[self.mouse_a1.pk]) + "?mouse_editor_tab=procedures"
+        self.assertContains(response, 'class="procedure-link"')
+        self.assertContains(response, summary)
 
-    def test_protocol_page_marks_procedure_checkmarks_when_severity_exceeded(self):
+    def test_procedure_without_performer_shows_done(self):
+        Procedure.objects.create(
+            mouse=self.mouse_a1,
+            procedure_type=self.procedure_type,
+            date=date(self.current_year, 7, 1),
+        )
+        response = self.client.get(
+            reverse(
+                "lab:procedure_page_licence_protocol",
+                kwargs={
+                    "licence_reference": self.licence_a,
+                    "protocol_number": self.protocol_a1.protocol_number,
+                },
+            )
+        )
+        self.assertContains(response, '<div class="procedure-detail">Done</div>', html=True)
+
+    def test_protocol_page_flags_exceeded_severity_once_in_severity_column(self):
         self.protocol_a1.max_severity = "Mild"
         self.protocol_a1.save(update_fields=["max_severity"])
         exceeded_mouse = Mouse.objects.create(
@@ -449,7 +472,8 @@ class ProcedurePageLicenceTests(AuthenticatedTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, exceeded_mouse.mouse_id)
-        self.assertContains(response, "checkmark checkmark-danger")
+        self.assertContains(response, "Exceeds protocol max (Mild)", count=1)
+        self.assertNotContains(response, "checkmark")
 
     def test_page_actions_use_licence_scoped_urls(self):
         response = self.client.get(

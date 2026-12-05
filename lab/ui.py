@@ -114,6 +114,7 @@ MOUSE_TABLE_COLUMN_SPECS = [
         "label": "Severity",
         "sort": "severity",
         "cell_class": "severity-cell",
+        "format": "severity_status",
     },
     {
         "key": "notes",
@@ -775,16 +776,21 @@ def build_procedure_matrix_table(
             ],
         ]
 
+        procedures_url = (
+            reverse("lab:animal_summary", args=[mouse.pk])
+            + "?" + urlencode({"mouse_editor_tab": "procedures"})
+        )
         for procedure_type in procedure_types:
-            cells.append(
-                {
-                    "value": format_procedure_status(
-                        procedures_by_type.get(procedure_type.pk),
-                        severity_exceeded=mouse.severity_exceeded,
-                    ),
-                    "class": "procedure-cell",
-                }
-            )
+            procedures = procedures_by_type.get(procedure_type.pk)
+            cell = {
+                "value": format_procedure_status(procedures),
+                "class": "procedure-cell",
+            }
+            if procedures:
+                # Opens the animal summary on its Procedures tab.
+                cell["url"] = procedures_url
+                cell["link_class"] = "procedure-link"
+            cells.append(cell)
 
         row = {"cells": cells}
         if dob_index is not None and mouse.date_of_birth in dob_index:
@@ -1504,6 +1510,8 @@ def build_cell(obj, spec, *, genotype_labels=None):
         value = format_recording_crossing(obj)
     elif spec.get("format") == "recording_genotype":
         value = format_recording_genotype(obj, genotype_labels=genotype_labels)
+    elif spec.get("format") == "severity_status":
+        value = format_severity_status(obj)
     else:
         value = format_value(resolve_attr(obj, spec["key"]), spec.get("format"))
     cell = {
@@ -1800,43 +1808,43 @@ def format_value(value, value_format=None):
     return value
 
 
-def format_procedure_status(procedures, severity_exceeded=False):
+def format_procedure_status(procedures):
+    """Who performed the latest procedure of a type, plus how many there are.
+    "Done" stands in when no performer was recorded."""
     procedures = list(procedures or [])
 
     if not procedures:
         return format_html('<span class="empty-mark">&mdash;</span>')
 
     procedure = latest_procedure(procedures)
-    procedure_count = len(procedures)
-    checkmark_class = (
-        "checkmark checkmark-danger"
-        if severity_exceeded
-        else "checkmark"
-    )
-    parts = [
-        format_html(
-            '<div class="{}">&#10003;</div>',
-            checkmark_class,
-        )
-    ]
-
-    if procedure_count > 1:
-        parts.append(
-            format_html(
-                '<div class="procedure-detail">{} procedures total</div>',
-                procedure_count,
-            )
-        )
-
     if procedure.performed_by_id or procedure.lab_member:
+        performer = procedure_user_tag_html(procedure.performed_by, procedure.lab_member)
+    else:
+        performer = "Done"
+    parts = [format_html('<div class="procedure-detail">{}</div>', performer)]
+
+    if len(procedures) > 1:
         parts.append(
             format_html(
-                '<div class="procedure-detail">{}</div>',
-                procedure_user_tag_html(procedure.performed_by, procedure.lab_member),
+                '<div class="procedure-detail">{} procedures</div>',
+                len(procedures),
             )
         )
 
     return format_html_join("", "{}", ((part,) for part in parts))
+
+
+def format_severity_status(mouse):
+    """Severity experienced, flagged once per animal when it exceeds the
+    protocol's maximum severity."""
+    severity = mouse.get_severity_display() or EMPTY_VALUE
+    if not mouse.severity_exceeded:
+        return severity
+    return format_html(
+        '{}<span class="severity-exceeded-badge">Exceeds protocol max ({})</span>',
+        severity,
+        mouse.protocol.get_max_severity_display(),
+    )
 
 
 def latest_procedure(procedures):

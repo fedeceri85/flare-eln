@@ -308,7 +308,11 @@ lab/templates/lab/components/parent_editor.html; lab/templates/lab/animal_summar
 ### Add and edit animal procedures
 
 Open [Procedures](/procedures/), choose the licence and protocol tabs, and find
-the animals. The matrix shows their procedures by type. **View all animals**
+the animals. The matrix shows their procedures by type: each cell shows who
+performed the latest procedure of that type ("Done" if nobody was recorded) and
+"N procedures" when there are several; click a cell to open the animal's
+Procedures tab. An animal whose severity experienced exceeds its protocol's
+maximum shows "Exceeds protocol max" in the Severity column. **View all animals**
 opens the ungrouped list. Tick animals → **View selected** → **Edit animals**,
 or open one Animal ID → **Edit animals**. Open **Procedures**.
 

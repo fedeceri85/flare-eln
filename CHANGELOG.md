@@ -1,4 +1,6 @@
 05/12/2026
+- Procedures table: procedure cells no longer show a checkmark. Each shows who performed the latest procedure ("Done" if nobody was recorded) and "N procedures" when there are several. Clicking a cell opens the animal's Procedures tab.
+- An animal whose severity experienced exceeds its protocol's maximum is now flagged once, in the Severity column ("Exceeds protocol max (…)"), instead of turning every procedure checkmark red.
 - Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
 - Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
 - Fixed: editing a recording or project no longer erases saved dates.
