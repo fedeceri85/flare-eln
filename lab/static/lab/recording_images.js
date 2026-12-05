@@ -37,8 +37,9 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-recording-gallery][data-gallery-tab]').forEach(link => {
             if (new URL(link.href, location.href).pathname !== new URL(url, location.href).pathname) return;
             const count = link.dataset.galleryTab === 'documents' ? documentRegisteredCount : registeredCount;
-            link.hidden = count === 0;
+            link.hidden = false;
             link.dataset.galleryCount = String(count);
+            link.dataset.galleryEmpty = String(count === 0);
             const label = link.dataset.galleryTab === 'documents' ? 'PDF documents' : 'Images';
             link.setAttribute('aria-label', label + ' (' + count + ')');
             const hiddenLabel = link.querySelector?.('[data-gallery-label]');

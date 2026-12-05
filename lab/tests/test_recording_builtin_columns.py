@@ -38,6 +38,7 @@ class RecordingBuiltinColumnTests(AuthenticatedTestCase):
                 labels = [column['label'] for column in table['columns'] if 'label' in column]
                 self.assertEqual('Recording Paths' in labels, not paths)
                 self.assertEqual('Notes' in labels, not notes)
+                self.assertIn('Added by', labels)
                 self.assertIn('Metric', labels)
                 self.assertEqual(len(table['rows'][0]['cells']), len(table['columns']))
                 summary = self.client.get(reverse('lab:animal_summary', args=[self.mouse.pk]))
@@ -55,6 +56,7 @@ class RecordingBuiltinColumnTests(AuthenticatedTestCase):
                 labels = type_columns(self.kind.display_plural_name)
                 self.assertEqual('Recording Paths' in labels, not paths)
                 self.assertEqual('Notes' in labels, not notes)
+                self.assertIn('Added by', labels)
                 other_labels = type_columns(self.other.display_plural_name)
                 self.assertIn('Recording Paths', other_labels); self.assertIn('Notes', other_labels)
                 self.recording.refresh_from_db()

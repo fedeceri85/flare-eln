@@ -1,7 +1,27 @@
-"""Administrator forms for recording schemas and genotype vocabulary."""
+"""Personal and workspace settings forms."""
 from django import forms
 
-from ..models import GenotypeCategory, RecordingField, RecordingType, WorkspaceSettings
+from ..models import (
+    GenotypeCategory,
+    Procedure,
+    ProcedureType,
+    Protocol,
+    RecordingField,
+    RecordingType,
+    Species,
+    UserAppearance,
+    WorkspaceSettings,
+)
+
+
+class UserAppearanceForm(forms.ModelForm):
+    class Meta:
+        model = UserAppearance
+        fields = ["colour"]
+        widgets = {"colour": forms.TextInput(attrs={"type": "color"})}
+        help_texts = {
+            "colour": "Used behind your name and initials in attribution tags.",
+        }
 
 
 class GenotypeCategoryForm(forms.ModelForm):
@@ -43,7 +63,7 @@ class RecordingFieldForm(forms.ModelForm):
         widgets = {"choices": forms.Textarea(attrs={"rows": 3}), "default_value": forms.Textarea(attrs={"rows": 2})}
         help_texts = {
             "choices": 'For choice fields, enter a JSON list, for example ["Low", "High"].',
-            "default_value": 'Optional JSON value, for example 0, false, or "text".',
+            "default_value": 'Optional JSON value, for example 0, false, or "text". User-or-text defaults should be text.',
             "active": "Uncheck to retire this field while keeping historical values.",
         }
 
@@ -81,3 +101,35 @@ class VisualisationSettingsForm(forms.Form):
         instance.separate_animals_by_dob = bool(self.cleaned_data.get("separate_animals_by_dob"))
         instance.save()
         return instance
+
+
+class ProtocolForm(forms.ModelForm):
+    class Meta:
+        model = Protocol
+        fields = ["licence_reference", "protocol_number", "name", "description", "max_severity", "allows_regulated_procedures"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_allows_regulated_procedures(self):
+        allows = self.cleaned_data["allows_regulated_procedures"]
+        # Same rule as moving animals: regulated procedures must stay valid.
+        if (
+            self.instance.pk and self.instance.allows_regulated_procedures and not allows
+            and Procedure.all_objects.filter(mouse__protocol=self.instance).exists()
+        ):
+            raise forms.ValidationError(
+                "Animals on this protocol have procedure records. Remove them before turning off regulated procedures."
+            )
+        return allows
+
+
+class SpeciesForm(forms.ModelForm):
+    class Meta:
+        model = Species
+        fields = ["name", "active"]
+
+
+class ProcedureTypeForm(forms.ModelForm):
+    class Meta:
+        model = ProcedureType
+        fields = ["name", "description"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}

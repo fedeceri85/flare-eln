@@ -1,7 +1,15 @@
 {% extends 'lab/settings_base.html' %}
+{% block settings_width %}narrow{% endblock %}
 {% block title %}Settings{% endblock %}
 {% block page_title %}Settings{% endblock %}
-{% block page_subtitle %}<p>Manage shared workspace settings.</p>{% endblock %}
+{% block page_subtitle %}<p>Manage the workspace settings available to your role. Your own colour and password are under your name in the top right.</p>{% endblock %}
 {% block settings_content %}
-    {% include 'lab/components/card_grid.html' with cards=cards %}
+    {% for group in sections %}
+        <section class="settings-group" aria-labelledby="settings-group-{{ forloop.counter }}">
+            <h2 class="settings-group-title" id="settings-group-{{ forloop.counter }}">
+                {% if group.url %}<a href="{{ group.url }}">{{ group.title }}</a>{% else %}{{ group.title }}{% endif %}
+            </h2>
+            {% include 'lab/components/settings_rows.html' with items=group.items only %}
+        </section>
+    {% endfor %}
 {% endblock %}

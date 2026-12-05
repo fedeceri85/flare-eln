@@ -155,11 +155,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(
-            response["Location"].startswith(
-                reverse("lab:edit_selected_mice_all")
-            )
-        )
+        self.assertEqual(response["Location"], self.return_url)
         self.assertFalse(Mouse.objects.filter(pk="MOUSE-ID-1").exists())
 
         renamed_mouse = Mouse.objects.get(pk="MOUSE-ID-RENAMED")
@@ -177,6 +173,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
     def test_rename_mouse_rejects_invalid_ids(self):
         cases = [
             ("", "", "required"),
+            ("AB", "AB", "too short"),
             ("MOUSE-ID-2", "MOUSE-ID-2", "duplicate"),
             ("NEW-MOUSE-ID", "", "missing confirmation"),
             ("X" * 101, "X" * 101, "too long"),
@@ -201,7 +198,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
 
         self.assertFalse(Mouse.objects.filter(pk="NEW-MOUSE-ID").exists())
 
-    def test_delete_mouse_removes_mouse_and_procedures_but_keeps_recordings(self):
+    def test_delete_mouse_archives_mouse_and_retains_procedures_and_recordings(self):
         procedure = Procedure.objects.create(
             mouse=self.mouse,
             procedure_type=self.procedure_type,
@@ -220,12 +217,13 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], self.return_url)
         self.assertFalse(Mouse.objects.filter(pk=self.mouse.pk).exists())
-        self.assertFalse(Procedure.objects.filter(pk=procedure.pk).exists())
+        self.assertTrue(Mouse.all_objects.filter(pk=self.mouse.pk, archived_at__isnull=False).exists())
+        self.assertTrue(Procedure.objects.filter(pk=procedure.pk).exists())
 
         imaging_recording.refresh_from_db()
         abr_recording.refresh_from_db()
-        self.assertEqual(imaging_recording.mice.count(), 0)
-        self.assertEqual(abr_recording.mice.count(), 0)
+        self.assertEqual(imaging_recording.mice(manager="all_objects").count(), 1)
+        self.assertEqual(abr_recording.mice(manager="all_objects").count(), 1)
 
     def test_delete_mouse_confirmation_warns_about_mouse_less_recordings(self):
         self.create_recordings(self.mouse)
@@ -237,7 +235,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(
             response,
-            "Associated recording links will be removed.",
+            "Associated recording links will be retained.",
         )
         self.assertContains(response, "Delete animal")
 
@@ -271,7 +269,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         self.assertContains(response, self.delete_selected_url)
         self.assertContains(response, "Delete selected")
 
-    def test_bulk_delete_removes_mice_and_clears_recording_mouse_links(self):
+    def test_bulk_delete_archives_mice_and_retains_related_records(self):
         first_procedure = Procedure.objects.create(
             mouse=self.mouse,
             procedure_type=self.procedure_type,
@@ -307,7 +305,7 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
         self.assertFalse(Mouse.objects.filter(pk=self.mouse.pk).exists())
         self.assertFalse(Mouse.objects.filter(pk=self.second_mouse.pk).exists())
         self.assertTrue(Mouse.objects.filter(pk=self.other_mouse.pk).exists())
-        self.assertFalse(
+        self.assertTrue(
             Procedure.objects.filter(
                 pk__in=[first_procedure.pk, second_procedure.pk],
             ).exists()
@@ -315,8 +313,12 @@ class MouseIdentityAndDeletionTests(AuthenticatedTestCase):
 
         imaging_recording.refresh_from_db()
         abr_recording.refresh_from_db()
-        self.assertEqual(imaging_recording.mice.count(), 0)
-        self.assertEqual(abr_recording.mice.count(), 0)
+        self.assertEqual(imaging_recording.mice(manager="all_objects").count(), 1)
+        self.assertEqual(abr_recording.mice(manager="all_objects").count(), 1)
+        self.assertEqual(
+            Mouse.all_objects.archived().filter(pk__in=[self.mouse.pk, self.second_mouse.pk]).count(),
+            2,
+        )
 
     def test_bulk_delete_rejects_selected_mouse_outside_protocol(self):
         response = self.client.post(

@@ -1,4 +1,4 @@
-{% load static navigation %}
+{% load static navigation user_display %}
 {% page_navigation as navigation %}
 {% app_version as version %}
 <!DOCTYPE html>
@@ -7,12 +7,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FLARE-ELN{% endblock %} · FLARE-ELN</title>
-    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=sticky-headers-3">
+    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=implied-permissions-1">
     {% if flare_ai_enabled %}<link rel="stylesheet" href="{% static 'flare_ai/chat.css' %}?v=6">{% endif %}
     <script src="{% static 'lab/app.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/table_text.js' %}?v=compact-table-text-1" defer></script>
     <script src="{% static 'lab/sharing.js' %}?v=share-codes-1" defer></script>
     <script src="{% static 'lab/sticky_table_headers.js' %}?v=sticky-headers-3" defer></script>
+    <script src="{% static 'lab/user_picker.js' %}?v=user-picker-2" defer></script>
 </head>
 <body{% if not request.user.is_authenticated %} class="login-page"{% endif %}>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -27,14 +28,14 @@
         </a>
         {% if request.user.is_authenticated %}
             <nav class="primary-nav" aria-label="Main navigation">
-                {% for link in navigation.links %}
+                {% for link in navigation.links %}{% if link|nav_link_visible:request.user %}
                     <a href="{{ link.url }}"{% if link.active %} class="active" aria-current="true"{% endif %}>{{ link.label }}</a>
-                {% endfor %}
+                {% endif %}{% endfor %}
             </nav>
             <div class="account-actions">
-                <span class="account-name">{{ request.user.get_username }}</span>
+                <a class="account-name" href="{% url 'lab:user_settings' %}" title="User settings">{% user_tag request.user %}</a>
                 <a class="account-link open-code-link" href="{% url 'lab:open_share_code' %}" data-open-code>Enter code</a>
-                {% if request.user.is_staff %}
+                {% if request.user.is_superuser %}
                     <a class="account-link" href="{% url 'admin:index' %}">Admin</a>
                 {% endif %}
                 <form class="inline-form" method="post" action="{% url 'lab:logout' %}">

@@ -126,8 +126,10 @@
     </section>
 
     <section class="bulk-section procedure-editor" id="mouse-panel-existing-procedures" data-mouse-tab-panel="procedures">
-        <h2 class="bulk-title">Existing procedures</h2>
-        {% include "lab/components/existing_procedure_editor.html" %}
+        <div class="procedure-block">
+            <h2 class="bulk-title">Existing procedures</h2>
+            {% include "lab/components/existing_procedure_editor.html" %}
+        </div>
     </section>
 
     <section id="mouse-panel-services" data-mouse-tab-panel="services">
@@ -145,8 +147,9 @@
     <script src="{% static 'lab/parentage.js' %}?v=litter-overrides-1"></script>
     <script src="{% static 'lab/shared_mouse_details.js' %}"></script>
     <script src="{% static 'lab/mouse_editor_tabs.js' %}?v=preserve-edit-tab-1"></script>
-    <script src="{% static 'lab/existing_procedures.js' %}?v=notes-cancel-1"></script>
-    <script src="{% static 'lab/litter_procedures.js' %}?v=pending-animal-procedures-2"></script>
+    <script src="{% static 'lab/mouse_id_generator.js' %}?v=self-created-id-2"></script>
+    <script src="{% static 'lab/existing_procedures.js' %}?v=bulk-two-plus-1"></script>
+    <script src="{% static 'lab/litter_procedures.js' %}?v=picker-initials-1"></script>
     <script src="{% static 'lab/new_animal_recording.js' %}"></script>
     <script src="{% static 'lab/animal_edit_continuation.js' %}?v=save-before-recording-1"></script>
     {% include "lab/components/crossing_selector_assets.html" %}

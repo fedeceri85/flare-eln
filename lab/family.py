@@ -9,9 +9,9 @@ from .models import Mouse
 from .parentage import ROLES, fingerprint
 
 
-def record_link(pk, return_url=""):
+def record_link(pk, return_url="", deleted=False):
     from .views.common import url_with_query_params
-    return {"id": pk, "url": url_with_query_params(reverse("lab:animal_summary", args=[pk]), return_url=return_url)}
+    return {"id": pk, "url": url_with_query_params(reverse("lab:animal_summary", args=[pk]), return_url=return_url), "deleted": deleted}
 
 
 def group_mice_by_parents(mice):
@@ -39,8 +39,10 @@ def parent_section(mouse, return_url=""):
     parents = []
     for role in ROLES:
         parent_id, text = getattr(mouse, f"{role}_id"), getattr(mouse, f"{role}_external_id")
+        parent = getattr(mouse, role) if parent_id else None
         parents.append({"role": role.title(), "id": parent_id or text, "linked": bool(parent_id),
             "url": record_link(parent_id, return_url)["url"] if parent_id else "",
+            "deleted": bool(parent and parent.archived_at),
             "recorded_id": text if parent_id and text != parent_id else ""})
     return {"mouse_id": mouse.pk, "parents": parents,
         "parents_url": url_with_query_params(reverse("lab:animal_relatives", args=[mouse.pk]), relation="parents", return_url=return_url, mouse_editor_tab="individual") if any(p["linked"] for p in parents) else ""}
@@ -59,7 +61,7 @@ def build_parent_groups(mice, return_url="", families=None):
             differs = len({record["value"] for record in records}) > 1
             parents.append({**parent, "recorded_ids": records if differs and parent["linked"] else [],
                             "recorded_id": "" if differs else parent["recorded_id"]})
-        groups.append({"key": group["key"], "members": [record_link(mouse.pk, return_url) for mouse in group["mice"]],
+        groups.append({"key": group["key"], "members": [record_link(mouse.pk, return_url, bool(mouse.archived_at)) for mouse in group["mice"]],
                        "count": len(group["mice"]), "parents": parents, "parents_url": family["parents_url"]})
     return groups
 
@@ -72,7 +74,7 @@ def offspring_groups(mouse_ids, return_url="", *, previews=True):
         return grouped
     for role in ROLES:
         other = "father" if role == "mother" else "mother"
-        base = Mouse.objects.filter(**{f"{role}_id__in": mouse_ids})
+        base = Mouse.all_objects.filter(**{f"{role}_id__in": mouse_ids})
         if role == "father":
             base = base.exclude(mother_id=F("father_id"))
         base = base.annotate(_parent=F(f"{role}_id"), _other=F(f"{other}_id"),
@@ -91,11 +93,11 @@ def offspring_groups(mouse_ids, return_url="", *, previews=True):
             by_identity[(pk, other_id, text)] = group
         if previews:
             rows = base.annotate(_rank=Window(expression=RowNumber(), partition_by=[F("_parent"), F("_other"), F("_text")],
-                order_by=[F("date_of_birth").asc(nulls_last=True), F("mouse_id").asc()])).filter(_rank__lte=5).order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id").values("_parent", "_other", "_text", "mouse_id", "date_of_birth")
+                order_by=[F("date_of_birth").asc(nulls_last=True), F("mouse_id").asc()])).filter(_rank__lte=5).order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id").values("_parent", "_other", "_text", "mouse_id", "date_of_birth", "archived_at")
             for row in rows:
                 group = by_identity[(row["_parent"], row["_other"], row["_text"])]
                 group.setdefault("sort_key", (row["date_of_birth"] is None, str(row["date_of_birth"] or ""), row["mouse_id"]))
-                group["preview"].append(record_link(row["mouse_id"], return_url))
+                group["preview"].append(record_link(row["mouse_id"], return_url, bool(row["archived_at"])))
     for groups in grouped.values():
         groups.sort(key=lambda g: g.get("sort_key", (True, "", g["key"])))
     return grouped

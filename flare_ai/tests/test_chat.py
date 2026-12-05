@@ -129,15 +129,33 @@ class ChatEndpointTests(TestCase):
         self.assertNotContains(response, "data-flare-ai-chat")
 
     @override_settings(FLARE_AI_GROUP_NAME="Missing AI group")
-    def test_missing_configured_group_fails_closed(self):
+    def test_renaming_configured_group_does_not_revoke_stable_permission(self):
         self.grant_access()
-        self.assertEqual(self.post_stream().status_code, 403)
+        self.assertEqual(self.post_stream().status_code, 200)
 
-    def test_superuser_without_group_membership_is_rejected(self):
+    def test_superuser_without_group_membership_is_allowed(self):
         superuser = get_user_model().objects.create_superuser(
             username="ai-superuser", password="test-password"
         )
         self.client.force_login(superuser)
+        with patch("flare_ai.views.get_agent", return_value=FakeAgent()):
+            self.assertEqual(self.post_stream().status_code, 200)
+
+    def test_lab_manager_without_group_membership_is_allowed(self):
+        from lab.tests._access_support import grant_role
+        manager = grant_role(
+            get_user_model().objects.create_user(username="ai-manager"), "lab_manager"
+        )
+        self.client.force_login(manager)
+        with patch("flare_ai.views.get_agent", return_value=FakeAgent()):
+            self.assertEqual(self.post_stream().status_code, 200)
+
+    def test_researcher_without_ai_capability_is_rejected(self):
+        from lab.tests._access_support import grant_role
+        researcher = grant_role(
+            get_user_model().objects.create_user(username="ai-researcher"), "researcher"
+        )
+        self.client.force_login(researcher)
         self.assertEqual(self.post_stream().status_code, 403)
 
     def test_streams_ndjson_and_saves_bounded_session_history(self):
@@ -406,7 +424,7 @@ class ChatEndpointTests(TestCase):
         self.assertContains(response, 'data-assistant-name="Lab Helper"')
         self.assertContains(response, "Ask Lab Helper")
         self.assertContains(response, "Message Lab Helper")
-        self.assertNotContains(response, "Marcott-E")
+        self.assertNotContains(response, "Ask FLARE-AI")
 
     # -- Request-scoped file attachments ---------------------------------
     def post_multipart(self, *, name="data.csv", content=b"a,b,c\n1,2,3", content_type="text/csv", **overrides):

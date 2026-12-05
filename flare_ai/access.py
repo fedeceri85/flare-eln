@@ -1,11 +1,6 @@
-from django.conf import settings
+from lab.access import can_use_ai
 
 
 def user_can_use_ai(user):
-    """Return whether an authenticated user belongs to the configured AI group."""
-    group_name = getattr(settings, "FLARE_AI_GROUP_NAME", "").strip()
-    return bool(
-        group_name
-        and user.is_authenticated
-        and user.groups.filter(name=group_name).exists()
-    )
+    """Return whether a user may use the assistant (role or AI capability)."""
+    return can_use_ai(user)

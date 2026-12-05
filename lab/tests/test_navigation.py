@@ -8,6 +8,7 @@ from django.urls import resolve, reverse
 
 from ..models import Experiment, Mouse, Procedure, ProcedureType, Project, Protocol, Recording, RecordingType
 from ..navigation import build_navigation
+from ._access_support import grant_capability
 
 
 class Element:
@@ -53,13 +54,16 @@ class Markup(HTMLParser):
 class NavigationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="ui-review")
+        grant_capability(self.user, "lab.manage_lines_crossings")
+        grant_capability(self.user, "lab.use_services")
         self.client.force_login(self.user)
         self.protocol = Protocol.objects.create(
             protocol_number=17, licence_reference="UI-LICENCE", name="Behaviour protocol",
         )
         self.mice = [Mouse.objects.create(mouse_id=f"UI-{index:02}", protocol=self.protocol) for index in range(30)]
         self.mouse = self.mice[0]
-        self.project = Project.objects.create(name="Hearing study")
+        self.project = Project.objects.create(name="Hearing study", created_by=self.user)
+        self.project.members.add(self.user)
         self.kind = RecordingType.objects.create(name="UI recording", slug="ui-recording")
         self.experiment = Experiment.objects.create(name="Auditory responses", project=self.project, recording_type=self.kind)
         self.recording = Recording.objects.create(
@@ -106,15 +110,13 @@ class NavigationTests(TestCase):
                 self.assertEqual(len([node for node in main_links if node.text.strip() == "Home"]), 1)
                 self.assertEqual(len(html.find("span", **{"aria-current": "page"})), 1)
 
-    def test_staff_navigation_respects_permissions(self):
+    def test_navigation_exposes_catalogue_but_not_django_admin_to_non_superusers(self):
         response, _ = self.page("home")
         self.assertContains(response, reverse("lab:lines_crossings_page"))
         self.assertEqual(self.client.get(reverse("lab:lines_crossings_page")).status_code, 200)
-        self.user.is_staff = True
-        self.user.save(update_fields=["is_staff"])
         response, _ = self.page("lines_crossings_page")
         self.assertContains(response, "Lines &amp; Crossings")
-        self.assertContains(response, reverse("admin:index"))
+        self.assertNotContains(response, reverse("admin:index"))
 
     def test_services_remains_active_in_nested_recordings(self):
         self.project.is_service = True

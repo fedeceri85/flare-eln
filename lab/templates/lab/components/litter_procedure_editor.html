@@ -1,3 +1,4 @@
+<div class="procedure-block">
 <h2 class="bulk-title">Add new procedure</h2>
 <p class="bulk-help">{% if procedure_editor_scope == 'import' %}Each listed procedure is added once per resolved animal when you import.{% elif procedure_editor_scope == 'animal' %}Each listed procedure is pending until you press Save changes. It will be added once to every selected animal together with your animal changes.{% else %}Add procedures one by one. Each listed procedure is added once to every animal when you save the litter.{% endif %}</p>
 <noscript><p>Enable JavaScript to build the procedure list, or add procedures after saving the animals.</p></noscript>
@@ -7,12 +8,15 @@
     <span hidden data-litter-procedure-cancel><button class="button" type="button">Cancel editing</button></span>
     <p role="status" aria-live="polite" data-litter-procedure-status></p>
 </form>
+</div>
+<div class="procedure-block">
 <h2 class="bulk-title">{% if procedure_editor_scope == 'import' %}Procedures for this import{% elif procedure_editor_scope == 'animal' %}Pending procedures{% else %}Procedures for this litter{% endif %}</h2>
 {% if form.procedure_drafts.errors %}<ul class="error-list">{% for error in form.procedure_drafts.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
 <p data-litter-procedures-empty>No procedures added.</p>
 <div class="table-scroll" data-litter-procedures-table hidden>
     <table class="data-table">
-        <thead><tr><th>Procedure type</th><th>Date</th><th>Lab member</th><th>Notes</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Procedure type</th><th>Date</th><th>Performed by</th><th>Notes</th><th>Actions</th></tr></thead>
         <tbody data-litter-procedures-rows></tbody>
     </table>
+</div>
 </div>

@@ -4,6 +4,7 @@ from importlib import import_module
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -110,6 +111,15 @@ class LitterIdentityTests(TestCase):
         self.assertTrue(all(mouse.tattoo == "" and mouse.marking_type == "other" for mouse in mice))
         self.assertEqual(Mouse.objects.count(), 3)
 
+    def test_animal_ids_require_at_least_three_characters(self):
+        form = LitterCreateForm(self.payload(mouse_id_prefix="", mouse_numbers="1"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("mouse_id_prefix", form.errors)
+        self.assertIn("at least 3 characters", form.errors["mouse_id_prefix"][0])
+
+        with self.assertRaises(ValidationError):
+            Mouse(mouse_id="AB", protocol=self.protocol).full_clean()
+
     def test_shared_local_id_type_with_individual_identifiers_sex_and_genotype(self):
         gene = genotype_field_name(self.lines[0])
         form = self.valid_form(**{
@@ -139,7 +149,12 @@ class LitterIdentityTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("date_of_birth", form.errors)
         self.assertIn("breeding_pair", form.errors)
-        self.valid_form(date_of_birth="", breeding_pair="", mouse_id_prefix="")
+        self.valid_form(
+            date_of_birth="",
+            breeding_pair="",
+            mouse_id_prefix="",
+            mouse_numbers="101-102",
+        )
 
     def test_invalid_ids_do_not_create_mice(self):
         Mouse.objects.create(mouse_id="PUP-2", protocol=self.protocol)

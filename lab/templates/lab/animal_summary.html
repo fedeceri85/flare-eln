@@ -1,5 +1,5 @@
 {% extends "lab/base.html" %}
-{% load static %}
+{% load static user_display %}
 
 {% block title %}Animal summary{% endblock %}
 {% block page_title %}Animal summary{% endblock %}
@@ -10,15 +10,22 @@
 
 {% block content %}
     {% if selected_mice %}
+    {% if is_archived %}<div class="warning-message archived-animal-banner"><strong>Deleted animal.</strong> This record is read-only and was deleted on {{ selected_mice.0.archived_at|date:"j M Y, H:i" }}.</div>{% endif %}
     <div class="animal-summary animal-tabbed" data-mouse-editor data-mouse-initial-tab="{{ active_tab }}">
         <div class="page-action-bar bulk-mouse-action-bar" role="region" aria-label="Animal summary actions" data-page-actions>
             {% include "lab/components/selected_animals_scope.html" %}
         </div>
         <div class="animal-tabs-navigation">
             {% include "lab/components/mouse_editor_tabs.html" %}
-            <a class="button button-primary" href="{{ edit_animals_url }}" data-mouse-summary-edit>Edit animals</a>
-            <button type="button" class="button button-share" data-share-url="{{ share_animals_url }}" data-share-animals>{% include "lab/components/share_icon.html" %} Share animal{% if selected_mice|length != 1 %}s{% endif %}</button>
-            <a class="button button-report" href="{{ animal_report_url }}" data-animal-report>Generate report</a>
+            {% if is_archived %}
+                <a class="button button-primary" href="{{ restore_animal_url }}?return_url={{ return_url|urlencode }}">Restore animal</a>
+            {% else %}
+                {% if edit_animals_url %}
+                <a class="button button-primary" href="{{ edit_animals_url }}" data-mouse-summary-edit>Edit animals</a>
+                {% endif %}
+                <button type="button" class="button button-share" data-share-url="{{ share_animals_url }}" data-share-animals>{% include "lab/components/share_icon.html" %} Share animal{% if selected_mice|length != 1 %}s{% endif %}</button>
+                <a class="button button-report" href="{{ animal_report_url }}" data-animal-report>Generate report</a>
+            {% endif %}
         </div>
 
         <section class="bulk-section shared-mouse-details" id="mouse-panel-shared" data-mouse-tab-panel="shared">
@@ -85,8 +92,8 @@
                             {% ifchanged procedure.mouse_id %}<tr><th colspan="7" scope="rowgroup">Animal {{ procedure.mouse_id }}</th></tr>{% endifchanged %}
                             <tr>
                                 <td>{{ procedure.mouse_id }}</td><td>{{ procedure.procedure_type }}</td>
-                                <td>{{ procedure.date|date:"d/m/Y"|default:"—" }}</td><td>{{ procedure.age_display|default:"—" }}</td><td>{{ procedure.lab_member|default:"—" }}</td><td class="animal-summary-value">{{ procedure.notes|default:"—" }}</td>
-                                <td><a class="table-row-action" href="{% url 'lab:edit_mouse_procedure' procedure.mouse_id procedure.pk %}?return_url={{ summary_url|urlencode }}">Edit</a></td>
+                                <td>{{ procedure.date|date:"d/m/Y"|default:"—" }}</td><td>{{ procedure.age_display|default:"—" }}</td><td>{% procedure_user_tag procedure.performed_by fallback=procedure.lab_member %}</td><td class="animal-summary-value">{{ procedure.notes|default:"—" }}</td>
+                                <td>{% if is_archived %}—{% else %}<a class="table-row-action" href="{% url 'lab:edit_mouse_procedure' procedure.mouse_id procedure.pk %}?return_url={{ summary_url|urlencode }}">Edit</a>{% endif %}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -97,6 +104,38 @@
         </section>
         <section id="mouse-panel-services" data-mouse-tab-panel="services">
             {% include "lab/components/animal_recordings.html" with hide_recordings_title=True %}
+        </section>
+        <section class="bulk-section animal-history" id="mouse-panel-history" data-mouse-tab-panel="history">
+            <h2 class="visually-hidden">Animal history</h2>
+            {% for history_table in animal_history_tables %}
+                <section class="animal-history-section" data-animal-history="{{ history_table.mouse.pk }}" aria-labelledby="animal-history-title-{{ forloop.counter }}">
+                    <h3 id="animal-history-title-{{ forloop.counter }}">Animal {{ history_table.mouse.mouse_id }}</h3>
+                    <div class="table-card"><div class="table-scroll"><table class="data-table animal-history-table">
+                        <thead><tr><th scope="col">When</th><th scope="col">Record</th><th scope="col">Action</th><th scope="col">Changed by</th><th scope="col">Source</th><th scope="col">Changes</th></tr></thead>
+                        <tbody>
+                            {% for event in history_table.events %}
+                                <tr>
+                                    <td><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"j M Y, H:i" }}</time></td>
+                                    <td>{{ event.record }}</td>
+                                    <td>{{ event.action }}</td>
+                                    <td>{{ event.actor }}</td>
+                                    <td>{{ event.source }}</td>
+                                    <td class="history-changes-cell">
+                                        {% if event.reason %}<p><strong>Reason:</strong> {{ event.reason }}</p>{% endif %}
+                                        {% if event.changes %}
+                                            <ul class="history-changes">
+                                                {% for change in event.changes %}<li><strong>{{ change.label }}:</strong> {{ change.before }} <span aria-hidden="true">→</span><span class="visually-hidden"> changed to </span> {{ change.after }}</li>{% endfor %}
+                                            </ul>
+                                        {% else %}{{ event.summary }}{% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="6">No recorded history for this animal.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table></div></div>
+                </section>
+            {% endfor %}
         </section>
     </div>
     {% else %}

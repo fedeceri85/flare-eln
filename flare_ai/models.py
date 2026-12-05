@@ -1,6 +1,8 @@
 """Singleton settings for the AI assistant provider connection."""
 from django.db import models
 
+DEFAULT_ASSISTANT_NAME = "FLARE-AI"
+
 
 class AIProviderSettings(models.Model):
     """Singleton row (id=1) holding AI provider configuration.
@@ -18,6 +20,10 @@ class AIProviderSettings(models.Model):
     class Meta:
         verbose_name = "AI Provider Settings"
         verbose_name_plural = "AI Provider Settings"
+        permissions = [
+            ("use_assistant", "Can use the AI assistant"),
+            ("configure_assistant", "Can configure the AI assistant"),
+        ]
 
     def __str__(self):
         return "AI Provider Settings"

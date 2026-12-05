@@ -1,1 +1,1 @@
-<p class="add-crossing-help">Don’t see the crossing you need? {% if request.user.is_staff %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask an administrator to add it before proceeding.{% endif %}</p>
+<p class="add-crossing-help">Don’t see the crossing you need? {% if can_manage_lines_crossings %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask a line/crossing manager to add it before proceeding.{% endif %}</p>

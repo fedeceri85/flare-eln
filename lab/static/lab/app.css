@@ -335,8 +335,22 @@ button.button {
     width: 92px;
 }
 
+/* Dates must never break mid-number ("04/12/202" + "6"); keep them on one
+   line and size the column to fit dd/mm/yyyy at 12px. Headers still wrap
+   at word boundaries. */
 .data-table.procedure-matrix .date-cell {
-    width: 36px;
+    width: 76px;
+}
+
+.data-table.procedure-matrix td.date-cell {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+}
+
+.data-table.procedure-matrix th.date-cell,
+.data-table.procedure-matrix th.date-cell a {
+    overflow-wrap: normal;
 }
 
 .data-table.procedure-matrix .tiny-cell {
@@ -345,6 +359,10 @@ button.button {
 
 .data-table.procedure-matrix .compact-text-cell {
     width: 74px;
+}
+
+.data-table .initials-cell {
+    width: 48px;
 }
 
 .data-table.procedure-matrix .genotype-text-cell {
@@ -880,7 +898,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .primary-nav a:hover { color: var(--blue); background: #f7faff; }
 .primary-nav a.active { color: var(--blue); border-bottom-color: var(--blue); background: #f7faff; }
 .account-actions { margin-left: auto; gap: 12px; flex-wrap: nowrap; flex-shrink: 0; }
-.account-name { font-size: 12px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.account-name { display: inline-flex; max-width: 160px; text-decoration: none; border-radius: 999px; }
+.account-name .user-tag { margin: 0; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+.account-name:hover .user-tag, .account-name:focus-visible .user-tag { filter: brightness(0.95); text-decoration: underline; }
 .account-link { appearance: none; border: 0; padding: 5px 0; background: none; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .account-link:hover { color: var(--blue); text-decoration: underline; }
 .container { width: 100%; max-width: 1280px; padding: 22px 32px 48px; }
@@ -1017,7 +1037,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
     .brand small { font-size: 9px; }
     .brand-mark { width: 30px; height: 32px; }
     .account-actions { gap: 10px; }
-    .account-name { display: none; }
+    .account-name { max-width: 96px; }
     .primary-nav { min-height: 38px; }
     .primary-nav a { padding: 0 11px; }
     .container { padding: 16px 16px 32px; }
@@ -1221,6 +1241,12 @@ input[type="checkbox"] { accent-color: var(--blue); }
 }
 .animal-tabbed #mouse-panel-services > .bulk-section { padding: 0; border: 0; box-shadow: none; }
 .animal-tabbed #mouse-panel-services > .bulk-section:last-child { margin-bottom: 0; }
+.animal-history-section + .animal-history-section { margin-top: 24px; }
+.animal-history-section > h3 { margin: 0 0 10px; }
+.animal-history-table { min-width: 760px; white-space: nowrap; }
+.animal-history-table .history-changes-cell { min-width: 300px; white-space: normal; }
+.history-changes { margin: 0; padding-left: 18px; }
+.history-changes li + li { margin-top: 4px; }
 .animal-tabbed > form + #mouse-panel-procedures { margin-bottom: 0; border-radius: 0; }
 @media (max-width: 600px) {
     .animal-tabs-navigation { gap: 8px; }
@@ -1352,6 +1378,10 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .mouse-ids-table { table-layout: fixed; white-space: normal; }
 .mouse-ids-table th:first-child { width: 40%; overflow-wrap: anywhere; }
 .mouse-ids-table td > input { width: 100%; min-width: 0; }
+.mouse-ids-table td > input[readonly] { background: #f2f6fb; color: #304b66; }
+.mouse-id-generate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.mouse-id-generate small { color: #5b6f84; }
+.button.button-small { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 
 /* Procedure filters: aligned fields above a compact options and actions row. */
 .procedure-filters { margin-bottom: 18px; }
@@ -1457,6 +1487,8 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .table-row-action:focus-visible,
 .genetics-catalogue .catalogue-row-action:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .table-row-action:disabled { color: var(--muted); cursor: default; }
+.table-row-action[data-recording-gallery][data-gallery-empty="true"] { opacity: 0.35; }
+.table-row-action[data-recording-gallery][data-gallery-empty="true"]:is(:hover, :focus-visible) { opacity: 0.7; }
 
 /* Record lists share the compact Procedures toolbar, filters and table rhythm. */
 .record-list-page .page-action-bar { align-items: center; }
@@ -1468,9 +1500,10 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .record-list-page .page-size-form select { min-height: 30px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: white; font: inherit; }
 .record-list-page .data-table :is(th, td) { padding: 6px 8px; line-height: 1.35; }
 .record-list-page .data-table th { overflow-wrap: normal; word-break: normal; vertical-align: bottom; }
-.data-table.procedure-matrix.recordings-table { table-layout: auto; min-width: 1050px; }
+.data-table.procedure-matrix.recordings-table { table-layout: auto; min-width: 1150px; }
 .data-table.recordings-table { white-space: normal; }
 .data-table.recordings-table td { overflow-wrap: anywhere; }
+.data-table.recordings-table .recording-owner-cell { width: 48px; }
 .data-table.recordings-table :is(th, td) { padding: 6px 8px; line-height: 1.35; }
 .data-table.recordings-table th { overflow-wrap: normal; word-break: normal; vertical-align: bottom; }
 .data-table.recordings-table .recording-date-cell { width: 90px; min-width: 90px; white-space: nowrap; }
@@ -1561,7 +1594,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .data-table.recordings-table .recording-field-cell { min-width: 95px; max-width: 260px; }
 .data-table.recordings-table .path-cell { width: 220px; min-width: 180px; max-width: 320px; overflow-wrap: anywhere; }
 .data-table.recordings-table .notes-cell { width: 180px; min-width: 140px; max-width: 300px; }
-.data-table.procedure-matrix.experiments-table { table-layout: auto; min-width: 800px; }
+.data-table.procedure-matrix.experiments-table { table-layout: auto; min-width: 950px; }
 .data-table.experiments-table .compact-text-cell { min-width: 140px; max-width: 280px; }
 .data-table.experiments-table .notes-cell { width: auto; min-width: 220px; max-width: 480px; }
 .data-table.experiments-table .date-cell { width: 95px; min-width: 95px; white-space: nowrap; }
@@ -1571,6 +1604,78 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .settings-page .settings-table .actions { flex-wrap: nowrap; gap: 6px; }
 .settings-section-title { margin: 0; color: var(--ink); font-size: 14px; font-weight: 650; }
 .settings-help { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.user-access-toolbar { justify-content: space-between; margin-bottom: 12px; }
+.user-access-toolbar .settings-help { max-width: 680px; margin: 0; }
+
+/* Settings shell: grouped sidebar beside every Settings page.
+   The sidebar is rendered after the page heading, so on wide screens it is
+   placed in a left gutter (absolute wrapper + sticky panel) and the heading,
+   messages and content flow in the right column. */
+.settings-shell--fluid { max-width: 1920px; }
+.settings-shell--narrow .settings-page { max-width: 760px; }
+.settings-sidebar { margin-bottom: 18px; }
+.settings-sidebar-panel { padding: 10px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 2px 4px #193b5d03; }
+.settings-sidebar ul { margin: 0; padding: 0; list-style: none; }
+.settings-nav-group { margin-top: 12px; }
+.settings-nav-heading { display: block; margin: 0 0 4px; padding: 2px 10px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+a.settings-nav-heading:hover { color: var(--blue); }
+a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
+.settings-nav-link { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); font-size: 13px; line-height: 1.35; text-decoration: none; }
+.settings-nav-link:hover { background: #f2f6fb; color: var(--blue); }
+.settings-nav-link[aria-current="page"] { background: var(--blue-soft); color: var(--blue); font-weight: 650; box-shadow: inset 3px 0 0 var(--blue); }
+.settings-nav-overview { font-weight: 600; }
+.settings-nav-link:focus-visible, .settings-nav-heading:focus-visible, .settings-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+@media (min-width: 901px) {
+    .settings-shell { position: relative; padding-left: 288px; min-height: calc(100vh - var(--header-height)); }
+    .settings-sidebar { position: absolute; top: 22px; bottom: 48px; left: 32px; width: 232px; margin: 0; }
+    .settings-sidebar-panel { position: sticky; top: calc(var(--header-height) + 16px); max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; }
+}
+@media (max-width: 900px) {
+    .settings-sidebar-panel { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }
+    .settings-nav-group { margin-top: 0; }
+    .settings-nav-overview { align-self: center; }
+}
+
+/* Settings overview and hub: grouped panels of clickable rows. */
+.settings-group { margin-bottom: 26px; }
+.settings-group-title { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.settings-group-title a { color: inherit; text-decoration: none; }
+.settings-group-title a:hover { color: var(--blue); }
+.settings-rows { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px #193b5d03; }
+.settings-rows li + li { border-top: 1px solid var(--border); }
+.settings-row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; color: inherit; text-decoration: none; transition: background .12s ease; }
+.settings-row:hover { background: #f8fbff; }
+.settings-row-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.settings-row-title { color: var(--ink); font-size: 14px; font-weight: 600; }
+.settings-row:hover .settings-row-title { color: var(--blue); }
+.settings-row-description { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.settings-row-chevron { color: #9fb3c8; font-size: 22px; line-height: 1; }
+.settings-row:hover .settings-row-chevron { color: var(--blue); }
+.user-access-card { max-width: 1100px; }
+.user-access-table { min-width: 680px; table-layout: auto; }
+.user-access-table :is(th, td) { padding: 11px 14px; }
+.user-access-table td { vertical-align: middle; }
+.user-access-table .user-access-identity { width: 38%; min-width: 230px; }
+.user-access-table .user-access-rights { width: 42%; }
+.user-access-secondary { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.role-badge, .capability-badge { display: inline-block; margin: 2px 5px 2px 0; padding: 3px 8px; border-radius: 999px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.role-badge { background: #e8f1fb; color: #174a7e; font-weight: 650; }
+.capability-badge { background: #eef2f5; color: #3f4f5f; }
+.muted-text { color: var(--muted); }
+.status-label { display: inline-flex; align-items: center; gap: 6px; color: #17685e; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #26856f; }
+.status-label-muted { color: var(--muted); }
+.status-label-muted .status-dot { background: #9aa8b5; }
+.user-tag { display: inline-flex; align-items: center; max-width: 100%; margin: 1px 3px 1px 0; padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 650; line-height: 1.35; vertical-align: middle; white-space: nowrap; }
+.user-tag--custom { color: var(--user-tag-fg); background: var(--user-tag-bg); border-color: var(--user-tag-border); }
+.user-tag--neutral { color: #526273; background: #fff; border-color: #d2dae1; }
+.user-access-form-wrap { max-width: 820px; }
+.user-access-form .form-subset { margin: 0 0 24px; padding: 0; border: 0; }
+.user-access-form .form-subset:last-of-type { margin-bottom: 0; }
+.user-access-form .form-field:has(input[data-implied-permission]:disabled) { opacity: .55; cursor: not-allowed; }
+.user-access-form .form-field:has(input[data-implied-permission]:disabled) * { cursor: not-allowed; }
+.user-access-form .form-subset legend { margin-bottom: 12px; color: var(--ink); font-size: 15px; font-weight: 700; }
+.user-access-form input[type="color"] { box-sizing: border-box; width: 64px; height: 40px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
 @media (max-width: 640px) {
     .record-list-page .page-action-bar { position: static; }
     .record-list-page .filter-form--compact .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1852,3 +1957,40 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .open-code-link { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 600px) { .share-dialog { padding: 20px; } .share-dialog-heading { margin-bottom: 18px; } }
 .share-dialog [hidden] { display: none !important; }
+
+/* Searchable user picker (user_picker.js) */
+.user-picker { position: relative; }
+.user-picker-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.user-picker-chips[hidden] { display: none; }
+.user-picker-chip { gap: 2px; margin: 0; padding-right: 3px; }
+.user-picker-remove { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.user-picker-remove:hover, .user-picker-remove:focus-visible { background: rgba(17, 24, 39, .12); }
+.user-picker-empty { color: var(--muted); font-size: 13px; padding: 3px 0; }
+.user-picker-results { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; max-height: 280px; margin: 4px 0 0; padding: 4px; overflow-y: auto; list-style: none; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 28px rgba(25, 45, 64, .14); }
+.user-picker-results[hidden] { display: none; }
+.user-picker-option { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 6px; color: var(--ink); font-size: 13px; cursor: pointer; }
+.user-picker-option.is-active { background: var(--blue-soft); }
+.user-picker-swatch { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--user-tag-bg, #eef2f5); border: 1px solid var(--user-tag-border, #cbd6e2); }
+.user-picker-note { padding: 7px 10px; color: var(--muted); font-size: 12px; cursor: default; }
+
+/* Procedure editor: separate cards for adding, pending and existing procedures */
+.procedure-block { padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: 10px; background: #fbfcfe; }
+.procedure-block + .procedure-block { margin-top: 18px; }
+.procedure-editor .procedure-block > .bulk-title { margin: 0 0 6px; font-size: 16px; }
+.procedure-editor .procedure-block > .bulk-help { margin: 0 0 16px; }
+.procedure-block > form:last-child, .procedure-block > .table-scroll:last-child { margin-bottom: 0; }
+.procedure-block [data-litter-procedures-empty] { margin: 0; color: var(--muted); }
+.animal-tabbed > #mouse-panel-existing-procedures { padding-top: 0; }
+.animal-tabbed > form + #mouse-panel-procedures { padding-bottom: 18px; }
+.procedure-single-hint { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.procedure-bulk-panel { margin: 18px 0 0; padding: 16px 18px 18px; border: 1px solid #c9daf0; border-radius: 10px; background: var(--blue-soft); }
+.procedure-bulk-panel > legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; font-size: 15px; font-weight: 650; color: var(--ink); }
+.procedure-bulk-panel > legend + * { clear: both; }
+.procedure-bulk-panel > .bulk-help { margin: 0 0 14px; }
+.procedure-bulk-panel .bulk-input :is(input:not([type="checkbox"]), select, textarea):not(:disabled) { background: #fff; }
+.procedure-cancel-group { display: grid; gap: 6px; max-width: 560px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #c9daf0; }
+.procedure-cancel-group label { font-weight: 600; }
+.procedure-cancel-group textarea { width: 100%; min-height: 60px; }
+.procedure-cancel-group .help-text { margin: 0; color: var(--muted); font-size: 12px; }
+.user-picker.is-disabled .user-picker-chip { opacity: .55; }
+

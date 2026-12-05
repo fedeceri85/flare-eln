@@ -15,7 +15,7 @@ from ..models import (
     RecordingType,
     genotype_category_labels,
 )
-from ._support import AuthenticatedTestCase, create_recording, create_test_crossing, crossing_post_data
+from ._support import AuthenticatedTestCase, create_recording, create_test_crossing, crossing_post_data, grant_role
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
@@ -37,12 +37,17 @@ class RecordingsPageTests(AuthenticatedTestCase):
         )
         self.project = Project.objects.create(
             name="Recording project",
+            created_by=self.user,
         )
+        self.project.members.add(self.user)
         self.experiment = Experiment.objects.create(
             project=self.project,
             name="Recording experiment",
             recording_type=self.imaging_type,
+            created_by=self.user,
         )
+        self.experiment.members.add(self.user)
+        Project.objects.filter(is_service=True).first().members.add(self.user)
         self.recordings_url = reverse(
             "lab:recordings_page",
             args=[self.project.pk, self.experiment.pk],
@@ -174,6 +179,7 @@ class RecordingsPageTests(AuthenticatedTestCase):
 
         for label in (
             "Date",
+            "Added by",
             "Animals",
             "Sequence",
             "Objective",
@@ -196,8 +202,8 @@ class RecordingsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.delete_newer_recording_url)
         self.assertContains(response, "Delete selected")
         self.assertContains(response, f'formaction="{self.delete_selected_url}"')
-        self.assertContains(response, "Select all")
-        self.assertContains(response, "data-table-select-all-button")
+        self.assertContains(response, "data-select-all")
+        self.assertNotContains(response, "data-table-select-all-button")
         self.assertContains(response, 'aria-label="Select all recordings"')
         self.assertContains(response, "data-sticky-header")
         self.assertContains(response, 'name="per_page"')
@@ -1184,7 +1190,7 @@ class RecordingsPageTests(AuthenticatedTestCase):
         self.assertTrue(self.mouse_1.mouse_id in animal_values[1])
         self.assertTrue(last.mouse_id in animal_values[2])
 
-    def test_edit_recording_requires_owner_or_staff(self):
+    def test_edit_recording_requires_experiment_membership_or_manager_role(self):
         response = self.client.post(
             self.edit_newer_recording_url,
             {
@@ -1229,13 +1235,14 @@ class RecordingsPageTests(AuthenticatedTestCase):
             password="password",
             is_staff=True,
         )
+        grant_role(staff_user, "lab_manager")
         self.client.force_login(staff_user)
 
         response = self.client.get(self.edit_newer_recording_url)
 
         self.assertEqual(response.status_code, 200)
 
-    def test_delete_recording_requires_owner_or_staff(self):
+    def test_delete_recording_requires_experiment_membership(self):
         User = get_user_model()
         other_user = User.objects.create_user(
             username="delete-other-user",
@@ -1292,19 +1299,18 @@ class RecordingsPageTests(AuthenticatedTestCase):
         self.assertTrue(Recording.objects.filter(pk=self.older_recording.pk).exists())
         self.assertTrue(Mouse.objects.filter(pk=self.mouse_1.pk).exists())
 
-    def test_delete_selected_checks_every_owner_before_deleting_and_rechecks_after_review(self):
+    def test_delete_selected_is_not_restricted_by_recording_owner(self):
         data = {"selected_recording": [self.newer_recording.pk, self.older_recording.pk]}
         self.assertEqual(self.client.post(self.delete_selected_url, data).status_code, 200)
         other = get_user_model().objects.create_user(username="bulk-delete-other")
         Recording.objects.filter(pk=self.older_recording.pk).update(owner=other)
-        for confirm in (False, True):
-            with self.subTest(confirm=confirm):
-                response = self.client.post(self.delete_selected_url, {**data, **({"confirm_delete": "yes"} if confirm else {})})
-                self.assertEqual(response.status_code, 403)
-                self.assertEqual(Recording.objects.filter(experiment=self.experiment).count(), 2)
+        response = self.client.post(self.delete_selected_url, {**data, "confirm_delete": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Recording.objects.filter(experiment=self.experiment).count(), 0)
 
     def test_staff_can_delete_multiple_recordings(self):
         staff = get_user_model().objects.create_user(username="bulk-delete-staff", is_staff=True)
+        grant_role(staff, "lab_manager")
         self.client.force_login(staff)
         response = self.client.post(self.delete_selected_url, {
             "selected_recording": [self.newer_recording.pk, self.older_recording.pk], "confirm_delete": "yes",

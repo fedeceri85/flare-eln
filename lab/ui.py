@@ -7,7 +7,20 @@ from django.urls import reverse
 from django.template.defaultfilters import linebreaksbr
 from django.utils.html import format_html, format_html_join
 
-from .models import Mouse, RecordingDocument, RecordingImage, format_postnatal_age, genotype_category_labels
+from .models import (
+    Mouse,
+    RecordingDocument,
+    RecordingField,
+    RecordingImage,
+    format_postnatal_age,
+    genotype_category_labels,
+)
+from .user_display import (
+    procedure_user_tag_html,
+    recording_user_value_html,
+    user_tag_html,
+    user_tags_html,
+)
 
 
 EMPTY_VALUE = format_html("&mdash;")
@@ -39,10 +52,11 @@ MOUSE_TABLE_COLUMN_SPECS = [
         "cell_class": "date-cell",
     },
     {
-        "key": "added_by__get_username",
+        "key": "added_by",
         "label": "Added by",
         "sort": "added_by__username",
-        "cell_class": "compact-text-cell",
+        "format": "procedure_user_tag",
+        "cell_class": "initials-cell",
     },
     {
         "key": "date_of_birth",
@@ -128,10 +142,11 @@ MICE_PAGE_TABLE_COLUMN_SPECS = [
         "cell_class": "date-cell",
     },
     {
-        "key": "added_by__get_username",
+        "key": "added_by",
         "label": "Added by",
         "sort": "added_by__username",
-        "cell_class": "compact-text-cell",
+        "format": "procedure_user_tag",
+        "cell_class": "initials-cell",
     },
     {
         "key": "genetics_genotype_display",
@@ -190,9 +205,9 @@ PROJECT_TABLE_COLUMN_SPECS = [
         "cell_class": "compact-text-cell",
     },
     {
-        "key": "lab_member",
-        "label": "Lab Member",
-        "sort": "lab_member",
+        "key": "member_users",
+        "label": "Members",
+        "format": "user_tags",
         "cell_class": "compact-text-cell",
     },
     {
@@ -228,11 +243,11 @@ PROJECT_FILTER_SPECS = [
         "placeholder": "Type project name",
     },
     {
-        "name": "lab_member",
-        "label": "Lab Member",
+        "name": "member",
+        "label": "Member username",
         "type": "text",
-        "lookup": "lab_member__icontains",
-        "placeholder": "Type lab member",
+        "lookup": "members__username__icontains",
+        "placeholder": "Type member username",
     },
 ]
 
@@ -253,6 +268,12 @@ EXPERIMENT_TABLE_COLUMN_SPECS = [
         "key": "recording_type",
         "label": "Type",
         "sort": "recording_type",
+        "cell_class": "compact-text-cell",
+    },
+    {
+        "key": "effective_member_users",
+        "label": "Members",
+        "format": "user_tags",
         "cell_class": "compact-text-cell",
     },
     {
@@ -468,6 +489,13 @@ def build_mice_page_filter_specs():
 RECORDINGS_PAGE_LEADING_COLUMN_SPECS = [
     {"key": "recording_date", "sort": "recording_date", "label": "Date", "format": "date", "cell_class": "recording-date-cell"},
     {
+        "key": "owner",
+        "sort": "owner",
+        "label": "Added by",
+        "format": "procedure_user_tag",
+        "cell_class": "recording-owner-cell",
+    },
+    {
         "key": "mice",
         "sort": "mice",
         "label": "Animals",
@@ -636,6 +664,8 @@ def build_table_page_size_control(query_params, current_page_size):
 
 
 def build_home_cards(user=None):
+    from .access import can_manage_lines_crossings, is_researcher
+
     cards = [
         {
             "title": "Experimental animals and procedures",
@@ -661,22 +691,24 @@ def build_home_cards(user=None):
         },
     ]
 
-    if user and user.is_authenticated and user.is_staff:
+    if user and user.is_authenticated:
+        may_manage_catalogue = can_manage_lines_crossings(user)
         cards.append(
             {
                 "title": "Lines & Crossings",
                 "description": (
-                    "Manage species, lines and approved genetic crossings."
+                    f"{'Manage' if may_manage_catalogue else 'Browse'} species, "
+                    "lines and approved genetic crossings."
                 ),
                 "url": reverse("lab:lines_crossings_page"),
             }
         )
-    if user and user.is_authenticated:
-        cards.append({
-            "title": "Settings",
-            "description": "Manage spreadsheet import templates and workspace settings.",
-            "url": reverse("lab:settings_page"),
-        })
+        if is_researcher(user):
+            cards.append({
+                "title": "Settings",
+                "description": "Manage spreadsheet import templates and workspace settings.",
+                "url": reverse("lab:settings_page"),
+            })
 
     return cards
 
@@ -880,6 +912,7 @@ def build_projects_table(
     current_direction,
     query_params,
     return_url=None,
+    user=None,
 ):
     columns = [
         *build_sortable_columns(
@@ -896,6 +929,8 @@ def build_projects_table(
     rows = []
 
     for project in projects:
+        from .access import can_modify_project
+        may_edit = True if user is None else can_modify_project(user, project)
         edit_url = reverse("lab:edit_project", args=[project.pk])
 
         if return_url:
@@ -911,7 +946,7 @@ def build_projects_table(
                     {
                         "value": "Edit",
                         "class": "action-cell",
-                        "url": edit_url,
+                        "url": edit_url if may_edit else "",
                         "link_class": "table-row-action",
                     },
                 ],
@@ -932,6 +967,7 @@ def build_experiments_table(
     current_direction,
     query_params,
     return_url=None,
+    user=None,
 ):
     columns = [
         *build_sortable_columns(
@@ -948,11 +984,12 @@ def build_experiments_table(
     rows = []
 
     for experiment in experiments:
+        from .access import can_modify_experiment
+        may_edit = True if user is None else can_modify_experiment(user, experiment)
         edit_url = reverse(
             "lab:edit_experiment",
             args=[experiment.project_id, experiment.pk],
         )
-
         if return_url:
             edit_url = f"{edit_url}?{urlencode({'return_url': return_url})}"
 
@@ -966,7 +1003,7 @@ def build_experiments_table(
                     {
                         "value": "Edit",
                         "class": "action-cell",
-                        "url": edit_url,
+                        "url": edit_url if may_edit else "",
                         "link_class": "table-row-action",
                     },
                 ],
@@ -1043,7 +1080,7 @@ def recording_animals_cell(
     if spec.get("format") != "recording_mice":
         return build_cell(recording, spec, genotype_labels=genotype_labels)
 
-    mice = list(recording.mice.all())
+    mice = list(recording.mice(manager="all_objects").all())
     if len(mice) > 1:
         secondary_action = {"value": "Summary" if expandable else "View all", "url": reverse("lab:recording_animals", args=[
             recording.experiment.project_id, recording.experiment_id, recording.pk,
@@ -1067,13 +1104,13 @@ def recording_attachment_actions(recording, counts):
     url = reverse("lab:recording_images", args=[recording.experiment.project_id, recording.experiment_id, recording.pk])
     image_count = counts.get("images", 0)
     document_count = counts.get("documents", 0)
-    # Keep zero-count controls in the DOM but hidden so an upload through the
-    # dialog can reveal the corresponding icon without refreshing the table.
+    # Keep both attachment controls available even when their count is zero.
+    # The empty state is visually muted, but remains clickable for uploads.
     return [
         {"value": "Images", "gallery": True, "gallery_tab": "images", "icon": "image",
-            "count": image_count, "hidden": not image_count, "title": "Open recording images", "url": url},
+            "count": image_count, "empty": not image_count, "title": "Open recording images", "url": url},
         {"value": "PDF documents", "gallery": True, "gallery_tab": "documents", "icon": "pdf",
-            "count": document_count, "hidden": not document_count,
+            "count": document_count, "empty": not document_count,
             "title": "Open recording PDF documents", "url": url},
     ]
 
@@ -1099,6 +1136,7 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
         for field in recording_type.fields.all()
         if field.active and field.display_in_table
     ]
+    recording_users = recording_value_users(recordings, display_fields)
     genotype_labels = (
         genotype_category_labels()
         if any(spec.get("format") == "recording_genotype" for spec in genetics_specs)
@@ -1123,7 +1161,7 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
                 recording, leading_specs, genetics_specs, display_fields, trailing_specs,
                 genotype_labels=genotype_labels, include_select_cell=False,
             )
-            if recording.mice.count() > 1
+            if recording.mice(manager="all_objects").count() > 1
             else None
         )
         rows.append(
@@ -1134,7 +1172,9 @@ def build_animal_recording_table(recording_type, recordings, user=None, *, attac
                     *[build_cell(recording, spec, genotype_labels=genotype_labels) for spec in genetics_specs],
                     *[
                         {
-                            "value": format_recording_field_value(recording.values.get(field.key), field.data_type),
+                            "value": format_recording_field_value(
+                                recording.values.get(field.key), field.data_type, recording_users,
+                            ),
                             "class": "recording-field-cell",
                         }
                         for field in display_fields
@@ -1185,6 +1225,7 @@ def build_recordings_table(
             for field in recording_type.fields.all()
             if field.active and field.display_in_table
         ]
+    recording_users = recording_value_users(recordings, display_fields)
 
     columns = [
         {
@@ -1245,7 +1286,7 @@ def build_recordings_table(
                 trailing_specs,
                 genotype_labels=genotype_labels,
             )
-            if recording.mice.count() > 1
+            if recording.mice(manager="all_objects").count() > 1
             else None
         )
         rows.append(
@@ -1271,6 +1312,7 @@ def build_recordings_table(
                             "value": format_recording_field_value(
                                 recording.values.get(field.key),
                                 field.data_type,
+                                recording_users,
                             ),
                             "class": "recording-field-cell",
                         }
@@ -1313,7 +1355,21 @@ def recording_field_label(field):
     return field.label
 
 
-def format_recording_field_value(value, data_type):
+def recording_value_users(recordings, fields):
+    user_fields = {field.key for field in fields if field.data_type in RecordingField.USER_TYPES}
+    ids = {
+        value.get("user_id")
+        for recording in recordings
+        for key, value in recording.values.items()
+        if key in user_fields and isinstance(value, dict) and isinstance(value.get("user_id"), int)
+    }
+    if not ids:
+        return {}
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.select_related("appearance").in_bulk(ids)
+
+
+def format_recording_field_value(value, data_type, recording_users=None):
     if value is None or value == "":
         return EMPTY_VALUE
 
@@ -1328,6 +1384,12 @@ def format_recording_field_value(value, data_type):
             return date.fromisoformat(value).strftime("%d/%m/%Y")
         except (TypeError, ValueError):
             return value
+
+    if data_type in RecordingField.USER_TYPES:
+        return recording_user_value_html(
+            value, recording_users,
+            full_name=data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+        )
 
     return value
 
@@ -1459,7 +1521,7 @@ def build_cell(obj, spec, *, genotype_labels=None):
 
 def format_recording_mice_links(recording, *, genotype_labels=None):
     mice = sorted(
-        recording.mice.all(),
+        recording.mice(manager="all_objects").all(),
         key=lambda mouse: mouse.mouse_id.lower(),
     )
 
@@ -1475,15 +1537,10 @@ def format_recording_mice_links(recording, *, genotype_labels=None):
         genotype_labels = genotype_category_labels()
     animal_links = format_html_join(
         "",
-        '<div class="recording-animal">'
-        '<a class="mouse-link" href="{}"><span>{}</span>{}</a>'
-        '{}</div>',
+        '<div class="recording-animal">{}{}</div>',
         (
             (
-                reverse("lab:animal_summary", args=[mouse.pk]),
-                mouse.mouse_id,
-                recording_animal_age_badge(mouse, recording.recording_date)
-                if show_age else "",
+                format_animal_id_link(mouse, recording),
                 format_animal_genetics_line(mouse, genotype_labels)
                 if show_genetics else "",
             )
@@ -1512,7 +1569,7 @@ def format_recording_mice_links(recording, *, genotype_labels=None):
 def format_animal_expand_toggle(recording, count):
     show_age = recording.recording_type.show_animal_age
     age_summary = (
-        recording_animal_age_summary(recording.mice.all(), recording.recording_date)
+        recording_animal_age_summary(recording.mice(manager="all_objects").all(), recording.recording_date)
         if show_age
         else ""
     )
@@ -1530,11 +1587,14 @@ def format_animal_id_link(mouse, recording):
     age_badge = (
         recording_animal_age_badge(mouse, recording.recording_date) if show_age else ""
     )
+    if mouse.archived_at:
+        return format_html(
+            '<a class="mouse-link deleted-animal" href="{}"><s>{}</s> <span class="status-label">Deleted</span>{}</a>',
+            reverse("lab:animal_summary", args=[mouse.pk]), mouse.mouse_id, age_badge,
+        )
     return format_html(
         '<a class="mouse-link" href="{}"><span>{}</span>{}</a>',
-        reverse("lab:animal_summary", args=[mouse.pk]),
-        mouse.mouse_id,
-        age_badge,
+        reverse("lab:animal_summary", args=[mouse.pk]), mouse.mouse_id, age_badge,
     )
 
 
@@ -1554,7 +1614,7 @@ def recording_animal_children(
     ):
         genotype_labels = genotype_category_labels()
     mice = sorted(
-        recording.mice.all(),
+        recording.mice(manager="all_objects").all(),
         key=lambda mouse: (mouse.mouse_id.lower(), mouse.mouse_id),
     )
     for mouse in mice:
@@ -1609,7 +1669,7 @@ def format_animal_genetics_line(mouse, labels=None):
 def recording_mouse_genetics_labels(recording, attribute, *, genotype_labels=None):
     labels = []
 
-    for mouse in sorted(recording.mice.all(), key=lambda mouse: mouse.mouse_id.lower()):
+    for mouse in sorted(recording.mice(manager="all_objects").all(), key=lambda mouse: mouse.mouse_id.lower()):
         if attribute in ("genetics_genotype_display", "genetics_genotype_zygosity"):
             if genotype_labels is None:
                 genotype_labels = genotype_category_labels()
@@ -1726,6 +1786,17 @@ def format_value(value, value_format=None):
     if value_format == "yesno":
         return "Yes" if value else "No"
 
+    if value_format == "user_tag":
+        return user_tag_html(value)
+
+    if value_format == "procedure_user_tag":
+        return procedure_user_tag_html(value)
+
+    if value_format == "user_tags":
+        users = value.all() if hasattr(value, "all") else value
+        tags = user_tags_html(users)
+        return tags or EMPTY_VALUE
+
     return value
 
 
@@ -1757,11 +1828,11 @@ def format_procedure_status(procedures, severity_exceeded=False):
             )
         )
 
-    if procedure.lab_member:
+    if procedure.performed_by_id or procedure.lab_member:
         parts.append(
             format_html(
                 '<div class="procedure-detail">{}</div>',
-                procedure.lab_member,
+                procedure_user_tag_html(procedure.performed_by, procedure.lab_member),
             )
         )
 

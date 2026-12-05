@@ -16,6 +16,7 @@ from ..models import Experiment, Project, Recording, RecordingImage, RecordingTy
 from ..recording_images import (
     compress_image, document_path, image_path, save_documents, save_images,
 )
+from ._support import grant_role
 
 
 def upload(name="sample.png", size=(400, 200), mode="RGB", **save_options):
@@ -42,7 +43,9 @@ class RecordingImageTests(TestCase):
         self.owner = get_user_model().objects.create_user(username="image-owner")
         self.viewer = get_user_model().objects.create_user(username="image-viewer")
         self.admin = get_user_model().objects.create_user(username="image-admin", is_staff=True)
-        self.project = Project.objects.create(name="Image project")
+        grant_role(self.admin, "lab_manager")
+        self.project = Project.objects.create(name="Image project", created_by=self.owner)
+        self.project.members.add(self.owner)
         self.kind = RecordingType.objects.get(slug="imaging")
         self.experiment = Experiment.objects.create(project=self.project, recording_type=self.kind, name="Image experiment")
         self.recording = Recording.objects.create(owner=self.owner, experiment=self.experiment, recording_type=self.kind, recording_date="2026-10-25")
@@ -69,6 +72,19 @@ class RecordingImageTests(TestCase):
         self.assertEqual(payload["images"], [])
         response = self.client.get(self.url)
         self.assertContains(response, "currently unavailable")
+
+    def test_table_keeps_empty_attachment_controls_visible_but_muted(self):
+        response = self.client.get(self.list_url)
+        self.assertContains(response, 'data-gallery-tab="images"')
+        self.assertContains(response, 'data-gallery-tab="documents"')
+        self.assertContains(response, 'data-gallery-empty="true"', count=2)
+        self.assertContains(response, "Images (0)")
+        self.assertContains(response, "PDF documents (0)")
+
+        self.add_image()
+        response = self.client.get(self.list_url)
+        self.assertContains(response, 'data-gallery-tab="images" data-gallery-count="1" data-gallery-empty="false"')
+        self.assertContains(response, 'data-gallery-tab="documents" data-gallery-count="0" data-gallery-empty="true"')
 
     def test_attachment_audit_reports_without_modifying_files_or_records(self):
         healthy = self.add_image()
@@ -201,7 +217,7 @@ class RecordingImageTests(TestCase):
             mounted,
         )
 
-    def test_private_viewing_and_owner_staff_modification_permissions(self):
+    def test_private_viewing_and_member_manager_modification_permissions(self):
         image = self.add_image()
         file_url = reverse("lab:recording_image_file", args=[image.pk])
         self.client.logout()

@@ -9,6 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from ..forms import individual_mouse_field_prefix
+from ..history import track_animal_changes
 from ..models import Experiment, GenotypeCategory, ImageStorageLocation, Mouse, MouseGenotype, Procedure, ProcedureType, Project, Protocol, RecordingImage, RecordingType
 from .test_navigation import Markup
 from ..views.common import url_with_query_params
@@ -75,7 +76,7 @@ class AnimalSummaryTests(AuthenticatedTestCase):
     def test_summary_uses_familiar_tabs_and_has_no_editable_fields(self):
         response, markup = self.summary()
         self.assertEqual([node.attrs["data-mouse-tab"] for node in markup.find("button", role="tab")],
-                         ["individual", "shared", "family", "procedures", "services"])
+                         ["individual", "shared", "family", "procedures", "services", "history"])
         edit = markup.find("a", **{"data-mouse-summary-edit": None})[0]
         tablist = markup.find("div", role="tablist")[0]
         self.assertIs(edit.parent, tablist.parent)
@@ -148,7 +149,8 @@ class AnimalSummaryTests(AuthenticatedTestCase):
             individual_mouse_field_prefix(mouse) + "_mouse_id": "Renamed single animal",
         })
         self.assertEqual(result.status_code, 302)
-        new_summary_url = parse_qs(urlsplit(result.url).query)["return_url"][0]
+        # Saving leaves the editor straight away, on the renamed animal's summary.
+        new_summary_url = result.url
         self.assertEqual(urlsplit(new_summary_url).path, reverse("lab:animal_summary", args=["Renamed single animal"]))
         self.assertEqual(parse_qs(urlsplit(new_summary_url).query)["return_url"], [self.list_state])
         self.assertContains(self.client.get(new_summary_url), "Renamed single animal")
@@ -269,16 +271,47 @@ class AnimalSummaryTests(AuthenticatedTestCase):
         returned_summary = self.client.get(summary_return)
         self.assertContains(returned_summary, "Renamed summary animal")
         self.assertNotContains(returned_summary, ">Summary-0<")
+        history, _ = self.summary(mouse_editor_tab="history")
+        self.assertEqual(history.context["active_tab"], "history")
+        self.assertContains(history, "Summary-0")
+        self.assertContains(history, "Renamed summary animal")
 
     def test_single_animal_is_embedded_in_details_and_unknown_tabs_fall_back(self):
         self.recording.mice.set(self.mice[:1])
         for tab in ("individual", "ids", "invalid"):
             with self.subTest(tab=tab):
                 response, markup = self.summary(mouse_editor_tab=tab)
-                self.assertEqual([node.attrs["data-mouse-tab"] for node in markup.find("button", role="tab")], ["shared", "family", "procedures", "services"])
+                self.assertEqual([node.attrs["data-mouse-tab"] for node in markup.find("button", role="tab")], ["shared", "family", "procedures", "services", "history"])
                 self.assertEqual(response.context["active_tab"], "shared")
                 local_value = next(node for node in markup.find("td") if "Local-0" in node.text)
                 self.assertTrue(local_value.within("section", id="mouse-panel-shared"))
+
+    def test_history_tab_renders_one_table_per_animal_without_combining_events(self):
+        actor = get_user_model().objects.create_user(username="former-historian")
+        with track_animal_changes(actor=actor, source="web", mice=[self.mice[0]]):
+            self.mice[0].notes = "<script>historical note</script>"
+            self.mice[0].save(update_fields=["notes"])
+        with track_animal_changes(actor=self.user, source="system", mice=[self.other_mouse]):
+            self.other_mouse.notes = "Unrelated history"
+            self.other_mouse.save(update_fields=["notes"])
+        actor.delete()
+
+        response, markup = self.summary(mouse_editor_tab="history")
+
+        self.assertEqual(response.context["active_tab"], "history")
+        sections = markup.find("section", **{"class": "animal-history-section"})
+        self.assertEqual(
+            [section.attrs["data-animal-history"] for section in sections],
+            [mouse.pk for mouse in self.mice],
+        )
+        self.assertEqual(len(markup.find("table", **{"class": "data-table animal-history-table"})), 2)
+        self.assertIn("former-historian", sections[0].text)
+        self.assertIn("Web interface", sections[0].text)
+        self.assertIn("Notes:", sections[0].text)
+        self.assertIn("No recorded history for this animal.", sections[1].text)
+        self.assertNotContains(response, "Unrelated history")
+        self.assertContains(response, "&lt;script&gt;historical note&lt;/script&gt;")
+        self.assertNotContains(response, "<script>historical note</script>")
 
     def test_empty_recording_and_no_procedures_have_clear_empty_states(self):
         Procedure.objects.filter(mouse__in=self.mice).delete()
@@ -584,7 +617,9 @@ class AnimalSummaryTests(AuthenticatedTestCase):
             individual_mouse_field_prefix(self.mice[0]) + "_mouse_id": "Renamed procedure animal",
         })
         self.assertEqual(result.status_code, 302)
-        summary_return = parse_qs(urlsplit(result.url).query)["return_url"][0]
+        # Saving leaves the editor straight away, back on the summary with the new ID.
+        summary_return = result.url
+        self.assertEqual(urlsplit(summary_return).path, view_url)
         self.assertEqual(parse_qs(urlsplit(summary_return).query)["selected_mouse"], ["Renamed procedure animal", self.mice[1].pk])
         self.assertContains(self.client.get(summary_return), "Renamed procedure animal")
 

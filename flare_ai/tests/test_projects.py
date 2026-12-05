@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.test import SimpleTestCase, TestCase
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from pydantic import ValidationError
 
@@ -59,6 +60,11 @@ class ProjectSearchTests(TestCase):
         cls.experiment = Experiment.objects.create(
             project=cls.calcium, name="Calcium sessions",
         )
+        cls.federico = get_user_model().objects.create_user(username="federico")
+        cls.someone = get_user_model().objects.create_user(username="someone")
+        cls.calcium.members.add(cls.federico)
+        cls.services.members.add(cls.federico)
+        cls.legacy.members.add(cls.someone)
 
     def ids(self, **fields):
         return set(filter_projects(ProjectSearchInput(**fields)).values_list("pk", flat=True))
@@ -68,8 +74,8 @@ class ProjectSearchTests(TestCase):
         self.assertNotIn(self.legacy.pk, self.ids(name="calcium imaging"))
         self.assertIn(self.legacy.pk, self.ids(name="legacy behaviour"))
         self.assertNotIn(self.calcium.pk, self.ids(name="legacy behaviour"))
-        self.assertIn(self.calcium.pk, self.ids(lab_member="federico"))
-        self.assertNotIn(self.legacy.pk, self.ids(lab_member="federico"))
+        self.assertIn(self.calcium.pk, self.ids(member="federico"))
+        self.assertNotIn(self.legacy.pk, self.ids(member="federico"))
         self.assertIn(self.calcium.pk, self.ids(description="two-photon"))
         self.assertNotIn(self.legacy.pk, self.ids(description="two-photon"))
         self.assertIn(self.legacy.pk, self.ids(active=False))
@@ -78,7 +84,7 @@ class ProjectSearchTests(TestCase):
     def test_filters_combine_with_and(self):
         self.assertNotIn(self.calcium.pk, self.ids(name="calcium imaging", active=False))
         self.assertNotIn(self.legacy.pk, self.ids(name="calcium imaging", active=False))
-        combined = self.ids(name="legacy behaviour", active=False, lab_member="someone")
+        combined = self.ids(name="legacy behaviour", active=False, member="someone")
         self.assertIn(self.legacy.pk, combined)
         self.assertNotIn(self.calcium.pk, combined)
 
@@ -88,7 +94,7 @@ class ProjectSearchTests(TestCase):
         self.assertNotIn(self.services.pk, self.ids(is_service=False))
         self.assertIn(self.calcium.pk, self.ids(is_service=False))
         # The default (no is_service) hides service projects.
-        default = self.ids(lab_member="federico")
+        default = self.ids(member="federico")
         self.assertIn(self.calcium.pk, default)
         self.assertNotIn(self.services.pk, default)
 
@@ -105,7 +111,7 @@ class ProjectSearchTests(TestCase):
         result = search_projects(ProjectSearchInput(name="calcium imaging"))
         row = next(item for item in result["projects"] if item["project_id"] == self.calcium.pk)
         self.assertEqual(row["name"], "Calcium imaging")
-        self.assertEqual(row["lab_member"], "Federico Rossi")
+        self.assertEqual(row["members"], ["federico"])
         self.assertEqual(row["active"], True)
         self.assertEqual(row["start_date"], "2026-01-01")
         self.assertEqual(row["end_date"], "2026-06-30")

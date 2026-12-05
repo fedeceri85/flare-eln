@@ -8,10 +8,10 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import (
-    BigIntegerField, DateField, F, FloatField, OuterRef,
+    BigIntegerField, DateField, F, FloatField, OuterRef, Prefetch,
     Q, Subquery, TextField, Value,
 )
-from django.db.models.fields.json import KeyTextTransform, compile_json_path
+from django.db.models.fields.json import KeyTextTransform, KeyTransform, compile_json_path
 from django.db.models.functions import Cast, Coalesce, Lower, NullIf
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from ..forms import RecordingForm, normalize_choice_values
 from ..forms.recording_images import RecordingMediaUploadForm
+from ..history import build_recording_history, track_recording_changes
 from ..recording_images import (
     discard_document_files, discard_image_files, save_documents, save_images,
 )
@@ -122,7 +123,10 @@ def recording_for_experiment_or_404(experiment, recording_pk):
             "owner",
             "experiment",
             "recording_type",
-        ).prefetch_related("mice", "images__storage_location"),
+        ).prefetch_related(
+            Prefetch("mice", queryset=Mouse.all_objects.all()),
+            "images__storage_location",
+        ),
         pk=recording_pk,
     )
 
@@ -181,6 +185,7 @@ def order_recordings(recordings, recording_type, sort, direction):
     )
     expressions = {
         "recording_date": F("recording_date"),
+        "owner": Lower(F("owner__username")),
         "mice": Lower(Subquery(first_animal)),
         "crossing": Lower(Subquery(first_animal_crossing)),
         "data_paths": Lower(NullIf(KeyTextTransform(0, "data_paths"), Value(""), output_field=TextField())),
@@ -197,6 +202,16 @@ def order_recordings(recordings, recording_type, sort, direction):
             if not field.active or not field.display_in_table:
                 continue
             value = NullableJSONTextTransform(field.key, "values")
+            if field.data_type in RecordingField.USER_TYPES:
+                value = Coalesce(
+                    NullIf(
+                        NullableJSONTextTransform("text", KeyTransform(field.key, "values")),
+                        Value(""),
+                        output_field=TextField(),
+                    ),
+                    NullIf(value, Value(""), output_field=TextField()),
+                    output_field=TextField(),
+                )
             value = NullIf(value, Value(""), output_field=TextField())
             if field.data_type == RecordingField.INTEGER:
                 value = Cast(value, BigIntegerField())
@@ -337,6 +352,14 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
             queryset = queryset.filter(**{f"{lookup_root}__icontains": value})
             continue
 
+        if recording_field.data_type in RecordingField.USER_TYPES:
+            queryset = queryset.filter(
+                Q(**{f"{lookup_root}__text__icontains": value})
+                | Q(**{f"{lookup_root}__username__icontains": value})
+                | Q(**{f"{lookup_root}__icontains": value})
+            )
+            continue
+
         typed_value, is_valid = parse_recording_field_filter_value(
             recording_field,
             value,
@@ -354,7 +377,7 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
 def recording_animals(request, project_pk, experiment_pk, recording_pk):
     project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
     recording = recording_for_experiment_or_404(experiment, recording_pk)
-    mice = list(recording.mice.select_related(
+    mice = list(recording.mice(manager="all_objects").select_related(
         "protocol", "added_by", "crossing_definition__species",
     ).order_by("mouse_id"))
     return_url = safe_return_url(request, experiment_recordings_url(project, experiment))
@@ -380,9 +403,9 @@ def recordings_page(request, project_pk, experiment_pk):
     filter_values = read_filter_values(request.GET, filter_specs)
     recordings = (
         experiment.recordings
-        .select_related("owner", "experiment", "recording_type")
+        .select_related("owner", "owner__appearance", "experiment", "recording_type")
         .prefetch_related(
-            "mice", "mice__crossing_definition",
+            Prefetch("mice", queryset=Mouse.all_objects.all()), "mice__crossing_definition",
             "mice__crossing_definition__crossing_lines__line",
             "mice__genotype_calls", "mice__genotype_calls__mouse_line",
         )
@@ -518,6 +541,7 @@ def recordings_page(request, project_pk, experiment_pk):
             ),
             "experiments_url": experiments_url,
             "experiments_link_label": experiments_link_label,
+            "can_modify_experiment": can_modify_experiment(request.user, experiment),
         },
     )
 
@@ -527,6 +551,8 @@ def select_recording_mouse(request, project_pk, experiment_pk):
         project_pk,
         experiment_pk,
     )
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
     fallback_url = add_recording_url(project, experiment)
     return_url = safe_return_url(request, fallback_url)
     selected_mouse_id_values = selected_mouse_ids(request)
@@ -565,16 +591,22 @@ def select_recording_mouse(request, project_pk, experiment_pk):
         mouse.pk
         for mouse in page_obj
     }
+    archived_selected_mice = list(
+        Mouse.all_objects.archived().filter(pk__in=selected_mouse_id_values).order_by("mouse_id")
+    )
+    archived_selected_ids = {mouse.pk for mouse in archived_selected_mice}
     hidden_selected_mouse_ids = [
         mouse_id
         for mouse_id in selected_mouse_id_values
-        if mouse_id not in visible_mouse_ids
+        if mouse_id not in visible_mouse_ids and mouse_id not in archived_selected_ids
     ]
     selected_mice = []
 
     if selected_mouse_id_values:
         try:
-            selected_mice = selected_mice_for_ids(selected_mouse_id_values)
+            selected_mice = list(
+                Mouse.all_objects.filter(pk__in=selected_mouse_id_values).order_by("mouse_id")
+            )
         except Mouse.DoesNotExist:
             selected_mice = []
 
@@ -624,6 +656,7 @@ def select_recording_mouse(request, project_pk, experiment_pk):
             "return_url": return_url,
             "selected_mice": selected_mice,
             "hidden_selected_mouse_ids": hidden_selected_mouse_ids,
+            "archived_selected_mice": archived_selected_mice,
             "add_animals_url": url_with_query_params(
                 reverse("lab:add_litter_all"),
                 return_url=selected_return_url,
@@ -638,6 +671,8 @@ def add_recording(request, project_pk, experiment_pk):
         project_pk,
         experiment_pk,
     )
+    if not can_modify_experiment(request.user, experiment):
+        raise PermissionDenied
     recordings_url = experiment_recordings_url(project, experiment)
     return_url = safe_return_url(request, recordings_url)
     form_url = (
@@ -683,8 +718,9 @@ def add_recording(request, project_pk, experiment_pk):
             images = []
             documents = []
             try:
-                with transaction.atomic():
+                with track_recording_changes(actor=request.user, source="web") as history:
                     recording = form.save()
+                    history.created(recording)
                     if media_form.cleaned_data["images"]:
                         images = save_images(recording, media_form.cleaned_data["images"])
                     if media_form.cleaned_data["documents"]:
@@ -766,7 +802,12 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
             return selection_redirect
 
         if form.is_valid():
-            recording = form.save()
+            with track_recording_changes(
+                actor=request.user,
+                source="web",
+                recordings=[recording],
+            ):
+                recording = form.save()
             discard_recording_form_draft(request)
             messages.success(
                 request,
@@ -798,6 +839,7 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
             "recording": recording,
             "return_url": return_url,
             "selected_mice": form.selected_mice_for_display(),
+            "history_events": build_recording_history(recording),
             **mouse_workflow_urls,
         },
     )
@@ -817,7 +859,7 @@ def delete_selected_recordings(request, project_pk, experiment_pk):
     with transaction.atomic():
         recordings = list(
             experiment.recordings.select_for_update().filter(pk__in=ids)
-            .prefetch_related("mice").order_by("-recording_date", "-recording_id")
+            .prefetch_related(Prefetch("mice", queryset=Mouse.all_objects.all())).order_by("-recording_date", "-recording_id")
         )
         if len(recordings) != len(ids):
             raise Http404("One or more selected recordings no longer belong to this experiment.")
@@ -825,8 +867,13 @@ def delete_selected_recordings(request, project_pk, experiment_pk):
             require_recording_modify_permission(request.user, recording)
         if request.POST.get("confirm_delete") == "yes":
             count = len(recordings)
-            for recording in recordings:
-                recording.delete()
+            with track_recording_changes(
+                actor=request.user,
+                source="web",
+                recordings=recordings,
+            ):
+                for recording in recordings:
+                    recording.delete()
             messages.success(request, f"Deleted {count} recording{'s' if count != 1 else ''}.")
             return redirect(return_url)
     return render(request, "lab/delete_selected_recordings.html", {
@@ -847,7 +894,12 @@ def delete_recording(request, project_pk, experiment_pk, recording_pk):
 
     if request.method == "POST":
         recording_pk = recording.pk
-        recording.delete()
+        with track_recording_changes(
+            actor=request.user,
+            source="web",
+            recordings=[recording],
+        ):
+            recording.delete()
         messages.success(
             request,
             f"Recording {recording_pk} was deleted successfully.",
@@ -864,3 +916,4 @@ def delete_recording(request, project_pk, experiment_pk, recording_pk):
             "return_url": return_url,
         },
     )
+from ..access import can_modify_experiment

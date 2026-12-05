@@ -3,7 +3,7 @@
     if (!root) return;
 
     const storageKey = "flare-ai-chat-v1";
-    const assistantName = root.dataset.assistantName || "Marcott-E";
+    const assistantName = root.dataset.assistantName || "FLARE-AI";
     const launcher = root.querySelector("[data-ai-launcher]");
     const drawer = root.querySelector("[data-ai-drawer]");
     const closeButton = root.querySelector("[data-ai-close]");

@@ -1,0 +1,21 @@
+{% extends 'lab/settings_base.html' %}{% load user_display %}
+{% block main_class %}container container-narrow{% endblock %}
+{# Personal page, open to every user: no workspace Settings sidebar. #}
+{% block settings_sidebar %}{% endblock %}
+{% block title %}User settings{% endblock %}
+{% block page_title %}User settings{% endblock %}
+{% block page_subtitle %}<p>Manage your personal appearance and sign-in password.</p>{% endblock %}
+{% block settings_content %}
+    <form method="post" class="form-card">
+        {% csrf_token %}
+        <h2 class="settings-section-title">Display colour</h2>
+        <p class="settings-help">Your current attribution tag: {% user_tag request.user %}</p>
+        {% include 'lab/components/form_fields.html' with form=form %}
+        <div class="actions"><button class="button button-primary" type="submit">Save colour</button></div>
+    </form>
+    <section class="form-card">
+        <h2 class="settings-section-title">Password</h2>
+        <p class="settings-help">Change the password used to sign in to your account.</p>
+        <div class="actions"><a class="button" href="{% url 'lab:password_change' %}">Change password</a></div>
+    </section>
+{% endblock %}

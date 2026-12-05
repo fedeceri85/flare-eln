@@ -15,6 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from ..forms import RecordingForm
 from ..animal_summary import build_animal_summary
+from ..history import build_animal_history_tables
 from ..models import (
     CrossingLine,
     Experiment,
@@ -86,16 +87,25 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
     )
     entry_tab = "individual" if len(mice) > 1 else "shared"
     active_tab = request.GET.get("mouse_editor_tab", entry_tab)
-    available_tabs = {"shared", "family", "procedures", "services"} | ({"individual"} if len(mice) > 1 else set())
+    available_tabs = {"shared", "family", "procedures", "services", "history"} | ({"individual"} if len(mice) > 1 else set())
     if active_tab not in available_tabs:
         active_tab = entry_tab
     summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab)
-    summary = build_animal_summary(mice, user=request.user)
+    active_mice = [mouse for mouse in mice if mouse.archived_at is None]
+    summary = build_animal_summary(
+        mice,
+        user=request.user if len(active_mice) == len(mice) else None,
+    )
     from ..family import build_family_sections, build_parent_groups
     family_url = url_with_query_params(summary_url, mouse_editor_tab="family")
     summary["family_return_url"] = family_url
     summary["family_url"] = family_url
-    summary["family_fragment_url"] = url_with_query_params(reverse("lab:family_fragment"), selected_mouse=[mouse.pk for mouse in mice], return_url=family_url)
+    summary["family_fragment_url"] = url_with_query_params(
+        reverse("lab:family_fragment"),
+        selected_mouse=[mouse.pk for mouse in mice],
+        return_url=family_url,
+        include_archived="1" if len(active_mice) != len(mice) else None,
+    )
     summary["family_loaded"] = active_tab == "family"
     if summary["family_loaded"]:
         summary["family_sections"] = build_family_sections(mice, family_url)
@@ -120,10 +130,11 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         # should send the user back after choosing a report format.
         "export_return_url": summary_url,
         "active_tab": active_tab,
+        "animal_history_tables": build_animal_history_tables(mice),
         "edit_animals_url": url_with_query_params(
-            edit_url, selected_mouse=[mouse.pk for mouse in mice],
+            edit_url, selected_mouse=[mouse.pk for mouse in active_mice],
             mouse_editor_tab=active_tab, return_url=summary_url,
-        ) if mice else "",
+        ) if active_mice else "",
     }
 
 
@@ -273,7 +284,7 @@ def apply_current_year_filter(queryset, year):
         Q(date_of_birth__year=year)
         | Q(protocol_start_date__year=year)
         | Q(cull_date__year=year)
-        | Q(procedures__date__year=year)
+        | Q(procedures__date__year=year, procedures__cancelled_at__isnull=True)
     ).distinct()
 
 

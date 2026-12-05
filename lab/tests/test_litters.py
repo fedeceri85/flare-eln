@@ -49,7 +49,7 @@ class AddLitterTests(AuthenticatedTestCase):
     def litter_payload(self, **overrides):
         payload = {
             "return_url": self.protocol_url,
-            "mouse_numbers": "10-11",
+            "mouse_numbers": "110-111",
             "date_of_birth": "2026-01-02",
             "breeding_pair": "Line A",
             "sex": "F",

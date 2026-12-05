@@ -7,16 +7,18 @@ from xml.sax.saxutils import escape
 
 from django.utils import timezone
 
-from .models import format_postnatal_age, genotype_category_labels
+from .models import RecordingField, format_postnatal_age, genotype_category_labels
 from .ui import recording_field_label
+from .user_display import recording_user_value_plain, user_initials
 
 
 def recording_report_data(experiment, recordings):
+    recordings = list(recordings)
     kind = experiment.recording_type
     fields = list(kind.fields.all()) if kind else []
     show_animal_age = bool(kind and kind.show_animal_age)
-    headings = ["Date", "Animals"]
-    widths = [16, 28]
+    headings = ["Date", "Added by", "Animals"]
+    widths = [16, 22, 28]
     if show_animal_age:
         headings.append("Age at recording")
         widths.append(20)
@@ -27,6 +29,15 @@ def recording_report_data(experiment, recordings):
     headings.extend(["Recording Paths", "Notes"])
     widths.extend([40, 44])
     rows = []
+    user_field_keys = {field.key for field in fields if field.data_type in RecordingField.USER_TYPES}
+    user_ids = {
+        value.get("user_id")
+        for recording in recordings
+        for key, value in recording.values.items()
+        if key in user_field_keys and isinstance(value, dict) and isinstance(value.get("user_id"), int)
+    }
+    from django.contrib.auth import get_user_model
+    recording_users = get_user_model().objects.in_bulk(user_ids) if user_ids else {}
     genotype_labels = genotype_category_labels()
     for recording in recordings:
         mice = sorted(
@@ -35,6 +46,11 @@ def recording_report_data(experiment, recordings):
         values = []
         for field in fields:
             value = recording.values.get(field.key)
+            if field.data_type in RecordingField.USER_TYPES:
+                value = recording_user_value_plain(
+                    value, recording_users,
+                    full_name=field.data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+                )
             if field.data_type == "date" and isinstance(value, str):
                 try:
                     value = date.fromisoformat(value)
@@ -43,6 +59,7 @@ def recording_report_data(experiment, recordings):
             values.append(value)
         row = [
             recording.recording_date,
+            user_initials(recording.owner) if recording.owner else "—",
             "\n".join(mouse.pk for mouse in mice),
         ]
         if show_animal_age:
@@ -118,7 +135,7 @@ def render_recording_excel(data, project_name, experiment_name):
         lines = max(sum(max(1, ceil(len(line) / (width - 2))) for line in display_value(cell.value).split("\n"))
                     for cell, width in zip(sheet[row], data["widths"]))
         sheet.row_dimensions[row].height = min(409, max(30, 15 * lines + 8))
-    sheet.freeze_panes = "C4"
+    sheet.freeze_panes = "D4"
     sheet.auto_filter.ref = f"A3:{get_column_letter(last)}{sheet.max_row}"
     sheet.print_title_rows = "1:3"
     sheet.print_area = f"A1:{get_column_letter(last)}{sheet.max_row}"

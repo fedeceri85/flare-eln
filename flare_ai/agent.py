@@ -9,7 +9,7 @@ from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from flare_ai.context import AIRequestContext
-from flare_ai.models import AIProviderSettings
+from flare_ai.models import DEFAULT_ASSISTANT_NAME, AIProviderSettings
 from flare_ai.tools.animal_forms import prepare_animal_form
 from flare_ai.tools.attachment_reader import read_attachment
 from flare_ai.tools.spreadsheet_import import (
@@ -182,7 +182,7 @@ def get_agent() -> Agent[AIRequestContext, str]:
     base_url = cfg.base_url.strip()
     api_key = cfg.api_key.strip()
     model_name = cfg.model_name.strip()
-    assistant_name = cfg.assistant_name.strip() or "Marcott-E"
+    assistant_name = cfg.assistant_name.strip() or DEFAULT_ASSISTANT_NAME
     if not all((base_url, api_key, model_name)):
         raise ImproperlyConfigured(
             "FLARE AI is enabled but the provider is not configured. "

@@ -1,0 +1,28 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Archived animals{% endblock %}
+{% block page_title %}Archived animals{% endblock %}
+{% block main_class %}container container-fluid{% endblock %}
+
+{% block page_subtitle %}<p>Deleted animal records retained for history and restoration.</p>{% endblock %}
+
+{% block content %}
+<form method="get" class="form-card compact-form">
+    <div class="procedure-create-grid">
+        <label>Animal ID <input name="animal_id" value="{{ filters.animal_id }}"></label>
+        <label>Local identifier <input name="local_id" value="{{ filters.local_id }}"></label>
+        <label>Protocol <input name="protocol" value="{{ filters.protocol }}"></label>
+        <label>Deleted date <input type="date" name="archived_date" value="{{ filters.archived_date }}"></label>
+    </div>
+    <div class="actions"><button class="button button-primary" type="submit">Apply filters</button><a class="button" href="{% url 'lab:archived_mice' %}">Clear</a></div>
+</form>
+<div class="table-card"><div class="table-scroll"><table class="data-table">
+    <thead><tr><th>Animal ID</th><th>Local identifier</th><th>Protocol</th><th>Status</th><th>Deleted</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for mouse in page_obj %}
+        <tr><td><a class="mouse-link" href="{% url 'lab:animal_summary' mouse.pk %}">{{ mouse.mouse_id }}</a></td><td>{{ mouse.tattoo|default:"—" }}</td><td>{{ mouse.protocol|default:"—" }}</td><td>{{ mouse.status }}</td><td>{{ mouse.archived_at|date:"j M Y, H:i" }}</td><td><a class="table-row-action" href="{% url 'lab:restore_mouse' mouse.pk %}">Restore</a></td></tr>
+    {% empty %}<tr><td colspan="6">No archived animals match these filters.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div>
+{% if page_obj.paginator.num_pages > 1 %}<nav class="pagination" aria-label="Archived animal pages">{% if page_obj.has_previous %}<a href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+{% endblock %}

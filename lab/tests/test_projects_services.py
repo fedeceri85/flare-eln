@@ -1,8 +1,9 @@
 from datetime import date
 from urllib.parse import parse_qs, urlencode, urlsplit
 from django.test import override_settings
+from django.contrib.auth import get_user_model
 from django.urls import reverse
-from ..models import Experiment, Project, RecordingType
+from ..models import Experiment, HistoryEvent, Project, RecordingType
 from ._support import AuthenticatedTestCase
 
 
@@ -40,6 +41,11 @@ class ProjectsPageTests(AuthenticatedTestCase):
             active=True,
             is_service=True,
         )
+        self.alice = get_user_model().objects.create_user(username="alice")
+        self.bob = get_user_model().objects.create_user(username="bob")
+        self.active_project.members.add(self.alice, self.user)
+        self.inactive_project.members.add(self.alice, self.user)
+        self.other_active_project.members.add(self.bob, self.user)
 
     def test_home_page_renders_active_projects_card(self):
         response = self.client.get(reverse("lab:home"))
@@ -82,7 +88,7 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         for label in (
             "Name",
-            "Lab Member",
+            "Members",
             "Description",
             "Start Date",
             "End Date",
@@ -125,8 +131,8 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.inactive_project.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
 
-    def test_projects_page_filters_by_partial_lab_member(self):
-        response = self.client.get(f"{self.projects_url}?lab_member=ali")
+    def test_projects_page_filters_by_partial_member(self):
+        response = self.client.get(f"{self.projects_url}?member=ali")
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.active_project.name)
@@ -134,9 +140,9 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.inactive_project.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
 
-    def test_inactive_projects_page_filters_by_partial_lab_member(self):
+    def test_inactive_projects_page_filters_by_partial_member(self):
         response = self.client.get(
-            f"{self.projects_url}?status=inactive&lab_member=ali"
+            f"{self.projects_url}?status=inactive&member=ali"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -151,7 +157,6 @@ class ProjectsPageTests(AuthenticatedTestCase):
             {
                 "return_url": self.projects_url,
                 "name": "New Synapse Project",
-                "lab_member": "CD",
                 "description": "New project description",
                 "start_date": "2026-04-01",
                 "end_date": "2026-09-01",
@@ -163,11 +168,16 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertEqual(response["Location"], self.projects_url)
 
         project = Project.objects.get(name="New Synapse Project")
-        self.assertEqual(project.lab_member, "CD")
+        self.assertEqual(project.created_by, self.user)
+        self.assertIn(self.user, project.members.all())
         self.assertEqual(project.description, "New project description")
         self.assertEqual(project.start_date, date(2026, 4, 1))
         self.assertEqual(project.end_date, date(2026, 9, 1))
         self.assertTrue(project.active)
+        event = HistoryEvent.objects.get(record_type="project", record_id=str(project.pk))
+        self.assertEqual(event.action, "create")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(event.source, "web")
 
     def test_edit_project_updates_fields(self):
         response = self.client.post(
@@ -175,7 +185,6 @@ class ProjectsPageTests(AuthenticatedTestCase):
             {
                 "return_url": self.projects_url,
                 "name": "Updated Cortex Mapping",
-                "lab_member": "EF",
                 "description": "Updated description",
                 "start_date": "2026-05-01",
                 "end_date": "2026-10-01",
@@ -188,11 +197,16 @@ class ProjectsPageTests(AuthenticatedTestCase):
 
         self.active_project.refresh_from_db()
         self.assertEqual(self.active_project.name, "Updated Cortex Mapping")
-        self.assertEqual(self.active_project.lab_member, "EF")
         self.assertEqual(self.active_project.description, "Updated description")
         self.assertEqual(self.active_project.start_date, date(2026, 5, 1))
         self.assertEqual(self.active_project.end_date, date(2026, 10, 1))
         self.assertTrue(self.active_project.active)
+        event = HistoryEvent.objects.get(
+            record_type="project",
+            record_id=str(self.active_project.pk),
+        )
+        self.assertEqual(event.action, "update")
+        self.assertEqual(event.changes["name"]["to"], "Updated Cortex Mapping")
 
     def test_edit_project_can_mark_project_inactive(self):
         response = self.client.post(
@@ -210,6 +224,12 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 302)
         self.active_project.refresh_from_db()
         self.assertFalse(self.active_project.active)
+        event = HistoryEvent.objects.get(
+            record_type="project",
+            record_id=str(self.active_project.pk),
+        )
+        self.assertEqual(event.action, "deactivate")
+        self.assertEqual(event.changes["active"], {"from": True, "to": False})
 
         response = self.client.get(self.projects_url)
         active_project_names = [
@@ -220,6 +240,32 @@ class ProjectsPageTests(AuthenticatedTestCase):
 
         response = self.client.get(f"{self.projects_url}?status=inactive")
         self.assertContains(response, self.active_project.name)
+
+    def test_edit_project_can_reactivate_and_noop_creates_no_event(self):
+        url = reverse("lab:edit_project", args=[self.inactive_project.pk])
+        data = {
+            "name": self.inactive_project.name,
+            "lab_member": self.inactive_project.lab_member,
+            "description": self.inactive_project.description,
+            "start_date": "2025-03-05",
+            "end_date": "2025-12-20",
+            "active": "on",
+        }
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        event = HistoryEvent.objects.get(
+            record_type="project",
+            record_id=str(self.inactive_project.pk),
+        )
+        self.assertEqual(event.action, "reactivate")
+
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(
+            HistoryEvent.objects.filter(
+                record_type="project",
+                record_id=str(self.inactive_project.pk),
+            ).count(),
+            1,
+        )
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
@@ -300,18 +346,25 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.context["record_count"]["count"], 2)
 
     def test_experiments_page_renders_columns_actions_and_back_buttons(self):
+        self.current_experiment.members.add(self.user)
         response = self.client.get(self.experiments_url)
 
         self.assertEqual(response.status_code, 200)
         for label in (
             "Name",
             "Type",
+            "Members",
             "Description",
             "Start Date",
             "End Date",
             "Actions",
         ):
             self.assertContains(response, label)
+
+        table = response.context["table"]
+        member_index = [column.get("label") for column in table["columns"]].index("Members")
+        member_values = [str(row["cells"][member_index]["value"]) for row in table["rows"]]
+        self.assertTrue(any("user-tag" in value for value in member_values))
 
         self.assertContains(response, 'href="/"')
         self.assertContains(response, f'href="{reverse("lab:projects_page")}"')
@@ -379,6 +432,10 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertEqual(experiment.start_date, date(2026, 4, 1))
         self.assertEqual(experiment.end_date, date(2026, 9, 1))
         self.assertFalse(experiment.archived)
+        event = HistoryEvent.objects.get(record_type="experiment", record_id=str(experiment.pk))
+        self.assertEqual(event.action, "create")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(event.source, "web")
 
     def test_add_experiment_from_animal_picker_preselects_type_and_restores_destination(self):
         editor_url = reverse("lab:edit_selected_mice_all") + "?" + urlencode({
@@ -450,6 +507,12 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertEqual(self.current_experiment.start_date, date(2026, 5, 1))
         self.assertEqual(self.current_experiment.end_date, date(2026, 10, 1))
         self.assertFalse(self.current_experiment.archived)
+        event = HistoryEvent.objects.get(
+            record_type="experiment",
+            record_id=str(self.current_experiment.pk),
+        )
+        self.assertEqual(event.action, "update")
+        self.assertEqual(event.changes["name"]["to"], "Updated Tone Mapping")
 
     def test_edit_experiment_can_archive_experiment(self):
         response = self.client.post(
@@ -471,6 +534,12 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 302)
         self.current_experiment.refresh_from_db()
         self.assertTrue(self.current_experiment.archived)
+        event = HistoryEvent.objects.get(
+            record_type="experiment",
+            record_id=str(self.current_experiment.pk),
+        )
+        self.assertEqual(event.action, "archive")
+        self.assertEqual(event.changes["archived"], {"from": False, "to": True})
 
         response = self.client.get(self.experiments_url)
         current_experiment_names = [
@@ -484,6 +553,28 @@ class ExperimentsPageTests(AuthenticatedTestCase):
 
         response = self.client.get(f"{self.experiments_url}?status=archived")
         self.assertContains(response, self.current_experiment.name)
+
+    def test_edit_experiment_can_restore_archived_experiment(self):
+        response = self.client.post(
+            reverse(
+                "lab:edit_experiment",
+                args=[self.project.pk, self.archived_experiment.pk],
+            ),
+            {
+                "name": self.archived_experiment.name,
+                "recording_type_query": self.archived_experiment.recording_type.name,
+                "description": self.archived_experiment.description,
+                "start_date": "2025-03-05",
+                "end_date": "2025-12-20",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        event = HistoryEvent.objects.get(
+            record_type="experiment",
+            record_id=str(self.archived_experiment.pk),
+        )
+        self.assertEqual(event.action, "restore")
+        self.assertEqual(event.changes["archived"], {"from": True, "to": False})
 
     def test_edit_experiment_is_project_scoped(self):
         response = self.client.get(

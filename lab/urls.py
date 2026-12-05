@@ -2,10 +2,11 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from .views import parentage as parentage_views
 from .views.maintenance import maintenance
+from .views import project_licence as licence_views
 from .views import sharing as sharing_views
 from .views.animal_reports import animal_report
 from .views.recording_reports import recording_report
-from django.urls import path, register_converter
+from django.urls import path, register_converter, reverse_lazy
 
 from . import converters, views
 
@@ -33,6 +34,12 @@ urlpatterns = [
     path("projects/<int:project_pk>/experiments/<int:experiment_pk>/recordings/<int:recording_pk>/images/", protected(views.recording_images), name="recording_images"),
     path("settings/maintenance/", protected(maintenance), name="maintenance"),
     path("settings/", protected(views.settings_page), name="settings_page"),
+    path("settings/user/", protected(views.user_settings), name="user_settings"),
+    path("settings/project-licence/", protected(licence_views.project_licence_admin), name="project_licence_admin"),
+    path("settings/project-licence/<slug:kind>/", protected(licence_views.licence_table), name="licence_table"),
+    path("settings/project-licence/<slug:kind>/new/", protected(licence_views.edit_licence_item), name="add_licence_item"),
+    path("settings/project-licence/<slug:kind>/<int:pk>/edit/", protected(licence_views.edit_licence_item), name="edit_licence_item"),
+    path("settings/project-licence/<slug:kind>/<int:pk>/delete/", protected(licence_views.delete_licence_item), name="delete_licence_item"),
     path("settings/genotype-categories/", protected(views.genotype_categories), name="genotype_categories"),
     path("settings/genotype-categories/new/", protected(views.edit_genotype_category), name="add_genotype_category"),
     path("settings/genotype-categories/<int:pk>/edit/", protected(views.edit_genotype_category), name="edit_genotype_category"),
@@ -46,6 +53,9 @@ urlpatterns = [
     path("settings/import-templates/<int:pk>/rename/", protected(views.rename_import_template), name="rename_import_template"),
     path("settings/import-templates/<int:pk>/delete/", protected(views.delete_import_template), name="delete_import_template"),
     path("settings/visualisation/", protected(views.visualisation_settings), name="visualisation_settings"),
+    path("settings/users/", protected(views.users_page), name="users_page"),
+    path("settings/users/add/", protected(views.edit_user_access), name="add_user_access"),
+    path("settings/users/<int:user_pk>/edit/", protected(views.edit_user_access), name="edit_user_access"),
     path(
         "login/",
         auth_views.LoginView.as_view(
@@ -58,6 +68,21 @@ urlpatterns = [
         "logout/",
         auth_views.LogoutView.as_view(),
         name="logout",
+    ),
+    path(
+        "password/change/",
+        protected(auth_views.PasswordChangeView.as_view(
+            template_name="lab/password_change.html",
+            success_url=reverse_lazy("lab:password_change_done"),
+        )),
+        name="password_change",
+    ),
+    path(
+        "password/change/done/",
+        protected(auth_views.PasswordChangeDoneView.as_view(
+            template_name="lab/password_change_done.html",
+        )),
+        name="password_change_done",
     ),
     path(
         "",
@@ -190,6 +215,11 @@ urlpatterns = [
         name="edit_project",
     ),
     path(
+        "projects/<int:project_pk>/members/",
+        protected(views.edit_project_members),
+        name="edit_project_members",
+    ),
+    path(
         "projects/<int:project_pk>/experiments/",
         protected(views.experiments_page),
         name="experiments_page",
@@ -272,6 +302,11 @@ urlpatterns = [
         name="mice_page",
     ),
     path(
+        "mice/archived/",
+        protected(views.archived_mice),
+        name="archived_mice",
+    ),
+    path(
         "mice/add-mouse/",
         protected(views.add_mouse),
         name="add_mouse_all",
@@ -308,6 +343,11 @@ urlpatterns = [
         name="animal_summary",
     ),
     path(
+        "mice/<mousepk:mouse_pk>/restore/",
+        protected(views.restore_mouse),
+        name="restore_mouse",
+    ),
+    path(
         "mice/<mousepk:mouse_pk>/edit/",
         protected(views.edit_mouse),
         name="edit_mouse",
@@ -326,6 +366,11 @@ urlpatterns = [
         "mice/<mousepk:mouse_pk>/procedures/<int:procedure_pk>/edit/",
         protected(views.edit_mouse_procedure),
         name="edit_mouse_procedure",
+    ),
+    path(
+        "mice/<mousepk:mouse_pk>/procedures/<int:procedure_pk>/cancel/",
+        protected(views.cancel_mouse_procedure),
+        name="cancel_mouse_procedure",
     ),
     path(
         "mice/<mousepk:mouse_pk>/procedures/<int:procedure_pk>/delete/",

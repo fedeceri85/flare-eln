@@ -2,12 +2,13 @@
 from urllib.parse import parse_qs, urlsplit
 
 from django import forms
+from django.db.models import Prefetch
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from ..models import UsageEvent
+from ..models import Mouse, UsageEvent
 from ..usage import record_usage
 from ..recording_reports import recording_report_data, render_recording_excel, render_recording_pdf
 from .common import experiment_for_project_or_404, experiment_recordings_url, safe_return_url
@@ -36,8 +37,8 @@ def recording_report(request, project_pk, experiment_pk):
     downloading = request.method == "POST" and "download" in source
     form = RecordingReportForm(source if downloading else None, initial={"scope": "selected" if ids else "all", "format": "pdf"})
     if downloading and form.is_valid():
-        recordings = experiment.recordings.select_related("experiment", "recording_type").prefetch_related(
-            "mice",
+        recordings = experiment.recordings.select_related("experiment", "recording_type", "owner").prefetch_related(
+            Prefetch("mice", queryset=Mouse.all_objects.all()),
             "mice__crossing_definition",
             "mice__crossing_definition__crossing_lines__line",
             "mice__genotype_calls",

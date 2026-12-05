@@ -13,7 +13,6 @@ FILTER_LOOKUPS = {
     "procedure_date": "date",
     "procedure_date_from": "date__gte",
     "procedure_date_to": "date__lte",
-    "lab_member": "lab_member__icontains"
     }
 
 def recording_age_expression(days):
@@ -30,6 +29,11 @@ def filter_procedures(filters: ProcedureSearchInput):
         value = getattr(filters, name)
         if value is not None:
             procedures = procedures.filter(**{lookup: value})
+    if filters.lab_member is not None:
+        procedures = procedures.filter(
+            Q(performed_by__username__icontains=filters.lab_member)
+            | Q(lab_member__icontains=filters.lab_member)
+        )
     # Keep all animal constraints in one filter call so Animal ID and age must
     # describe the same member of a multi-animal recording.
     animal_conditions = Q()
@@ -77,7 +81,7 @@ def search_procedures(filters: ProcedureSearchInput):
     """
 
     matches = (filter_procedures(filters)
-        .select_related("mouse", "procedure_type"))
+        .select_related("mouse", "procedure_type", "performed_by"))
 
     procedures = list(matches[:21])
 
@@ -87,7 +91,7 @@ def search_procedures(filters: ProcedureSearchInput):
             "mouse_id": procedure.mouse.mouse_id,
             "procedure_type": procedure.procedure_type.name,
             "procedure_date": procedure.date.isoformat() if procedure.date else None,
-            "lab_member": procedure.lab_member,
+            "lab_member": procedure.performed_by.get_username() if procedure.performed_by_id else procedure.lab_member,
             "note": procedure.notes,
         })
 

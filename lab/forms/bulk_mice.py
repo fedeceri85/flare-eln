@@ -6,6 +6,8 @@ from copy import deepcopy
 from django import forms
 
 from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
     Crossing,
     Mouse,
     MouseGenotype,
@@ -13,8 +15,10 @@ from ..models import (
     MAX_SEVERITY_CHOICES,
     genotype_category_choices,
 )
+from .common import html_date_input
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import validate_procedure_drafts
+from ..utils import generate_mouse_id
 from .genetics import (
     active_crossings_queryset,
     crossing_choice_label,
@@ -23,6 +27,14 @@ from .genetics import (
     configure_genotype_modes,
     uses_shared_genotype,
 )
+
+
+class RowHiddenInput(forms.HiddenInput):
+    """Hidden input rendered by its own table row, not by the form's hidden-field loop."""
+
+    @property
+    def is_hidden(self):
+        return False
 
 
 class BulkMouseUpdateForm(forms.Form):
@@ -92,7 +104,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     protocol_start_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Protocol start date",
     )
 
@@ -102,7 +114,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     cull_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Cull date",
     )
 
@@ -138,7 +150,7 @@ class BulkMouseUpdateForm(forms.Form):
     )
     date_of_birth = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Date of birth",
     )
 
@@ -319,7 +331,14 @@ class BulkMouseUpdateForm(forms.Form):
                 required=False, max_length=100, initial=mouse.pk, label="Animal ID",
                 widget=forms.TextInput(attrs={"aria-label": f"{mouse.pk}: Animal ID"}),
             )
-            self.identity_rows.append({"mouse_id": mouse.pk, "field": self[f"{stem}_mouse_id"]})
+            self.fields[f"{stem}_generate_id"] = forms.BooleanField(
+                required=False, widget=RowHiddenInput(attrs={"data-generate-id-flag": "true"}),
+            )
+            self.identity_rows.append({
+                "mouse_id": mouse.pk, "field": self[f"{stem}_mouse_id"],
+                "generate_field": self[f"{stem}_generate_id"],
+                **self.generated_id_preview(mouse),
+            })
             crossing = self.selected_crossing if change_crossing and self.selected_crossing else crossings.get(mouse.crossing_definition_id)
             crossing = self.individual_crossing_override(mouse) or crossing
             if crossing and crossing.pk not in lines_by_crossing:
@@ -410,50 +429,160 @@ class BulkMouseUpdateForm(forms.Form):
                 }
         return updates
 
+    GENERATED_ID_REQUIREMENTS = (
+        ("date_of_birth", "date of birth"),
+        ("breeding_pair", "breeding pair"),
+        ("crossing", "crossing"),
+        ("tattoo", "local identifier"),
+    )
+
+    @staticmethod
+    def missing_generated_id_parts(values):
+        return [label for name, label in BulkMouseUpdateForm.GENERATED_ID_REQUIREMENTS if not values.get(name)]
+
+    def generated_id_preview(self, mouse):
+        """Preview the self-created ID from the animal's saved details."""
+        values = {
+            "date_of_birth": mouse.date_of_birth, "breeding_pair": (mouse.breeding_pair or "").strip(),
+            "crossing": mouse.crossing_definition or (mouse.crossing or "").strip(),
+            "tattoo": (mouse.tattoo or "").strip(),
+        }
+        missing = self.missing_generated_id_parts(values)
+        if missing:
+            return {"generated_id": "", "generate_unavailable": "Needs " + ", ".join(missing) + "."}
+        return {
+            "generated_id": generate_mouse_id(
+                values["date_of_birth"], values["breeding_pair"], values["crossing"], values["tattoo"],
+                current_id=mouse.pk,
+            ),
+            "generate_unavailable": "",
+        }
+
+    def final_identity_values(self, mouse, cleaned_data):
+        """Details this animal will have after the save, used to build its ID."""
+        updates = cleaned_data.get("individual_updates", {}).get(mouse.pk, {}).get("fields", {})
+
+        def shared(name, current):
+            if name in updates:
+                return updates[name]
+            if cleaned_data.get(f"update_{name}"):
+                return cleaned_data.get(name)
+            return current
+
+        crossing = cleaned_data.get("crossing_definition") if cleaned_data.get("update_crossing") else None
+        crossing = self.individual_crossing_override(mouse) or crossing
+        return {
+            "date_of_birth": shared("date_of_birth", mouse.date_of_birth),
+            "breeding_pair": (shared("breeding_pair", mouse.breeding_pair) or "").strip(),
+            "crossing": crossing or mouse.crossing_definition or (mouse.crossing or "").strip(),
+            "tattoo": (updates.get("tattoo", mouse.tattoo) or "").strip(),
+            "marking_type": shared("marking_type", mouse.marking_type),
+        }
+
+    def generated_id_previews(self):
+        """Temporary ID each animal would get from the submitted, unsaved values.
+
+        Call after ``is_valid()``. Unrelated form errors do not block a preview.
+        """
+        cleaned_data = getattr(self, "cleaned_data", {})
+        flagged = {
+            row["mouse_id"] for row in self.identity_rows
+            if cleaned_data.get(row["generate_field"].name)
+        }
+        renames = cleaned_data.get("mouse_id_renames", {})
+        # Mirror clean_mouse_ids: hand-typed IDs first, then flagged rows in order.
+        reserved = {
+            renames.get(row["mouse_id"], row["mouse_id"])
+            for row in self.identity_rows if row["mouse_id"] not in flagged
+        }
+        previews = {}
+        for mouse in self.selected_mice:
+            values = self.final_identity_values(mouse, cleaned_data)
+            missing = self.missing_generated_id_parts(values)
+            if missing:
+                previews[mouse.pk] = {"id": "", "error": "Needs " + ", ".join(missing) + "."}
+                continue
+            value = generate_mouse_id(
+                values["date_of_birth"], values["breeding_pair"], values["crossing"], values["tattoo"],
+                reserved=reserved, current_id=mouse.pk,
+            )
+            if mouse.pk in flagged:
+                reserved.add(value)
+            previews[mouse.pk] = {"id": value, "error": ""}
+        return previews
+
     def clean_mouse_ids(self, cleaned_data):
         renames = {}
         final_ids = {}
+        generated = set()
+        mice = {mouse.pk: mouse for mouse in self.selected_mice}
         for row in self.identity_rows:
             field = row["field"]
             old_id = row["mouse_id"]
+            if cleaned_data.get(row["generate_field"].name):
+                generated.add(old_id)
+                continue
             if self.add_prefix(field.name) not in self.data or field.name not in cleaned_data:
                 final_ids[old_id] = old_id
                 continue
             value = (cleaned_data[field.name] or "").strip()
             if not value:
                 self.add_error(field.name, "Enter an Animal ID.")
+            elif value != old_id and len(value) < ANIMAL_ID_MIN_LENGTH:
+                self.add_error(field.name, ANIMAL_ID_MIN_LENGTH_MESSAGE)
             final_ids[old_id] = value
             if value and value != old_id:
                 renames[old_id] = value
+        # Self-created IDs are built last so they never take an ID typed by
+        # hand elsewhere in the batch.
+        for row in self.identity_rows:
+            old_id = row["mouse_id"]
+            if old_id not in generated:
+                continue
+            values = self.final_identity_values(mice[old_id], cleaned_data)
+            missing = self.missing_generated_id_parts(values)
+            if missing:
+                self.add_error(row["field"].name, "Cannot create an ID without a " + ", ".join(missing) + ".")
+                final_ids[old_id] = old_id
+                continue
+            value = generate_mouse_id(
+                values["date_of_birth"], values["breeding_pair"], values["crossing"], values["tattoo"],
+                reserved=set(final_ids.values()), current_id=old_id,
+            )
+            final_ids[old_id] = value
+            if value != old_id:
+                renames[old_id] = value
+        self.generated_mouse_ids = {old_id: final_ids[old_id] for old_id in generated}
         selected_ids = {mouse.pk for mouse in self.selected_mice}
-        occupied = set(Mouse.objects.exclude(pk__in=selected_ids).filter(pk__in=renames.values()).values_list("pk", flat=True))
+        occupied = set(Mouse.all_objects.exclude(pk__in=selected_ids).filter(pk__in=renames.values()).values_list("pk", flat=True))
         for row in self.identity_rows:
             value = final_ids[row["mouse_id"]]
             if value and (value in occupied or list(final_ids.values()).count(value) > 1):
                 self.add_error(row["field"].name, "An animal with this ID already exists or is named twice in this selection.")
-        if renames and not cleaned_data.get("confirm_mouse_ids"):
+        if (renames or generated) and not cleaned_data.get("confirm_mouse_ids"):
             self.add_error("confirm_mouse_ids", "Confirm the Animal ID changes before saving.")
         return renames
 
     def validate_local_identifiers(self, cleaned_data):
         # Match the existing database rule against the final state of the batch.
         # Assigned mice and blank identifiers are excluded by that rule.
+        # Animals getting a self-created ID become temporary, so they join the rule.
         candidates = []
+        generated = cleaned_data.get("mouse_id_generated", {})
         for mouse, stem, _, _, _ in self.individual_row_details:
-            if mouse.pk in cleaned_data.get("mouse_id_renames", {}) or mouse.id_status not in {Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN}:
+            if mouse.pk not in generated and (
+                mouse.pk in cleaned_data.get("mouse_id_renames", {})
+                or mouse.id_status not in {Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN}
+            ):
                 continue
-            updates = cleaned_data["individual_updates"].get(mouse.pk, {}).get("fields", {})
-            identifier = updates.get("tattoo", mouse.tattoo)
-            dob = updates.get("date_of_birth", cleaned_data.get("date_of_birth") if cleaned_data.get("update_date_of_birth") else mouse.date_of_birth)
-            pair = updates.get("breeding_pair", cleaned_data.get("breeding_pair", "") if cleaned_data.get("update_breeding_pair") else mouse.breeding_pair)
-            crossing = cleaned_data.get("crossing_definition") if cleaned_data.get("update_crossing") else None
-            crossing = self.individual_crossing_override(mouse) or crossing
-            crossing_id = crossing.pk if crossing else mouse.crossing_definition_id
+            values = self.final_identity_values(mouse, cleaned_data)
+            identifier, dob = values["tattoo"], values["date_of_birth"]
+            crossing_id = getattr(values["crossing"], "pk", None)
             if identifier and dob is not None and crossing_id is not None:
-                candidates.append((stem, (dob, pair, crossing_id, identifier, cleaned_data.get("marking_type") if cleaned_data.get("update_marking_type") else mouse.marking_type)))
+                candidates.append((stem, (dob, values["breeding_pair"], crossing_id, identifier, values["marking_type"])))
         if not candidates:
             return
-        outside_keys = set(Mouse.objects.exclude(pk__in=[mouse.pk for mouse in self.selected_mice]).filter(
+        outside_keys = set(Mouse.all_objects.exclude(pk__in=[mouse.pk for mouse in self.selected_mice]).filter(
             id_status__in=[Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN],
             tattoo__in={key[3] for _, key in candidates},
         ).values_list("date_of_birth", "breeding_pair", "crossing_definition_id", "tattoo", "marking_type"))
@@ -543,7 +672,6 @@ class BulkMouseUpdateForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        cleaned_data["mouse_id_renames"] = self.clean_mouse_ids(cleaned_data)
         parentage_requested = clean_parent_controls(self)
         if not self.single_mouse_mode and self.selected_crossing and any(
             uses_shared_genotype(self, line) and cleaned_data.get(genotype_field_name(line))
@@ -617,6 +745,11 @@ class BulkMouseUpdateForm(forms.Form):
                 cleaned_data["genotype_values"] = genotype_values
 
 
+        # Runs after individual updates and crossing resolution so self-created
+        # IDs reflect the details this save will write.
+        cleaned_data["mouse_id_renames"] = self.clean_mouse_ids(cleaned_data)
+        cleaned_data["mouse_id_generated"] = self.generated_mouse_ids
+
         mice_with_procedures = []
         for mouse in self.selected_mice:
             individual = cleaned_data["individual_updates"].get(mouse.pk, {}).get("fields", {})
@@ -651,6 +784,7 @@ class BulkMouseUpdateForm(forms.Form):
             cleaned_data.get("notes_action") in {"append", "replace"},
             bool(cleaned_data.get("procedure_drafts")),
             bool(cleaned_data.get("mouse_id_renames")),
+            bool(cleaned_data.get("mouse_id_generated")),
             bool(cleaned_data.get("individual_updates")),
             parentage_requested,
         ))

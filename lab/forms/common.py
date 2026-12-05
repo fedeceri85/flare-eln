@@ -6,19 +6,20 @@ from django import forms
 HTML_DATE_FORMAT = "%Y-%m-%d"
 
 
+def html_date_input(attrs=None):
+    """A browser date picker. <input type="date"> only accepts ISO dates, so the
+    value must be rendered as YYYY-MM-DD; Django's locale format (DD/MM/YYYY)
+    would show an empty picker and the saved date would be lost on save."""
+    return forms.DateInput(
+        format=HTML_DATE_FORMAT,
+        attrs={**(attrs or {}), "type": "date"},
+    )
+
+
 DATE_WIDGETS = {
-    "date_of_birth": forms.DateInput(
-        format=HTML_DATE_FORMAT,
-        attrs={"type": "date"},
-    ),
-    "protocol_start_date": forms.DateInput(
-        format=HTML_DATE_FORMAT,
-        attrs={"type": "date"},
-    ),
-    "cull_date": forms.DateInput(
-        format=HTML_DATE_FORMAT,
-        attrs={"type": "date"},
-    ),
+    "date_of_birth": html_date_input(),
+    "protocol_start_date": html_date_input(),
+    "cull_date": html_date_input(),
 }
 
 

@@ -11,7 +11,7 @@
 {% block page_actions %}
     <div class="actions">
         {% include "lab/components/form_actions.html" with external=True %}
-        <button class="button button-danger" type="submit" form="delete-procedure-form">Delete procedure</button>
+        <button class="button button-danger" type="submit" form="cancel-procedure-form">Cancel procedure</button>
     </div>
 {% endblock %}
 
@@ -27,8 +27,9 @@
         {% include "lab/components/form_fields.html" with form=form %}
 
     </form>
-    <form id="delete-procedure-form" method="post" action="{% url 'lab:delete_mouse_procedure' mouse.pk procedure.pk %}" onsubmit="return confirm('Delete this procedure and its notes? This cannot be undone.');">
+    <form id="cancel-procedure-form" method="post" class="form-card" action="{% url 'lab:cancel_mouse_procedure' mouse.pk procedure.pk %}" onsubmit="return confirm('Cancel this procedure record? Its history will be retained.');">
         {% csrf_token %}
         <input type="hidden" name="return_url" value="{{ return_url }}">
+        {% include "lab/components/form_fields.html" with form=cancellation_form %}
     </form>
 {% endblock %}

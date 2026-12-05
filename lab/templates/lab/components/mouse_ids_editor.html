@@ -1,11 +1,22 @@
-<section class="bulk-section" id="mouse-panel-ids" data-mouse-tab-panel="ids">
+<section class="bulk-section" id="mouse-panel-ids" data-mouse-tab-panel="ids" data-mouse-ids-editor>
     <h2 class="visually-hidden">Animal IDs</h2>
     <p class="bulk-help">Edit Animal IDs below. Renaming keeps linked procedures, genotypes and service records, and marks the new ID as assigned.</p>
+    <p class="bulk-help">Use <strong>Regenerate temporary ID</strong> to replace an ID with one built from date of birth, crossing, breeding pair and local identifier. The new ID is marked temporary. It uses the values currently in this form, including changes you have not saved yet.</p>
     <div class="table-scroll">
         <table class="data-table mouse-ids-table">
             <thead><tr><th>Current Animal ID</th><th>Animal ID</th></tr></thead>
             <tbody>{% for row in form.identity_rows %}
-                <tr><th scope="row">{{ row.mouse_id }}</th><td>{% include "lab/components/field_control.html" with field=row.field only %}</td></tr>
+                <tr data-mouse-id-row data-current-id="{{ row.mouse_id }}">
+                    <th scope="row">{{ row.mouse_id }}</th>
+                    <td>
+                        {% include "lab/components/field_control.html" with field=row.field only %}
+                        <div class="mouse-id-generate">
+                            {{ row.generate_field }}
+                            <button type="button" class="button button-small" data-generate-id="{{ row.generated_id }}" aria-label="{{ row.mouse_id }}: regenerate temporary ID">Regenerate temporary ID</button>
+                            <small data-generate-id-error aria-live="polite"></small>
+                        </div>
+                    </td>
+                </tr>
             {% endfor %}</tbody>
         </table>
     </div>

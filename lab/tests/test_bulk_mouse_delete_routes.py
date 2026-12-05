@@ -3,7 +3,6 @@ from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
-from django.db.models.deletion import ProtectedError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -102,7 +101,8 @@ class BulkMouseDeleteRouteTests(TestCase):
                 self.assertEqual(selected.call_count, 2)
                 self.assertTrue(selected.call_args.kwargs["for_update"])
                 self.assertFalse(Mouse.objects.filter(pk=mouse.pk).exists())
-                self.assertFalse(Procedure.objects.filter(pk=procedure.pk).exists())
+                self.assertTrue(Mouse.all_objects.filter(pk=mouse.pk, archived_at__isnull=False).exists())
+                self.assertTrue(Procedure.objects.filter(pk=procedure.pk).exists())
                 self.assertTrue(Mouse.objects.filter(pk=self.outside.pk).exists())
 
     def test_global_delete_accepts_mixed_protocols(self):
@@ -111,23 +111,15 @@ class BulkMouseDeleteRouteTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(list(Mouse.objects.values_list("pk", flat=True)), [self.mice[1].pk])
 
-    def test_protection_on_later_mouse_rolls_back_entire_delete(self):
-        original_delete = Mouse.delete
-
-        def delete_or_protect(mouse, *args, **kwargs):
-            if mouse.pk == self.mice[1].pk:
-                raise ProtectedError("Protected mouse", [mouse])
-            return original_delete(mouse, *args, **kwargs)
-
+    def test_bulk_delete_archives_every_selected_mouse_without_removing_related_records(self):
         for url, protocol in self.routes:
-            with patch.object(Mouse, "delete", delete_or_protect):
-                response = self.client.post(url, self.payload(confirm_delete="on"))
+            response = self.client.post(url, self.payload(confirm_delete="on"))
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response["Location"], self.return_url)
-            self.assertEqual(Mouse.objects.count(), 3)
+            self.assertEqual(Mouse.objects.count(), 1)
+            self.assertEqual(Mouse.all_objects.archived().count(), 2)
             self.assertTrue(Procedure.objects.filter(pk=self.procedure.pk).exists())
-            self.assertIn("Selected animals could not be deleted because another record still protects at least one animal.",
-                          [str(message) for message in get_messages(response.wsgi_request)])
+            Mouse.all_objects.filter(pk__in=[mouse.pk for mouse in self.mice]).update(archived_at=None)
 
     def test_selection_is_rechecked_under_lock_before_deletion(self):
         for url, protocol in self.routes:

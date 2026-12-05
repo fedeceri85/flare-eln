@@ -4,8 +4,10 @@ import re
 from datetime import date
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 
 from ..models import (
     Experiment,
@@ -15,7 +17,58 @@ from ..models import (
     RecordingField,
     RecordingType,
 )
-from .common import HTML_DATE_FORMAT, normalize_choice_values
+from .common import HTML_DATE_FORMAT, html_date_input, normalize_choice_values
+from ..user_display import user_display_name, user_initials
+
+
+class UserOrTextWidget(forms.TextInput):
+    def __init__(self, users, attrs=None):
+        self.users = list(users)
+        super().__init__(attrs)
+
+    def format_value(self, value):
+        if isinstance(value, dict):
+            user_id = value.get("user_id")
+            user = next((candidate for candidate in self.users if candidate.pk == user_id), None)
+            return user.get_username() if user else value.get("text") or value.get("username") or ""
+        return super().format_value(value)
+
+    def render(self, name, value, attrs=None, renderer=None):
+        attrs = dict(attrs or {})
+        list_id = f"{attrs.get('id', name)}_users"
+        attrs["list"] = list_id
+        control = super().render(name, value, attrs, renderer)
+        options = format_html_join(
+            "",
+            '<option value="{}">{}</option>',
+            (
+                (user.get_username(), f"{user_display_name(user)} · {user_initials(user)}")
+                for user in self.users
+            ),
+        )
+        return format_html('{}<datalist id="{}">{}</datalist>', control, list_id, options)
+
+
+class UserOrTextField(forms.CharField):
+    def __init__(self, *args, users=None, full_name=False, **kwargs):
+        self.users = list(users or [])
+        self.full_name = full_name
+        kwargs["widget"] = UserOrTextWidget(self.users)
+        super().__init__(*args, **kwargs)
+
+    def clean(self, value):
+        text = super().clean(value)
+        if not text:
+            return ""
+        matches = [user for user in self.users if user.get_username().casefold() == text.casefold()]
+        if len(matches) == 1:
+            user = matches[0]
+            return {
+                "user_id": user.pk,
+                "text": user_display_name(user) if self.full_name else user_initials(user),
+                "username": user.get_username(),
+            }
+        return text
 
 
 def parse_recording_paths(value):
@@ -158,8 +211,14 @@ class RecordingForm(forms.Form):
         self.recording_type = self.experiment.recording_type
         self.dynamic_fields = []
         initial_recording = self.instance
+        self.existing_mouse_ids = set()
+        if initial_recording is not None and initial_recording.pk:
+            self.existing_mouse_ids = set(
+                initial_recording.mice(manager="all_objects").values_list("pk", flat=True)
+            )
         self.mouse_queryset = (
-            Mouse.objects
+            Mouse.all_objects
+            .filter(Q(archived_at__isnull=True) | Q(pk__in=self.existing_mouse_ids))
             .select_related("crossing_definition")
             .order_by("mouse_id")
         )
@@ -168,7 +227,7 @@ class RecordingForm(forms.Form):
         initial_mouse_ids = []
 
         if initial_recording is not None and not self.is_bound:
-            mouse_ids = initial_recording.mice.order_by(
+            mouse_ids = initial_recording.mice(manager="all_objects").order_by(
                 "mouse_id"
             ).values_list(
                 "mouse_id",
@@ -299,7 +358,10 @@ class RecordingForm(forms.Form):
         if not mouse_ids:
             return []
 
-        mice = Mouse.objects.filter(pk__in=mouse_ids)
+        mice = Mouse.all_objects.filter(
+            Q(archived_at__isnull=True) | Q(pk__in=self.existing_mouse_ids),
+            pk__in=mouse_ids,
+        )
         mice_by_id = {
             mouse.pk: mouse
             for mouse in mice
@@ -329,7 +391,7 @@ class RecordingForm(forms.Form):
 
         if recording_field.data_type == RecordingField.DATE:
             return forms.DateField(
-                widget=forms.DateInput(attrs={"type": "date"}),
+                widget=html_date_input(),
                 **common_kwargs,
             )
 
@@ -350,6 +412,15 @@ class RecordingForm(forms.Form):
                 choices=choices,
                 **common_kwargs,
             )
+
+        if recording_field.data_type in RecordingField.USER_TYPES:
+            users = get_user_model().objects.select_related("appearance").order_by("username")
+            full_name = recording_field.data_type == RecordingField.USER_FULLNAME_OR_TEXT
+            common_kwargs["help_text"] = (
+                "Select a username or enter text. Linked users display as "
+                + ("full names." if full_name else "initials.")
+            )
+            return UserOrTextField(users=users, full_name=full_name, max_length=200, **common_kwargs)
 
         return forms.CharField(
             **common_kwargs,

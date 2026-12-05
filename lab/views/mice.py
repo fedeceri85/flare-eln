@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import datetime
 from hashlib import sha256
 import time
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit
 import json
 from uuid import uuid4
 
@@ -14,16 +14,19 @@ from django.core import signing
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
-from django.db.models import Model
-from django.db.models.deletion import ProtectedError
+from django.db.models import Model, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods
 
+from ..access import can_use_services
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
+from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
 from ..animal_summary import build_animal_recording_sections
 from ..forms import (
     ANIMAL_FORM_DRAFT_MAX_AGE,
@@ -84,8 +87,7 @@ from .common import (
 )
 
 
-@parentage_transaction
-def apply_bulk_mouse_updates(mice, form):
+def _apply_bulk_mouse_updates(mice, form, procedure_history=None, actor=None):
     drafts = form.cleaned_data.get("procedure_drafts", [])
     if drafts:
         locked = list(Mouse.objects.select_for_update().filter(pk__in=[mouse.pk for mouse in mice]).order_by("pk"))
@@ -162,12 +164,16 @@ def apply_bulk_mouse_updates(mice, form):
     temporary_ids = {}
     for old_id in renames:
         temporary_id = "rename-" + uuid4().hex
-        while temporary_id in renames.values() or Mouse.objects.filter(pk=temporary_id).exists():
+        while temporary_id in renames.values() or Mouse.all_objects.filter(pk=temporary_id).exists():
             temporary_id = "rename-" + uuid4().hex
         rename_mouse_identity(old_id, temporary_id)
         temporary_ids[old_id] = temporary_id
     for old_id, new_id in renames.items():
         rename_mouse_identity(temporary_ids[old_id], new_id)
+    generated = form.cleaned_data.get("mouse_id_generated", {})
+    if generated:
+        # Self-created IDs stay temporary until an official ID is assigned.
+        Mouse.objects.filter(pk__in=generated.values()).update(id_status=Mouse.ID_TEMPORARY)
 
     if drafts:
         final_mice = list(Mouse.objects.select_related("protocol").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
@@ -175,18 +181,37 @@ def apply_bulk_mouse_updates(mice, form):
             raise ValidationError("One or more selected animals no longer allow regulated procedures. No changes were saved.")
         for mouse in final_mice:
             for values in drafts:
-                Procedure.objects.create(mouse=mouse, **values)
-
-
-def create_mouse_procedure(mouse, form):
-    procedure = form.save(commit=False)
-    procedure.mouse = mouse
-    procedure.save()
-    return procedure
+                values = dict(values)
+                if not values.get("performed_by"):
+                    values["performed_by"] = actor
+                procedure = Procedure.objects.create(mouse=mouse, **values)
+                if procedure_history is not None:
+                    procedure_history.created(procedure)
 
 
 @parentage_transaction
-def rename_mouse_identity(mouse_pk, new_mouse_id):
+def apply_bulk_mouse_updates(mice, form, *, actor=None, source="web"):
+    renames = form.cleaned_data.get("mouse_id_renames", {})
+    renamed_mice = [mouse for mouse in mice if mouse.pk in renames]
+    with track_animal_changes(actor=actor, source=source, mice=mice) as tracker:
+        with track_procedure_changes(actor=actor, source=source) as procedure_history:
+            if renamed_mice:
+                tracker.watch_with_children(renamed_mice)
+            return _apply_bulk_mouse_updates(mice, form, procedure_history, actor)
+
+
+def create_mouse_procedure(mouse, form, *, actor=None, source="web"):
+    with track_procedure_changes(actor=actor, source=source) as history:
+        procedure = form.save(commit=False)
+        procedure.mouse = mouse
+        if procedure.performed_by_id is None:
+            procedure.performed_by = actor
+        procedure.save()
+        history.created(procedure)
+        return procedure
+
+
+def _rename_mouse_identity(mouse_pk, new_mouse_id):
     mouse = Mouse.objects.select_for_update().get(pk=mouse_pk)
     renamed_mouse = Mouse(mouse_id=new_mouse_id)
 
@@ -230,6 +255,23 @@ def rename_mouse_identity(mouse_pk, new_mouse_id):
     return renamed_mouse
 
 
+@parentage_transaction
+def rename_mouse_identity(mouse_pk, new_mouse_id, *, actor=None, source="system"):
+    Mouse._meta.get_field("mouse_id").run_validators(new_mouse_id)
+    active_tracker = current_animal_tracker()
+    if active_tracker is not None:
+        active_tracker.watch_with_children([Mouse.objects.get(pk=mouse_pk)])
+        return _rename_mouse_identity(mouse_pk, new_mouse_id)
+    mouse = Mouse.objects.get(pk=mouse_pk)
+    with track_animal_changes(
+        actor=actor,
+        source=source,
+        mice=[mouse],
+        include_children=True,
+    ):
+        return _rename_mouse_identity(mouse_pk, new_mouse_id)
+
+
 POSSIBLE_DUPLICATE_CONFIRM_FIELD = "confirm_possible_duplicate"
 
 
@@ -256,6 +298,38 @@ def animal_editor_continuation_url(request):
     if match.namespace != "lab" or match.url_name not in ANIMAL_EDITOR_CONTINUATION_ROUTES:
         return None
     return urlunsplit(("", "", parts.path, parts.query, parts.fragment))
+
+
+RENAMED_ID_QUERY_KEYS = {"selected_mouse", "mouse"}
+
+
+def rename_ids_in_url(url, renames, *, depth=0):
+    """Point a local URL at renamed animals: path arguments, ``selected_mouse``,
+    ``mouse``, the comma-separated ``mice`` list and a nested ``return_url``."""
+    if not renames or not url:
+        return url
+    parts = urlsplit(url)
+    path = parts.path
+    try:
+        match = resolve(path)
+    except (Resolver404, ValueError):
+        match = None
+    if match is not None and match.url_name:
+        args = [renames.get(value, value) for value in match.args]
+        kwargs = {key: renames.get(value, value) for key, value in match.kwargs.items()}
+        if args != list(match.args) or kwargs != match.kwargs:
+            name = f"{match.namespace}:{match.url_name}" if match.namespace else match.url_name
+            path = reverse(name, args=args, kwargs=kwargs)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key in RENAMED_ID_QUERY_KEYS:
+            value = renames.get(value, value)
+        elif key == "mice":
+            value = ",".join(renames.get(item.strip(), item.strip()) for item in value.split(",") if item.strip())
+        elif key == "return_url" and depth < 3:
+            value = rename_ids_in_url(value, renames, depth=depth + 1)
+        query.append((key, value))
+    return urlunsplit(parts._replace(path=path, query=urlencode(query)))
 
 
 def refresh_animal_editor_continuation(url, recording_return_url, mouse_ids):
@@ -389,8 +463,7 @@ def possible_duplicate_confirmed(request, warning):
     return context == warning["confirmation_context"]
 
 
-@parentage_transaction
-def create_litter_mice(selected_protocol, form, *, added_by=None):
+def _create_litter_mice(selected_protocol, form, *, added_by=None, procedure_history=None):
     cleaned_data = form.cleaned_data
     litter_protocol = cleaned_data.get("protocol") or selected_protocol
     mice = []
@@ -422,10 +495,12 @@ def create_litter_mice(selected_protocol, form, *, added_by=None):
         mice.append(mouse)
 
         for procedure_values in cleaned_data.get("procedure_drafts", []):
-            Procedure.objects.create(
+            procedure = Procedure.objects.create(
                 mouse=mouse,
                 **procedure_values,
             )
+            if procedure_history is not None:
+                procedure_history.created(procedure)
 
     parentage = {
         mouse.pk: {
@@ -441,6 +516,20 @@ def create_litter_mice(selected_protocol, form, *, added_by=None):
     return mice, litter_protocol
 
 
+@parentage_transaction
+def create_litter_mice(selected_protocol, form, *, added_by=None, source="web"):
+    with track_animal_changes(actor=added_by, source=source) as tracker:
+        with track_procedure_changes(actor=added_by, source=source) as procedure_history:
+            mice, litter_protocol = _create_litter_mice(
+                selected_protocol,
+                form,
+                added_by=added_by,
+                procedure_history=procedure_history,
+            )
+            tracker.created(mice)
+            return mice, litter_protocol
+
+
 def mice_page(request):
     sort = request.GET.get("sort", "date_added")
     direction = request.GET.get("direction", "desc")
@@ -454,7 +543,7 @@ def mice_page(request):
     filter_specs = build_mice_page_filter_specs()
     filter_values = read_filter_values(request.GET, filter_specs)
 
-    mice = Mouse.objects.select_related("protocol", "added_by")
+    mice = Mouse.objects.select_related("protocol", "added_by", "added_by__appearance")
     mice = apply_filter_specs(mice, filter_specs, filter_values)
 
     mice = order_mice_page_queryset(mice, sort, direction)
@@ -493,6 +582,7 @@ def mice_page(request):
             ),
             "edit_selected_url": edit_selected_mice_all_url(),
             "add_litter_url": reverse("lab:add_litter_all"),
+            "archived_mice_url": reverse("lab:archived_mice"),
             "has_active_filters": any(filter_values.values()),
         },
     )
@@ -540,23 +630,20 @@ def delete_mouse(request, mouse_pk):
 
             try:
                 with transaction.atomic():
-                    parentage_lock()
                     locked_mouse = Mouse.objects.select_for_update().get(
                         pk=mouse_id,
                     )
-                    locked_mouse.delete()
+                    with track_animal_changes(
+                        actor=request.user,
+                        source="web",
+                        mice=[locked_mouse],
+                    ):
+                        locked_mouse.archived_at = timezone.now()
+                        locked_mouse.save(update_fields=["archived_at"])
             except Mouse.DoesNotExist:
                 messages.error(
                     request,
                     "Animal could not be found.",
-                )
-            except ProtectedError:
-                messages.error(
-                    request,
-                    (
-                        "Animal could not be deleted because another record "
-                        "still protects it."
-                    ),
                 )
             else:
                 messages.success(
@@ -626,13 +713,14 @@ def view_selected_mice(request, protocol_number, licence_reference):
     )
 
 
-def _render_animal_summary(request, mice, protocol, *, summary_url, return_url):
+def _render_animal_summary(request, mice, protocol, *, summary_url, return_url, extra_context=None):
     return render(request, "lab/animal_summary.html", {
         **animal_summary_context(
             request, mice, summary_url=summary_url, edit_url=edit_selected_mice_url(protocol),
         ),
         "selected_protocol": protocol,
         "return_url": return_url,
+        **(extra_context or {}),
     })
 
 
@@ -718,6 +806,12 @@ def _edit_selected_mice(request, selected_protocol=None):
             mice=recording_mice_query_value([mouse.pk for mouse in selected_mice]),
         ))
 
+    if request.method == "POST" and "preview_generated_ids" in request.POST:
+        # Build temporary IDs from the unsaved form values; nothing is written.
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form.is_valid()
+        return JsonResponse({"previews": form.generated_id_previews()})
+
     if request.method == "POST" and "apply_bulk_edit" not in request.POST and not selecting_recording:
         query_params = [
             ("return_url", return_url),
@@ -747,7 +841,11 @@ def _edit_selected_mice(request, selected_protocol=None):
 
         if "preview_individual_mice" not in request.POST and form_valid:
             try:
-                apply_bulk_mouse_updates(selected_mice, form)
+                apply_bulk_mouse_updates(
+                    selected_mice,
+                    form,
+                    actor=request.user,
+                )
             except ValidationError as exc:
                 form.parentage_errors = exc.messages
                 form.add_error(None, exc)
@@ -758,6 +856,8 @@ def _edit_selected_mice(request, selected_protocol=None):
                 for warning in getattr(form, "parentage_warnings", []):
                     messages.warning(request, warning)
                 renames = form.cleaned_data.get("mouse_id_renames", {})
+                # Old IDs no longer exist after a rename; follow the animals to their new IDs.
+                return_url = rename_ids_in_url(return_url, renames)
                 parts = urlsplit(return_url)
                 if scoped and parts.path == reverse("lab:view_selected_mice_licence_protocol", args=[
                     selected_protocol.licence_reference, selected_protocol.protocol_number,
@@ -778,15 +878,6 @@ def _edit_selected_mice(request, selected_protocol=None):
                     selected_mouse=saved_mouse_ids,
                     mouse_editor_tab="services",
                 )
-                if renames:
-                    parts = urlsplit(return_url)
-                    for old_id, new_id in renames.items():
-                        if parts.path == reverse("lab:animal_summary", args=[old_id]):
-                            return_url = urlunsplit(parts._replace(path=reverse("lab:animal_summary", args=[new_id])))
-                    return redirect(url_with_query_params(
-                        bulk_url, selected_mouse=[renames.get(mouse.pk, mouse.pk) for mouse in selected_mice],
-                        return_url=return_url, mouse_editor_tab=request.POST.get("mouse_editor_tab", "ids"),
-                    ))
                 if selecting_recording:
                     experiment = recording_destination_form.cleaned_data["experiment"]
                     return redirect(url_with_query_params(
@@ -818,7 +909,7 @@ def _edit_selected_mice(request, selected_protocol=None):
             # of going to the summary. The individual procedure edit links and the
             # bulk editor's re-render both return to the original destination.
             **editor_context(request, selected_mice, selected_protocol, return_url=return_url),
-            "litter_procedure_form": BulkProcedureCreateForm(),
+            "litter_procedure_form": BulkProcedureCreateForm(actor=request.user),
             "procedure_fields_enabled": can_add_bulk_procedure,
             "form": form,
             "initial_edit_tab": "individual" if len(selected_mice) > 1 else "shared",
@@ -838,7 +929,7 @@ def _edit_selected_mice(request, selected_protocol=None):
             "service_recording_actions": service_recording_actions_for_mice(
                 selected_mice,
                 recording_return_url,
-            ),
+            ) if can_use_services(request.user) else [],
             "crossing_lookup_url": reverse("lab:crossing_lookup"),
             "crossing_genotype_fields_url": reverse(
                 "lab:crossing_genotype_fields"
@@ -920,24 +1011,22 @@ def _delete_selected_mice(request, selected_protocol=None):
         if form.is_valid():
             try:
                 with transaction.atomic():
-                    parentage_lock()
                     locked_mice = load_selected_mice(for_update=True)
                     deleted_count = len(locked_mice)
+                    archived_at = timezone.now()
 
-                    for mouse in locked_mice:
-                        mouse.delete()
+                    with track_animal_changes(
+                        actor=request.user,
+                        source="web",
+                        mice=locked_mice,
+                    ):
+                        for mouse in locked_mice:
+                            mouse.archived_at = archived_at
+                            mouse.save(update_fields=["archived_at"])
             except Mouse.DoesNotExist:
                 messages.error(
                     request,
                     missing_message,
-                )
-            except ProtectedError:
-                messages.error(
-                    request,
-                    (
-                        "Selected animals could not be deleted because another "
-                        "record still protects at least one animal."
-                    ),
                 )
             else:
                 messages.success(
@@ -1121,7 +1210,7 @@ def add_litter(request, protocol_number=None, licence_reference=None):
         "selected_protocol": selected_protocol,
         "return_url": return_url,
         "can_add_litter_procedure": can_add_litter_procedure,
-        "litter_procedure_form": BulkProcedureCreateForm(),
+        "litter_procedure_form": BulkProcedureCreateForm(actor=request.user),
         "protocol_procedure_permissions": protocol_procedure_permissions,
         "possible_duplicate_warning": possible_duplicate_warning,
         "crossing_lookup_url": reverse("lab:crossing_lookup"),
@@ -1204,10 +1293,72 @@ def mouse_lookup(request):
 
 @require_http_methods(["GET", "HEAD"])
 def animal_summary(request, mouse_pk):
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
-    return_url = safe_return_url(request, procedure_protocol_url(mouse.protocol))
+    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol"), pk=mouse_pk)
+    archived = mouse.archived_at is not None
+    fallback_url = reverse("lab:archived_mice") if archived else procedure_protocol_url(mouse.protocol)
+    return_url = safe_return_url(request, fallback_url)
     return _render_animal_summary(
         request, [mouse], mouse.protocol,
         summary_url=url_with_query_params(request.path, return_url=return_url),
         return_url=return_url,
+        extra_context={
+            "is_archived": archived,
+            "restore_animal_url": reverse("lab:restore_mouse", args=[mouse.pk]) if archived else "",
+        },
     )
+
+
+def archived_mice(request):
+    mice = Mouse.all_objects.archived().select_related("protocol").order_by("-archived_at", "mouse_id")
+    animal_id = request.GET.get("animal_id", "").strip()
+    local_id = request.GET.get("local_id", "").strip()
+    protocol = request.GET.get("protocol", "").strip()
+    archived_date = request.GET.get("archived_date", "").strip()
+    if animal_id:
+        mice = mice.filter(mouse_id__icontains=animal_id)
+    if local_id:
+        mice = mice.filter(tattoo__icontains=local_id)
+    if protocol:
+        mice = mice.filter(
+            Q(protocol__name__icontains=protocol)
+            | Q(protocol__licence_reference__icontains=protocol)
+            | Q(protocol__protocol_number__icontains=protocol)
+        )
+    parsed_date = parse_date(archived_date)
+    if parsed_date:
+        mice = mice.filter(archived_at__date=parsed_date)
+    paginator = Paginator(mice, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    return render(request, "lab/archived_mice.html", {
+        "page_obj": page_obj,
+        "query_string": query_params.urlencode(),
+        "filters": {
+            "animal_id": animal_id,
+            "local_id": local_id,
+            "protocol": protocol,
+            "archived_date": archived_date,
+        },
+    })
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def restore_mouse(request, mouse_pk):
+    mouse = get_object_or_404(
+        Mouse.all_objects.archived().select_related("protocol"),
+        pk=mouse_pk,
+    )
+    return_url = safe_return_url(request, reverse("lab:archived_mice"))
+    if request.method == "POST":
+        with transaction.atomic():
+            locked_mouse = Mouse.all_objects.archived().select_for_update().get(pk=mouse.pk)
+            with track_animal_changes(actor=request.user, source="web", mice=[locked_mouse]):
+                locked_mouse.archived_at = None
+                locked_mouse.save(update_fields=["archived_at"])
+        messages.success(request, f"Animal {mouse.pk} was restored.")
+        return redirect(return_url)
+    return render(request, "lab/restore_mouse.html", {
+        "mouse": mouse,
+        "return_url": return_url,
+    })

@@ -3,29 +3,55 @@
 from django import forms
 from django.db.models import Q
 
+from ..access import eligible_collaborators
 from ..models import Experiment, Project
+from ..user_display import UserMultipleChoiceField, use_user_picker
+from .common import html_date_input
+from .project_ownership import ProjectOwnershipMixin
 from .recordings import recording_type_choices_for_instance
 
 
-class ProjectForm(forms.ModelForm):
+class ProjectForm(ProjectOwnershipMixin, forms.ModelForm):
     class Meta:
         model = Project
         fields = [
             "name",
-            "lab_member",
             "description",
             "start_date",
             "end_date",
             "active",
+            "members",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "start_date": html_date_input(),
+            "end_date": html_date_input(),
         }
+
+    def __init__(self, *args, can_manage_members=True, actor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if can_manage_members:
+            self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].__class__ = UserMultipleChoiceField
+            self.fields["members"].help_text = (
+                "Project members can edit this project and all its experiments and recordings."
+            )
+            use_user_picker(self.fields["members"], "Type a name to add a member")
+            self.setup_ownership(self.instance, actor)
+        else:
+            self.fields.pop("members")
+            self.setup_ownership(self.instance, None)
+
+    def save(self, commit=True):
+        project = super().save(commit=commit)
+        if commit and "members" in self.fields:
+            self.save_ownership(project)
+        return project
 
     def clean(self):
         cleaned_data = super().clean()
+        if "members" in self.fields:
+            self.clean_ownership(cleaned_data.get("members"))
         start_date = cleaned_data.get("start_date")
         end_date = cleaned_data.get("end_date")
 
@@ -59,15 +85,26 @@ class ExperimentForm(forms.ModelForm):
             "start_date",
             "end_date",
             "archived",
+            "members",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "start_date": html_date_input(),
+            "end_date": html_date_input(),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, can_manage_members=True, **kwargs):
         super().__init__(*args, **kwargs)
+
+        if can_manage_members:
+            self.fields["members"].queryset = eligible_collaborators()
+            self.fields["members"].__class__ = UserMultipleChoiceField
+            self.fields["members"].help_text = (
+                "These members are additional to the members inherited from the project."
+            )
+            use_user_picker(self.fields["members"], "Type a name to add a member")
+        else:
+            self.fields.pop("members")
 
         self.recording_type_queryset = recording_type_choices_for_instance(
             self.instance

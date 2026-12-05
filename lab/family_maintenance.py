@@ -1,6 +1,7 @@
 """Workspace-wide retrospective parent linking, with explicit stale-safe approval."""
 from django.core.exceptions import ValidationError
 
+from .history import AnimalChangeTracker
 from .parentage import (
     ROLES, ParentageContext, ancestry_state, fingerprint, parentage_transaction,
     save_parent_pairs, validate_parentage,
@@ -37,7 +38,7 @@ def scan_missing_family_links(context=None):
 
 
 @parentage_transaction
-def resolve_missing_family_links(expected, selected):
+def resolve_missing_family_links(expected, selected, *, actor=None):
     """Recompute under the common lock; validate all selected links as one graph."""
     context = ParentageContext()
     scan = scan_missing_family_links(context)
@@ -52,5 +53,8 @@ def resolve_missing_family_links(expected, selected):
         entry = eligible[key]
         changes.setdefault(entry['mouse_id'], {})[f"{entry['role']}_id"] = entry['parent_id']
     warnings = validate_parentage(changes, context.state)
+    history = AnimalChangeTracker(actor=actor, source="family-maintenance")
+    history.watch_ids(changes)
     save_parent_pairs(changes)
+    history.record()
     return {'links': len(selected), 'animals': len(changes), 'warnings': warnings}

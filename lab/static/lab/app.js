@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("click", function (event) {
         const checkbox = event.target.closest(rowSelector);
         if (!checkbox) {
-            const control = event.target.closest("[data-select-all], [data-table-select-all-button], [data-procedure-select-all]");
+            const control = event.target.closest("[data-select-all], [data-procedure-select-all]");
             if (control) {
                 const card = control.closest(".table-card");
                 if (card) anchors.delete(card);
@@ -38,9 +38,6 @@ document.addEventListener("DOMContentLoaded", function () {
 document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".table-card").forEach(function (tableCard) {
         const selectAll = tableCard.querySelector("[data-select-all]");
-        const selectAllButton = tableCard.querySelector(
-            "[data-table-select-all-button]"
-        );
         const checkboxes = Array.from(
             tableCard.querySelectorAll("[data-row-checkbox]")
         );
@@ -68,11 +65,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     count > 0 && count < checkboxes.length;
             }
 
-            if (selectAllButton) {
-                selectAllButton.textContent = allSelected
-                    ? "Clear selection"
-                    : "Select all";
-            }
             const selectionCount = tableCard.querySelector("[data-selection-count]");
             if (selectionCount) {
                 selectionCount.textContent = count ? count + " selected" : "No rows selected";
@@ -107,12 +99,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (selectAll) {
             selectAll.addEventListener("change", function () {
                 setAllRows(selectAll.checked);
-            });
-        }
-
-        if (selectAllButton) {
-            selectAllButton.addEventListener("click", function () {
-                setAllRows(checkedCount() !== checkboxes.length);
             });
         }
 

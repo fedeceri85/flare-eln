@@ -20,7 +20,7 @@ def validate_assistant_name(value: str) -> None:
     if not _ASSISTANT_NAME_RE.match(value):
         raise forms.ValidationError(
             "Use letters, numbers, spaces, hyphens, apostrophes and dots only "
-            "(e.g. Marcott-E). The name must not contain instructions or sentences."
+            "(e.g. FLARE-AI). The name must not contain instructions or sentences."
         )
 
 
@@ -45,7 +45,7 @@ class AIProviderSettingsForm(forms.Form):
         label="Assistant name",
         required=False,
         max_length=100,
-        widget=forms.TextInput(attrs={"placeholder": "Marcott-E"}),
+        widget=forms.TextInput(attrs={"placeholder": "FLARE-AI"}),
         validators=[validate_assistant_name],
     )
 

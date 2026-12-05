@@ -13,10 +13,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import (
-    Crossing, CrossingLine, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine, Project, Protocol,
+    Crossing, CrossingLine, Experiment, GenotypeCategory, HistoryEvent, Mouse, MouseGenotype, MouseLine, Project, Protocol,
     Procedure, ProcedureType, Recording, RecordingField, RecordingType, Species, SpreadsheetImportDraft, resolve_crossing,
 )
 from .test_navigation import Markup
+from ._support import grant_capability
 from ..spreadsheet_import.engine import animal_groups, build_review, commit_import, draft_table, initial_resolution
 from ..spreadsheet_import.forms import AnimalsForm, GeneticsForm, MappingForm, SetupForm
 from ..spreadsheet_import.mapping import crossing_candidates, crossing_suggestion, new_definition, parse_date, validate_definition
@@ -67,6 +68,7 @@ class SpreadsheetImportTests(TestCase):
 
     def test_add_crossing_link_on_genetics_step_shown_only_to_staff(self):
         staff = get_user_model().objects.create_user(username="import-staff", is_staff=True)
+        grant_capability(staff, "lab.manage_lines_crossings")
         self.client.force_login(staff)
         response = self.client.get(self.url(self.draft(owner=staff)), {"step": "genetics"})
         self.assertContains(response, "add-crossing-link")
@@ -75,7 +77,7 @@ class SpreadsheetImportTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url(self.draft()), {"step": "genetics"})
         self.assertNotContains(response, "add-crossing-link")
-        self.assertContains(response, "Ask an administrator to add your line before proceeding.")
+        self.assertContains(response, "Ask a line/crossing manager to add your line before proceeding.")
 
     def test_colour_import_creates_animals_and_requires_approval_for_existing(self):
         for heading in ("Colour", "Color", "Coat colour", "Coat color"):
@@ -95,6 +97,45 @@ class SpreadsheetImportTests(TestCase):
         self.mouse.refresh_from_db()
         self.assertEqual(self.mouse.colour, "Black")
         self.assertEqual(Mouse.objects.get(pk="NEW-COLOUR").colour, "Brown and white")
+
+    def test_committed_mouse_change_records_import_actor_and_source(self):
+        draft = self.draft(
+            "Date,Animal ID,Colour\n28.04.26,OFFICIAL-1,Black\n"
+        )
+        preview = self.reviewed(draft)
+        approvals = [
+            change["token"]
+            for change in preview["changes"]
+            if change["field"] == "colour"
+        ]
+
+        commit_import(draft.pk, self.user, self.experiment, approvals)
+
+        event = HistoryEvent.objects.get(record_label="OFFICIAL-1")
+        self.assertEqual(event.source, "spreadsheet-import")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(
+            event.changes["colour"],
+            {"from": "", "to": "Black"},
+        )
+
+    def test_committed_recording_records_import_actor_source_and_animals(self):
+        draft = self.draft()
+        self.reviewed(draft)
+
+        result = commit_import(draft.pk, self.user, self.experiment, [])
+
+        event = HistoryEvent.objects.get(
+            record_type="recording",
+            record_id=str(result["recording_ids"][0]),
+        )
+        self.assertEqual(event.action, "create")
+        self.assertEqual(event.source, "spreadsheet-import")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(
+            set(event.animal_identities.values_list("mouse_id", flat=True)),
+            {self.mouse.pk},
+        )
 
     def test_supplied_genotyping_workbook(self):
         path = Path(__file__).resolve().parents[2] / "docs" / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"
@@ -312,6 +353,19 @@ class SpreadsheetImportTests(TestCase):
         self.assertEqual(preview["animals"][0]["mouse_id"], self.mouse.pk)
         self.assertFalse(preview["animals"][0]["generate_id"])
         self.assertEqual(commit_import(draft.pk, self.user, self.experiment, [])["created_animals"], 0)
+
+    def test_supplied_animal_id_requires_at_least_three_characters(self):
+        draft = self.draft("Date,Animal ID\n28.04.26,AB\n")
+        form = AnimalsForm(draft, draft_table(draft))
+        group = form.groups[0]
+        data = self.form_data(form)
+        data.update({
+            f"{group['key']}_mode": "create",
+            f"{group['key']}_mouse_id": "AB",
+        })
+        bound = AnimalsForm(draft, draft_table(draft), data=data)
+        self.assertFalse(bound.is_valid())
+        self.assertIn("at least 3 characters", bound.errors[f"{group['key']}_mouse_id"][0])
 
     def test_generated_id_preview_matches_import_without_creating_anything_early(self):
         draft = self.draft("Date,Local identifier,Birth Date,Breeding pair\n28.04.26,NEW-MARK,1.4.26,PAIR\n")
@@ -819,6 +873,10 @@ class SpreadsheetImportTests(TestCase):
         draft.configuration["defaults"].update(protocol_id=self.protocol.pk, crossing_id=self.crossing.pk)
         draft.state = {"sheet": source[0]["name"], "header_row": 1, "selected_rows": [r["number"] for r in table["rows"]]}
         draft.state["animals"] = {g["key"]: initial_resolution(g, draft.configuration) for g in animal_groups(draft)}
+        # The sheet numbers animals 1-12; IDs need at least 3 characters, so
+        # rename them during review as a user would.
+        for resolution in draft.state["animals"].values():
+            resolution["mouse_id"] = f"MYO-{resolution['mouse_id']}"
         preview = self.reviewed(draft)
         self.assertEqual(len(preview["animals"]), 12)
         self.assertEqual(len(preview["records"]), 50)

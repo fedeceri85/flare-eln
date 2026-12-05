@@ -6,6 +6,8 @@ from django import forms
 
 from ..utils import litter_id_prefix, parse_mouse_numbers
 from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
     Crossing,
     Mouse,
     Protocol,
@@ -19,6 +21,7 @@ from .genetics import (
     configure_genotype_modes,
     uses_shared_genotype,
 )
+from .common import html_date_input
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import BulkProcedureCreateForm, validate_procedure_drafts
 
@@ -70,7 +73,7 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
 
     date_of_birth = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Date of birth",
         help_text="Required when No ID available is checked.",
     )
@@ -94,12 +97,12 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
     )
     protocol_start_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Protocol start date",
     )
     cull_date = forms.DateField(
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=html_date_input(),
         label="Cull date",
     )
     severity = forms.ChoiceField(
@@ -306,7 +309,9 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
             )
         if any(len(mouse_id) > 100 for mouse_id in mouse_ids):
             self.add_error("mouse_id_prefix", "Animal IDs must be 100 characters or fewer.")
-        existing_ids = list(Mouse.objects.filter(pk__in=mouse_ids).values_list("pk", flat=True)[:5])
+        if any(len(mouse_id) < ANIMAL_ID_MIN_LENGTH for mouse_id in mouse_ids):
+            self.add_error("mouse_id_prefix", ANIMAL_ID_MIN_LENGTH_MESSAGE)
+        existing_ids = list(Mouse.all_objects.filter(pk__in=mouse_ids).values_list("pk", flat=True)[:5])
         if existing_ids:
             self.add_error("mouse_numbers", f"Animal IDs already exist: {', '.join(existing_ids)}.")
         markings = set()

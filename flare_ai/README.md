@@ -15,12 +15,20 @@ FLARE_AI_GROUP_NAME=FLARE AI users
 
 The provider connection (Base URL, API key, Model, Assistant name) is
 configured through **Settings → AI Assistant** in the application UI
-(staff-only). These values are stored in the database, not in `.env`.
+(Administrators and superusers only). These values are stored in the database,
+not in `.env`.
 
-Run the project migrations, create the configured group in Django Admin, and add
-approved users to it. Group membership is strict: staff and superusers must also
-belong to the group. Disabled users and non-members do not receive the drawer
-and cannot call its endpoints.
+Run the project migrations. Access is checked through the stable
+`flare_ai.use_assistant` permission, not the group name:
+
+- Lab Managers, Administrators and superusers always have access.
+- Researchers and Read-only users need the permission, granted by ticking
+  **AI Assistant user** in **Settings → User access** (which adds them to the
+  group named by `FLARE_AI_GROUP_NAME`) or by adding them to that group in
+  Django Admin.
+
+Inactive users and users without access do not receive the drawer and cannot
+call its endpoints.
 
 The API key is stored in plain text in the database and must never be rendered
 in any template or response body. The Settings page shows a masked status

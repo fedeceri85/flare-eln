@@ -1,4 +1,4 @@
-{% extends 'lab/base.html' %}{% load static %}
+{% extends 'lab/base.html' %}{% load static user_display %}
 {% block title %}Import recordings{% endblock %}
 {% block page_title %}Import from spreadsheet{% endblock %}
 {% block main_class %}container container-fluid{% endblock %}
@@ -147,7 +147,7 @@
             {% include 'lab/components/error_summary.html' %}
             <section class="form-card">
                 <h2>Crossings</h2>
-                <p class="import-help">Create missing lines and crossings before continuing. {% if request.user.is_staff %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask an administrator to add your line before proceeding.{% endif %}</p>
+                <p class="import-help">Create missing lines and crossings before continuing. {% if can_manage_lines_crossings %}{% include "lab/components/add_crossing_link.html" %}{% else %}Ask a line/crossing manager to add your line before proceeding.{% endif %}</p>
                 {% if form.crossing_rows %}<div class="table-scroll"><table class="data-table procedure-matrix import-crossing-table">
                     <thead><tr><th scope="col">Source strain description</th><th scope="col">Existing crossing</th></tr></thead>
                     <tbody>{% for row in form.crossing_rows %}<tr>
@@ -218,7 +218,7 @@
                                 <strong>{{ procedure.procedure_name }}</strong>
                                 <dl class="import-inline-details">
                                     <div><dt>Date</dt><dd>{{ procedure.date|default:'—' }}</dd></div>
-                                    <div><dt>Lab member</dt><dd>{{ procedure.lab_member|default:'—' }}</dd></div>
+                                    <div><dt>Performed by</dt><dd>{% procedure_user_tag procedure.performed_by fallback=procedure.lab_member %}</dd></div>
                                 </dl>
                             </li>{% endfor %}</ul>{% else %}<span class="import-cell-note">No procedures to add.</span>{% endif %}
                         </td>{% endif %}
@@ -278,4 +278,4 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'lab/parentage.js' %}?v=litter-overrides-1" defer></script><script src="{% static 'lab/spreadsheet_import.js' %}?v=shared-images-2" defer></script><script src="{% static 'lab/media_uploader.js' %}?v=media-tiff-4" defer></script>{% if step == 'procedures' %}<script src="{% static 'lab/litter_procedures.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'lab/parentage.js' %}?v=litter-overrides-1" defer></script><script src="{% static 'lab/spreadsheet_import.js' %}?v=shared-images-2" defer></script><script src="{% static 'lab/media_uploader.js' %}?v=media-tiff-4" defer></script>{% if step == 'procedures' %}<script src="{% static 'lab/litter_procedures.js' %}?v=picker-initials-1" defer></script>{% endif %}{% endblock %}

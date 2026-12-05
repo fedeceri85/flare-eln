@@ -16,7 +16,7 @@ SECTIONS = (
     ("settings", "Settings", "settings_page"),
 )
 PAGE_TITLES = {
-    "home": "Home", "login": "Log in", "mice_page": "Animals",
+    "home": "Home", "login": "Log in", "mice_page": "Animals", "archived_mice": "Archived animals",
     "procedure_page": "Procedures", "projects_page": "Projects",
     "experiments_page": "Experiments", "recordings_page": "Recordings",
     "services_page": "Services", "reports_page": "Reports",
@@ -25,16 +25,18 @@ PAGE_TITLES = {
     "add_experiment": "Add experiment", "edit_experiment": "Edit experiment",
     "add_recording": "Add recording", "edit_recording": "Edit recording",
     "import_recordings": "Import from spreadsheet", "import_recordings_draft": "Import from spreadsheet",
-    "maintenance": "Maintenance", "settings_page": "Settings", "import_templates": "Import templates",
+    "maintenance": "Maintenance", "settings_page": "Settings", "user_settings": "User settings", "import_templates": "Import templates",
     "recording_images": "Recording images",
     "rename_import_template": "Rename import template", "delete_import_template": "Delete import template",
     "genotype_categories": "Genotype categories", "add_genotype_category": "Add genotype category", "edit_genotype_category": "Edit genotype category",
     "recording_types": "Recording types", "add_recording_type": "Add recording type", "edit_recording_type": "Edit recording type",
     "delete_recording_type": "Delete recording type", "add_recording_field": "Add recording field", "edit_recording_field": "Edit recording field",
     "ai_settings": "AI Assistant",
+    "users_page": "User access", "add_user_access": "Add user", "edit_user_access": "Edit user access",
+    "password_change": "Change password", "password_change_done": "Password changed",
     "delete_recording": "Delete recording", "delete_selected_recordings": "Delete selected recordings", "select_recording_mouse": "Select animals",
     "edit_mouse": "Edit animal", "rename_mouse": "Rename animal",
-    "delete_mouse": "Delete animal", "edit_mouse_procedure": "Edit procedure",
+    "delete_mouse": "Delete animal", "restore_mouse": "Restore animal", "edit_mouse_procedure": "Edit procedure",
     "recording_animals": "Animal summary",
     "view_selected_mice": "Animal summary",
     "animal_relatives": "Animal summary",
@@ -50,7 +52,7 @@ PRIMARY_ACTIONS = {
     "select_recording_mouse": "Add selected animals",
 }
 CONTEXTUAL_ROUTES = {
-    "animal_summary", "edit_mouse", "rename_mouse", "delete_mouse",
+    "animal_summary", "edit_mouse", "rename_mouse", "delete_mouse", "restore_mouse",
     "edit_selected_mice_all", "edit_selected_mice_licence_protocol", "edit_selected_mice",
     "edit_mouse_procedure", "experiments_page", "recordings_page",
     "edit_project", "edit_experiment", "edit_recording", "delete_recording", "delete_selected_recordings",
@@ -93,6 +95,11 @@ def action_route(name):
     return name
 
 
+PROJECT_LICENCE_ROUTES = {
+    "project_licence_admin", "licence_table", "add_licence_item", "edit_licence_item", "delete_licence_item",
+}
+
+
 def build_navigation(context):
     request = context.get("request")
     if not request:
@@ -123,12 +130,16 @@ def build_navigation(context):
     if name == "home":
         section = "home"
     elif name in {
-        "maintenance", "settings_page", "import_templates", "rename_import_template", "delete_import_template",
+        "maintenance", "settings_page",
+        "import_templates", "rename_import_template", "delete_import_template",
         "genotype_categories", "add_genotype_category", "edit_genotype_category",
         "recording_types", "add_recording_type", "edit_recording_type", "delete_recording_type", "add_recording_field", "edit_recording_field",
-        "ai_settings",
+        "ai_settings", "users_page", "add_user_access", "edit_user_access",
+        *PROJECT_LICENCE_ROUTES,
     }:
         section = "settings"
+    elif name in {"user_settings", "password_change", "password_change_done"}:
+        section = "account"
     elif name == "lines_crossings_page":
         section = "genetics"
     elif name == "reports_page":
@@ -143,7 +154,7 @@ def build_navigation(context):
         section = "mice"
 
     links = [
-        {"label": label, "url": reverse(f"lab:{view}"), "active": key == section}
+        {"key": key, "label": label, "url": reverse(f"lab:{view}"), "active": key == section}
         for key, label, view in SECTIONS
         if key != "mice"
     ]
@@ -156,6 +167,10 @@ def build_navigation(context):
     if name == "login":
         breadcrumbs = [{"label": "Log in", "url": ""}]
         links = []
+    elif section == "account":
+        crumb("User settings", reverse("lab:user_settings"))
+        if name != "user_settings":
+            crumb(title)
     elif section == "settings":
         crumb("Settings", reverse("lab:settings_page"))
         if name in {"genotype_categories", "add_genotype_category", "edit_genotype_category"}:
@@ -169,10 +184,21 @@ def build_navigation(context):
                 crumb(kind.name, reverse("lab:edit_recording_type", args=[kind.pk]))
             if name != "recording_types":
                 crumb(title)
+        elif name in PROJECT_LICENCE_ROUTES:
+            crumb("Project licence admin", reverse("lab:project_licence_admin"))
+            licence_config, licence_kind = context.get("licence_config"), context.get("licence_kind")
+            if licence_config and name != "project_licence_admin":
+                crumb(licence_config["title"], reverse("lab:licence_table", args=[licence_kind]))
+                if name != "licence_table":
+                    crumb(context.get("title") or f"Delete {licence_config['singular']}")
         elif name == "maintenance":
             crumb(title)
         elif name == "ai_settings":
             crumb("AI Assistant")
+        elif name in {"users_page", "add_user_access", "edit_user_access"}:
+            crumb("User access", reverse("lab:users_page"))
+            if name != "users_page":
+                crumb(title)
         elif name != "settings_page":
             crumb("Import templates", reverse("lab:import_templates"))
         if name in {"rename_import_template", "delete_import_template"}:
@@ -197,7 +223,7 @@ def build_navigation(context):
         if name == "reports_page" and context.get("selected_report") == "home_office_return":
             title = "Home Office Return"
             crumb(title)
-        elif not (name in {"mice_page", "projects_page", "services_page", "lines_crossings_page", "reports_page", "experiments_page", "recordings_page"} or action == "procedure_page"):
+        elif not (name in {"mice_page", "archived_mice", "projects_page", "services_page", "lines_crossings_page", "reports_page", "experiments_page", "recordings_page"} or action == "procedure_page"):
             crumb(title)
 
     # Keep a safe return chain's list state on matching ancestor links.

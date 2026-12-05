@@ -66,7 +66,7 @@ class BulkMouseEditorRouteTests(TestCase):
     def test_scoped_selection_rejects_foreign_mice_before_any_action(self):
         actions = [{}, {"apply_bulk_edit": "1", "update_status": "on", "status": "Changed"},
                    {"create_procedures": "1", "new_procedure-procedure_type": self.kind.pk},
-                   {"existing_procedure_action": "preview"}, {"existing_procedure_action": "delete"}]
+                   {"existing_procedure_action": "preview"}, {"existing_procedure_action": "cancel"}]
         for url in (self.scoped_url, self.legacy_url):
             for action in actions:
                 response = self.client.post(url, {"selected_mouse": [self.mice[0].pk, self.outside.pk], **action},

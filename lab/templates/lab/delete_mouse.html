@@ -5,7 +5,7 @@
 {% block main_class %}container container-narrow{% endblock %}
 
 {% block page_subtitle %}
-    <p>This action permanently deletes the animal.</p>
+    <p>This removes the animal from normal use while retaining its scientific record.</p>
 {% endblock %}
 
 {% block content %}
@@ -17,12 +17,12 @@
     <div class="warning-message">
         <p>
             {{ procedure_count }} procedure{{ procedure_count|pluralize }}
-            will be deleted with this animal.
+            will be retained with this animal.
         </p>
 
         {% if recording_count %}
             <p>
-                Associated recording links will be removed.
+                Associated recording links will be retained.
                 {{ recording_count }}
                 recording{{ recording_count|pluralize }} will remain in the
                 database.

@@ -9,11 +9,12 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from . import test_litters
 from ..forms import MouseForm, MouseEditForm, BulkMouseUpdateForm
 from ..management.commands.import_mice import Command
-from ..models import Mouse
+from ..models import HistoryEvent, Mouse
 from ..views.mice import rename_mouse_identity
 
 
@@ -40,7 +41,7 @@ class MouseAddedByTests(TestCase):
         self.assertTrue(all(mouse.added_by_id == self.user.pk for mouse in mice))
 
     def test_single_mouse_uses_same_creator_path(self):
-        response = self.client.post(reverse('lab:add_litter_all'), self.payload(mouse_numbers='12'))
+        response = self.client.post(reverse('lab:add_litter_all'), self.payload(mouse_numbers='112'))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Mouse.objects.get().added_by, self.user)
 
@@ -83,7 +84,7 @@ class MouseAddedByTests(TestCase):
             table = page.context['table']
             labels = [col.get('label') for col in table['columns']]
             index = labels.index('Added by')
-            values = [str(row['cells'][index]['value']) for row in table['rows']]
+            values = [strip_tags(str(row['cells'][index]['value'])) for row in table['rows']]
             self.assertIn(self.other.username, values)
             self.assertIn('&mdash;', values)
 
@@ -95,7 +96,10 @@ class MouseAddedByTests(TestCase):
                 page = self.client.get(url, {'sort': 'added_by__username', 'direction': direction, 'show_current_year': '0'})
                 table = page.context['table']
                 index = [col.get('label') for col in table['columns']].index('Added by')
-                self.assertEqual([row['cells'][index]['value'] for row in table['rows']], expected)
+                self.assertEqual(
+                    [strip_tags(str(row['cells'][index]['value'])) for row in table['rows']],
+                    expected,
+                )
 
     def import_rows(self, username=None):
         command = Command()
@@ -114,8 +118,13 @@ class MouseAddedByTests(TestCase):
     def test_import_can_attribute_new_mice_explicitly_without_overwriting_on_reimport(self):
         mouse = self.import_rows(self.user.username)
         self.assertEqual(mouse.added_by_id, self.user.pk)
+        event = HistoryEvent.objects.get(record_label=mouse.pk)
+        self.assertEqual(event.action, 'create')
+        self.assertEqual(event.source, 'management-command')
+        self.assertEqual(event.actor, self.user)
         mouse = self.import_rows(self.other.username)
         self.assertEqual(mouse.added_by_id, self.user.pk)
+        self.assertEqual(HistoryEvent.objects.filter(record_label=mouse.pk).count(), 1)
 
     def test_import_without_account_keeps_unknown_and_reimport_does_not_guess_creator(self):
         mouse = self.import_rows()

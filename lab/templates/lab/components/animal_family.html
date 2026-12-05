@@ -2,9 +2,9 @@
     <div class="family-section-heading"><h2 class="section-title" id="family-parents-title">Parents</h2></div>
     {% for group in parent_groups %}
     <div class="parent-group-card">
-        <p class="family-members"><strong>Selected animals:</strong>{% for member in group.members %}<a href="{{ member.url }}">{{ member.id }}</a>{% endfor %}</p>
+        <p class="family-members"><strong>Selected animals:</strong>{% for member in group.members %}<a href="{{ member.url }}">{% if member.deleted %}<s>{{ member.id }}</s> <span class="status-label">Deleted</span>{% else %}{{ member.id }}{% endif %}</a>{% endfor %}</p>
         <dl class="family-parent-pair">{% for parent in group.parents %}
-            <div class="family-parent-field"><dt>{{ parent.role }}</dt><dd>{% if parent.linked %}<a href="{{ parent.url }}">{{ parent.id }}</a>{% else %}{{ parent.id|default:'Unknown' }}{% if parent.id %} · external ID{% endif %}{% endif %}
+            <div class="family-parent-field"><dt>{{ parent.role }}</dt><dd>{% if parent.linked %}<a href="{{ parent.url }}">{% if parent.deleted %}<s>{{ parent.id }}</s> <span class="status-label">Deleted</span>{% else %}{{ parent.id }}{% endif %}</a>{% else %}{{ parent.id|default:'Unknown' }}{% if parent.id %} · external ID{% endif %}{% endif %}
                 {% if parent.recorded_id %}<small>Recorded ID: {{ parent.recorded_id }}</small>{% endif %}
                 {% if parent.recorded_ids %}<details><summary>Recorded IDs differ</summary><ul>{% for record in parent.recorded_ids %}<li>{{ record.id }}: {{ record.value|default:'Unknown' }}</li>{% endfor %}</ul></details>{% endif %}
             </dd></div>
@@ -26,7 +26,7 @@
         {% for group in family.groups %}
             <div class="family-offspring-group">
                 <span class="family-offspring-group-label">{% if group.other_id %}With {{ group.other_role }} {% if group.other_url %}<a href="{{ group.other_url }}">{{ group.other_id }}</a>{% else %}{{ group.other_id }}{% if group.external %} · external ID{% endif %}{% endif %}{% else %}Other parent unknown{% endif %} · {{ group.count }}</span>
-                <span>{% for child in group.preview %}<a href="{{ child.url }}">{{ child.id }}</a>{% if not forloop.last %}, {% endif %}{% endfor %} · <a href="{{ group.url }}">View all</a></span>
+                <span>{% for child in group.preview %}<a href="{{ child.url }}">{% if child.deleted %}<s>{{ child.id }}</s> <span class="status-label">Deleted</span>{% else %}{{ child.id }}{% endif %}</a>{% if not forloop.last %}, {% endif %}{% endfor %} · <a href="{{ group.url }}">View all</a></span>
             </div>
         {% empty %}<p class="family-offspring-empty">No linked offspring recorded.</p>{% endfor %}
         </details>

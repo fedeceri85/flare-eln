@@ -3,9 +3,16 @@ import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
+
+from .user_display import random_user_colour, user_display_name
+
+
+ANIMAL_ID_MIN_LENGTH = 3
+ANIMAL_ID_MIN_LENGTH_MESSAGE = "Animal IDs must contain at least 3 characters."
 
 
 def import_draft_expiry():
@@ -246,6 +253,19 @@ class Crossing(models.Model):
         return self.MULTIPLE
 
 
+class MouseQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(archived_at__isnull=True)
+
+    def archived(self):
+        return self.filter(archived_at__isnull=False)
+
+
+class ActiveMouseManager(models.Manager.from_queryset(MouseQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().active()
+
+
 class Mouse(models.Model):
     date_added = models.DateField(
         default=timezone.localdate,
@@ -263,7 +283,17 @@ class Mouse(models.Model):
         related_name="added_mice",
         verbose_name="Added by",
     )
-    mouse_id = models.CharField(max_length=100, primary_key=True)
+    archived_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
+    mouse_id = models.CharField(
+        max_length=100,
+        primary_key=True,
+        validators=[
+            MinLengthValidator(
+                ANIMAL_ID_MIN_LENGTH,
+                message=ANIMAL_ID_MIN_LENGTH_MESSAGE,
+            ),
+        ],
+    )
     mother_external_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
     mother = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="maternal_offspring")
     father_external_id = models.CharField(max_length=255, blank=True, default="", db_index=True)
@@ -338,6 +368,9 @@ class Mouse(models.Model):
         )
     
     notes = models.TextField(blank=True)
+
+    objects = ActiveMouseManager()
+    all_objects = MouseQuerySet.as_manager()
     status = models.CharField(
         max_length=50,
         choices=STATUS_CHOICES,
@@ -350,6 +383,8 @@ class Mouse(models.Model):
     protocol = models.ForeignKey(Protocol,on_delete=models.PROTECT,null=False,blank=False,related_name="mice")
 
     class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         verbose_name = "Mouse"
         verbose_name_plural = "Mice"
         indexes = [
@@ -708,11 +743,32 @@ class ProcedureType(models.Model):
         return self.name
 
 
+class ProcedureQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(cancelled_at__isnull=True)
+
+    def cancelled(self):
+        return self.filter(cancelled_at__isnull=False)
+
+
+class ActiveProcedureManager(models.Manager.from_queryset(ProcedureQuerySet)):
+    def get_queryset(self):
+        return super().get_queryset().active()
+
+
 class Procedure(models.Model):
     procedure_id = models.AutoField(primary_key=True)
 
     date = models.DateField(null=True, blank=True)
     lab_member = models.CharField(max_length=100, blank=True)
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="performed_procedures",
+        verbose_name="Performed by",
+    )
 
     mouse = models.ForeignKey(
         Mouse,
@@ -727,6 +783,24 @@ class Procedure(models.Model):
     )
 
     notes = models.TextField(blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="cancelled_procedures",
+    )
+    cancellation_reason = models.TextField(blank=True, editable=False)
+
+    objects = ActiveProcedureManager()
+    all_objects = ProcedureQuerySet.as_manager()
+
+    class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
+
     def __str__(self):
         return f"{self.mouse} - {self.procedure_type}"
 
@@ -741,6 +815,29 @@ class Project(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     lab_member = models.CharField(max_length=100, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="created_projects",
+    )
+    # Who manages membership. Starts as the creator but can be handed over,
+    # so "created_by" stays an accurate record of who made the project.
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="owned_projects",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="projects",
+    )
 
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
@@ -754,6 +851,20 @@ class Project(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.owner_id is None and self.created_by_id:
+            self.owner_id = self.created_by_id
+        super().save(*args, **kwargs)
+
+    @property
+    def member_names(self):
+        names = [user_display_name(member) for member in self.members.all()]
+        return ", ".join(sorted(names, key=str.casefold))
+
+    @property
+    def member_users(self):
+        return self.members.all()
+
 
 class Experiment(models.Model):
     experiment_id = models.AutoField(primary_key=True)
@@ -761,6 +872,19 @@ class Experiment(models.Model):
     project = models.ForeignKey(
         Project,
         on_delete=models.PROTECT,
+        related_name="experiments",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.SET_NULL,
+        related_name="created_experiments",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
         related_name="experiments",
     )
 
@@ -783,6 +907,19 @@ class Experiment(models.Model):
 
     def __str__(self):
         return f"{self.project} - {self.name}"
+
+    @property
+    def effective_member_users(self):
+        """Users with membership-derived access, excluding role-based overrides."""
+        users = {}
+        for user in self.project.members.all():
+            users[user.pk] = user
+        for user in self.members.all():
+            users[user.pk] = user
+        for user in (self.project.owner, self.created_by):
+            if user is not None:
+                users[user.pk] = user
+        return sorted(users.values(), key=lambda user: user_display_name(user).casefold())
 
     def clean(self):
         super().clean()
@@ -852,6 +989,26 @@ def validate_recording_field_value(
     elif data_type == RecordingField.CHOICE:
         if choices and value not in choices:
             raise ValidationError(f"{label} must be one of the allowed choices.")
+    elif data_type in RecordingField.USER_TYPES:
+        if isinstance(value, str):
+            if not value.strip():
+                raise ValidationError(f"{label} must contain text.")
+            if len(value) > 200:
+                raise ValidationError(f"{label} must be 200 characters or fewer.")
+            return
+        if not isinstance(value, dict):
+            raise ValidationError(f"{label} must be a user or text value.")
+        if set(value) - {"user_id", "text", "username"}:
+            raise ValidationError(f"{label} contains unsupported user data.")
+        user_id = value.get("user_id")
+        text = value.get("text")
+        username = value.get("username")
+        if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+            raise ValidationError(f"{label} must contain a valid user ID.")
+        if not isinstance(text, str) or not text.strip() or len(text) > 200:
+            raise ValidationError(f"{label} must contain a text snapshot of 200 characters or fewer.")
+        if not isinstance(username, str) or not username.strip() or len(username) > 150:
+            raise ValidationError(f"{label} must contain a valid username snapshot.")
 
 
 class RecordingType(models.Model):
@@ -892,6 +1049,11 @@ class RecordingField(models.Model):
     DATE = "date"
     BOOLEAN = "boolean"
     CHOICE = "choice"
+    USER_OR_TEXT = "user_or_text"
+    USER_FULLNAME_OR_TEXT = "user_fullname_or_text"
+    # Field types that store either a linked user or free text. They differ only
+    # in how a linked user is displayed: initials or full name.
+    USER_TYPES = frozenset({USER_OR_TEXT, USER_FULLNAME_OR_TEXT})
 
     DATA_TYPE_CHOICES = [
         (TEXT, "Text"),
@@ -900,6 +1062,8 @@ class RecordingField(models.Model):
         (DATE, "Date"),
         (BOOLEAN, "Boolean"),
         (CHOICE, "Choice"),
+        (USER_OR_TEXT, "User or text"),
+        (USER_FULLNAME_OR_TEXT, "User (full name) or text"),
     ]
 
     recording_field_id = models.AutoField(primary_key=True)
@@ -910,7 +1074,7 @@ class RecordingField(models.Model):
     )
     key = models.SlugField()
     label = models.CharField(max_length=200)
-    data_type = models.CharField(max_length=20, choices=DATA_TYPE_CHOICES)
+    data_type = models.CharField(max_length=30, choices=DATA_TYPE_CHOICES)
     required = models.BooleanField(default=False)
     choices = models.JSONField(default=list, blank=True)
     units = models.CharField(max_length=50, blank=True)
@@ -1024,11 +1188,9 @@ class Recording(models.Model):
         return ", ".join(mouse_ids)
 
     def can_be_modified_by(self, user):
-        return bool(
-            user
-            and user.is_authenticated
-            and (user.is_staff or self.owner_id == user.id)
-        )
+        from .access import can_modify_experiment
+
+        return can_modify_experiment(user, self.experiment)
 
     def clean(self):
         super().clean()
@@ -1170,6 +1332,75 @@ class SharedAnimalIdentity(models.Model):
     )
 
 
+class ImmutableHistoryQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise TypeError("History events are append-only.")
+
+    def delete(self):
+        raise TypeError("History events are append-only.")
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise TypeError("History events are append-only.")
+
+
+class HistoryEvent(models.Model):
+    """Immutable record history; capture and presentation are separate concerns."""
+
+    record_type = models.SlugField(max_length=50)
+    record_id = models.CharField(max_length=255)
+    record_label = models.CharField(max_length=255, blank=True)
+    action = models.SlugField(max_length=50)
+    source = models.SlugField(max_length=50)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="history_events",
+    )
+    actor_name = models.CharField(max_length=150, blank=True)
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+    changes = models.JSONField(default=dict, blank=True)
+    reason = models.TextField(blank=True)
+    batch_id = models.UUIDField(null=True, blank=True, db_index=True)
+    animal_identities = models.ManyToManyField(
+        SharedAnimalIdentity,
+        blank=True,
+        related_name="history_events",
+    )
+
+    objects = ImmutableHistoryQuerySet.as_manager()
+    all_objects = models.Manager()
+
+    class Meta:
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
+        ordering = ["-occurred_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["record_type", "record_id", "-occurred_at"],
+                name="history_record_time_idx",
+            ),
+            models.Index(
+                fields=["actor", "-occurred_at"],
+                name="history_actor_time_idx",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise TypeError("History events are append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise TypeError("History events are append-only.")
+
+    def __str__(self):
+        return f"{self.record_type} {self.record_id}: {self.action}"
+
+
 class SharedLink(models.Model):
     ANIMALS = "m"
     RECORDING = "r"
@@ -1251,6 +1482,15 @@ class WorkspaceSettings(models.Model):
     class Meta:
         verbose_name = "Workspace Settings"
         verbose_name_plural = "Workspace Settings"
+        permissions = [
+            ("role_read_only", "Has the Read-only role"),
+            ("role_researcher", "Has the Researcher role"),
+            ("role_lab_manager", "Has the Lab Manager role"),
+            ("role_administrator", "Has the Administrator role"),
+            ("manage_user_access", "Can manage FLARE user access"),
+            ("manage_lines_crossings", "Can manage lines and crossings"),
+            ("use_services", "Can use Services"),
+        ]
 
     def __str__(self):
         return "Workspace Settings"
@@ -1264,3 +1504,22 @@ class WorkspaceSettings(models.Model):
     def singleton(cls):
         instance, _ = cls.objects.get_or_create(id=1)
         return instance
+
+
+class UserAppearance(models.Model):
+    """Small presentation-only extension of Django's built-in user model."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="appearance",
+    )
+    colour = models.CharField(
+        max_length=7,
+        default=random_user_colour,
+        validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$", "Choose a valid colour.")],
+        verbose_name="User tag colour",
+    )
+
+    def __str__(self):
+        return f"{self.user.get_username()} appearance"

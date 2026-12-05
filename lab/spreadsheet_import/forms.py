@@ -5,8 +5,19 @@ from django import forms
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
+from ..forms.common import html_date_input
 from ..forms.recordings import RecordingForm
-from ..models import Crossing, GenotypeCategory, MAX_SEVERITY_CHOICES, Mouse, MouseLine, Protocol, Species
+from ..models import (
+    ANIMAL_ID_MIN_LENGTH,
+    ANIMAL_ID_MIN_LENGTH_MESSAGE,
+    Crossing,
+    GenotypeCategory,
+    MAX_SEVERITY_CHOICES,
+    Mouse,
+    MouseLine,
+    Protocol,
+    Species,
+)
 from .engine import animal_display_details, animal_groups, build_review, digest, group_details, initial_resolution
 from .mapping import crossing_candidates, crossing_suggestion, genotype_suggestion, genotype_term_key, mapped_value, normalize, parse_date, resolve_genotype_term, targets, typed_value
 from .source import binding
@@ -230,7 +241,7 @@ class AnimalsForm(forms.Form):
             fields = {
                 "mode": forms.ChoiceField(choices=choices, label="Action", widget=forms.Select(attrs={"data-import-animal-action": ""})),
                 "mouse_id": forms.CharField(required=False, label="Animal ID (unique)", max_length=100, widget=forms.TextInput(attrs={"data-import-animal-search": reverse("lab:mouse_lookup"), "autocomplete": "off"})),
-                "date_of_birth": forms.DateField(required=False, label="Birth date override", widget=forms.DateInput(attrs={"type": "date"})),
+                "date_of_birth": forms.DateField(required=False, label="Birth date override", widget=html_date_input()),
                 "tattoo": forms.CharField(required=False, max_length=100, label="Local identifier override (tattoo, ear clip)"),
                 "colour": forms.CharField(required=False, max_length=100, label="Colour override"),
                 "breeding_pair": forms.CharField(required=False, max_length=100, label="Breeding pair override"),
@@ -290,6 +301,11 @@ class AnimalsForm(forms.Form):
             key = group["key"]
             if cleaned.get(f"{key}_mode") == "create" and not cleaned.get(f"{key}_mouse_id"):
                 self.add_error(f"{key}_mouse_id", "Supply the unique Animal ID, or choose Create with generated ID.")
+            elif (
+                cleaned.get(f"{key}_mode") == "create"
+                and len(cleaned.get(f"{key}_mouse_id", "")) < ANIMAL_ID_MIN_LENGTH
+            ):
+                self.add_error(f"{key}_mouse_id", ANIMAL_ID_MIN_LENGTH_MESSAGE)
             if cleaned.get(f"{key}_mode") == "link":
                 value = cleaned.get(f"{key}_mouse_id")
                 matches = list(Mouse.objects.filter(pk__iexact=value)[:2]) if value else []

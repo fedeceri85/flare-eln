@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from .test_navigation import Markup
+from ._access_support import grant_capability, grant_role
 from ..models import MouseLine, Recording, Species, resolve_crossing
 
 
@@ -15,6 +16,8 @@ class AuthenticatedTestCase(TestCase):
             username=f"user-{self._testMethodName}",
             password="password",
         )
+        # Existing accounts were all granted Services by migration 0091.
+        grant_capability(self.user, "lab.use_services")
         self.client.force_login(self.user)
 
     def assert_contextual_link(self, response, target, return_url):

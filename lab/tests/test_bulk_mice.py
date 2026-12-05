@@ -51,6 +51,7 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
             name="Services",
             is_service=True,
         )
+        self.services_project.members.add(self.user)
         self.genotyping_experiment = Experiment.objects.get(
             project=self.services_project,
             name="Genotyping",
@@ -1072,7 +1073,7 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "20/07/2026")
 
-    def test_delete_mouse_procedure_removes_database_row(self):
+    def test_cancel_mouse_procedure_retains_hidden_database_row(self):
         procedure = Procedure.objects.create(
             mouse=self.mouse_1,
             procedure_type=self.procedure_type,
@@ -1087,6 +1088,7 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
             ),
             {
                 "return_url": self.return_url,
+                "cancellation_reason": "Entered in error",
             },
         )
 
@@ -1094,3 +1096,4 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
         self.assertFalse(
             Procedure.objects.filter(pk=procedure.pk).exists()
         )
+        self.assertTrue(Procedure.all_objects.filter(pk=procedure.pk).exists())

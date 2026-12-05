@@ -20,7 +20,7 @@ from .models import (
     Species,
 )
 
-admin.site.register(Protocol)
+# Protocol, Species and ProcedureType are managed in Settings > Project licence admin.
 
 
 @admin.register(LoginEvent)
@@ -90,13 +90,6 @@ class LogEntryAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(Species)
-class SpeciesAdmin(admin.ModelAdmin):
-    list_display = ("name", "active")
-    list_filter = ("active",)
-    search_fields = ("name",)
-
-
 # @admin.register(MouseLine)
 # class MouseLineAdmin(admin.ModelAdmin):
 #     list_display = ("name", "species", "is_wild_type", "active")
@@ -130,10 +123,6 @@ class SpeciesAdmin(admin.ModelAdmin):
 #     search_fields = ("mouse__mouse_id", "mouse_line__name")
 #     autocomplete_fields = ("mouse", "mouse_line")
 
-@admin.register(ProcedureType)
-class ProcedureTypeAdmin(admin.ModelAdmin):
-    search_fields = ("name",)
-    list_display = ("name", "description")
 class ProcedureInline(admin.TabularInline):
     model = Procedure
     extra = 0

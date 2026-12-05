@@ -1,0 +1,12 @@
+{# One bordered panel of clickable rows. Expects ``items`` with title, description, url. #}
+<ul class="settings-rows">
+    {% for item in items %}
+        <li><a class="settings-row" href="{{ item.url }}">
+            <span class="settings-row-text">
+                <span class="settings-row-title">{{ item.title }}</span>
+                {% if item.description %}<span class="settings-row-description">{{ item.description }}</span>{% endif %}
+            </span>
+            <span class="settings-row-chevron" aria-hidden="true">›</span>
+        </a></li>
+    {% endfor %}
+</ul>

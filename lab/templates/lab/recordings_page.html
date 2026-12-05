@@ -20,7 +20,7 @@
     <div class="toolbar page-action-bar" role="region" aria-label="Recording actions" data-page-actions>
         <div class="actions">
 
-            <a
+            {% if can_modify_experiment %}<a
                 class="button button-primary"
                 href="{{ add_recording_url }}?return_url={{ request.get_full_path|urlencode }}"
             >
@@ -28,10 +28,11 @@
             </a>
 
             <a class="button" href="{% url 'lab:import_recordings' project.pk experiment.pk %}">Import from spreadsheet</a>
+            {% endif %}
 
             <button class="button" type="submit" form="selected-recording-form" formaction="{% url 'lab:recording_report' project.pk experiment.pk %}" name="configure_export" value="1">Export recordings</button>
 
-            <button class="button button-danger" type="submit" form="selected-recording-form" formaction="{% url 'lab:delete_selected_recordings' project.pk experiment.pk %}">Delete selected</button>
+            {% if can_modify_experiment %}<button class="button button-danger" type="submit" form="selected-recording-form" formaction="{% url 'lab:delete_selected_recordings' project.pk experiment.pk %}">Delete selected</button>{% endif %}
         </div>
     </div>
 

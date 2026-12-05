@@ -95,7 +95,7 @@ function fixture(options = {}) {
     parts.form.querySelector = (selector) => (selector === '[name=csrfmiddlewaretoken]' ? {value: 'csrf-token'} : null);
 
     const root = element({
-        dataset: {assistantName: 'Marcott-E', streamUrl: '/ai/chat/stream/', resetUrl: '/ai/chat/reset/'},
+        dataset: {assistantName: 'FLARE-AI', streamUrl: '/ai/chat/stream/', resetUrl: '/ai/chat/reset/'},
         querySelector(selector) { return parts[selectorMap[selector]] ?? null; },
     });
 

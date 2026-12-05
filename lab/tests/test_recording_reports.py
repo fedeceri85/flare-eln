@@ -34,6 +34,9 @@ class RecordingReportTests(AuthenticatedTestCase):
         self.experiment = Experiment.objects.create(project=self.project, name="Export experiment", recording_type=self.kind)
         other_experiment = Experiment.objects.create(project=self.project, name="Other experiment", recording_type=self.kind)
         other_user = get_user_model().objects.create_user(username="other-recording-owner")
+        self.project.created_by = other_user
+        self.project.save(update_fields=["created_by"])
+        self.project.members.add(other_user)
         self.recordings = [Recording.objects.create(
             experiment=self.experiment, recording_type=self.kind, owner=owner,
             recording_date=date(2026, 10, day), data_paths=[f"/data/{day}"], notes=f"Notes {day}",
@@ -72,15 +75,16 @@ class RecordingReportTests(AuthenticatedTestCase):
         sheet = load_workbook(BytesIO(response.content)).active
         self.assertEqual(sheet.max_row, 5)
         headings = [cell.value for cell in sheet[3]]
-        self.assertEqual(headings[:2], ["Date", "Animals"])
-        self.assertEqual(headings[2], "Age at recording")
+        self.assertEqual(headings[:3], ["Date", "Added by", "Animals"])
+        self.assertEqual(headings[3], "Age at recording")
         self.assertIn("Hidden", headings)
         self.assertIn("Retired", headings)
         self.assertNotIn("Actions", headings)
         self.assertEqual(sheet["A4"].value, datetime(2026, 10, 1))
         self.assertEqual(sheet["A5"].value, datetime(2026, 10, 2))
-        self.assertEqual(sheet["B4"].value, "Animal / 007")
-        self.assertEqual(sheet["C4"].value, "P56")
+        self.assertEqual(sheet["B4"].value, self.user.get_username())
+        self.assertEqual(sheet["C4"].value, "Animal / 007")
+        self.assertEqual(sheet["D4"].value, "P56")
         values = dict(zip(headings, [cell.value for cell in sheet[4]]))
         self.assertEqual(values["Count"], 1)
         self.assertIs(values["Passed"], False)
@@ -90,7 +94,7 @@ class RecordingReportTests(AuthenticatedTestCase):
         self.assertEqual(values["Hidden"], "Hidden value")
         self.assertEqual(values["Retired"], "Historical value")
         self.assertEqual(sheet["A4"].number_format, "dd/mm/yyyy")
-        self.assertEqual(sheet.freeze_panes, "C4")
+        self.assertEqual(sheet.freeze_panes, "D4")
         self.assertEqual(response["Cache-Control"], "private, no-store")
         self.assertIn(".xlsx", response["Content-Disposition"])
 

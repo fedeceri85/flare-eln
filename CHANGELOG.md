@@ -1,3 +1,34 @@
+05/12/2026
+- Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
+- Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
+- Fixed: editing a recording or project no longer erases saved dates.
+
+04/12/2026
+- Added workspace roles: Administrator, Lab manager, Researcher and Read-only.
+- Added per-account **Permissions** for AI Assistant, Lines & Crossings and Services. Lab managers and administrators always have all three (shown ticked and greyed out). Services is ticked by default and has been granted to every existing account. AI provider settings remain administrator-only.
+- Services can be viewed by everyone; adding or editing service records needs the Services permission. The "Manage members" button has been removed.
+- Lines & Crossings can be viewed by everyone; editing needs the Lines & Crossings permission.
+- Projects and experiments now have members, and members can edit every recording in an experiment. The creator is kept for attribution only. Legacy projects start with no members.
+- Projects have a transferable owner who manages project and experiment members and must hand over ownership before leaving. Lab managers and administrators can set or clear the owner. An ownerless legacy project can be claimed by the first researcher who saves it with members.
+- User access: administrators manage accounts, roles, permissions, activation and passwords, and these changes are audited. Lab managers can manage Researcher and Read-only accounts. Nobody can change their own role or deactivate themselves. The user list is sorted by name.
+- Member and Owner fields are searchable dropdowns that show selected people as removable coloured tags.
+- Users are shown by first and last name (login as fallback) in coloured name tags. Procedure attribution uses initials, and the performer is now picked from user accounts (old free-text values are kept).
+- Added User settings for every account, opened from your name tag in the header, to choose your tag colour and change your password. Settings is hidden from Read-only users.
+- Added an append-only audit history: who changed what, when, from where, and the old and new values.
+- Animal summaries have a History tab covering animal, procedure and linked recording changes. Recording history appears at the bottom of the Edit recording page. Project and experiment changes are recorded but not yet shown.
+- Deleting an animal now archives it. Archived animals keep their IDs, procedures, recordings, family links and history, and can be restored.
+- Added a "Regenerate temporary ID" button to the Animal IDs tab. Linked records and history follow the renamed animal.
+- New and renamed animal IDs must be at least three characters long.
+- Added a "User or text" recording field type.
+- Experiment tables show members. Recording tables and exports show who added each recording.
+- Recording tables always show image and PDF attachment controls, faded when nothing is attached.
+- In the Procedures table, "Added by" uses a narrow initials column and dates no longer wrap.
+- Removed the "Select all" / "Clear selection" button above selectable tables; use the header checkbox instead.
+- Protocols, Species and Procedure types are now managed in Settings (lab managers and above). Entries in use cannot be deleted.
+- Settings pages have a grouped sidebar.
+- The AI assistant's default name is now FLARE-AI.
+- Expanded the README and refreshed the in-app user guide.
+
 28/11/2026
 - The animal report export now has an optional "Custom line" field: when filled in, it prints as a single line just below the strain/share code and above the data table (left-aligned in the PDF, centered and sized like the strain cell in Excel); leaving it blank omits the line entirely.
 - Added a "Visualisation" settings category with a "Visually separated animals in Procedure tables" toggle (default off, staff-only). When enabled, the Procedures table tints each row by the animal's date of birth while sorted by Date added or DOB, so animals born on the same day share a colour.

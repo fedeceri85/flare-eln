@@ -28,7 +28,6 @@ function fixture({scoped = false, empty = false, restored = false, animalTable =
         closest(selector) {return selector === '.table-card' ? card : selector === '[hidden]' ? (this.hidden ? this : null) : selector.includes('[data-row-checkbox]') ? this : null;},
     }));
     const all = element();
-    const selectButton = element();
     const count = element();
     const form = {id: 'selected-mice-form', action: editPath,
         querySelector: () => ({value: returnUrl}),
@@ -36,7 +35,7 @@ function fixture({scoped = false, empty = false, restored = false, animalTable =
     const card = {
         closest: () => form,
         querySelector(selector) {
-            return {'[data-select-all]': all, '[data-table-select-all-button]': selectButton,
+            return {'[data-select-all]': all,
                 '[data-selection-count]': count}[selector];
         },
         querySelectorAll: () => rows,
@@ -54,7 +53,7 @@ function fixture({scoped = false, empty = false, restored = false, animalTable =
             addEventListener(name, fn) { events[name] = fn; },
         },
     });
-    return {action, createUrl, editPath, returnUrl, rows, all, selectButton, count, events,
+    return {action, createUrl, editPath, returnUrl, rows, all, count, events,
         dispatchClick(target) {
             let prevented = false;
             clicks.forEach(fn => fn({
@@ -71,10 +70,15 @@ function fixture({scoped = false, empty = false, restored = false, animalTable =
             clicks.forEach(fn => fn({target: row, shiftKey}));
             row.emit('change');
         },
+        toggleAll() {
+            all.checked = !all.checked;
+            all.emit('change');
+        },
         selectAll() {
-            selectButton.closest = selector => selector === '.table-card' ? card : selector.includes('[data-table-select-all-button]') && !selector.includes('[data-row-checkbox]') ? selectButton : null;
-            selectButton.emit('click');
-            clicks.forEach(fn => fn({target: selectButton}));
+            all.closest = selector => selector === '.table-card' ? card : selector.includes('[data-select-all]') && !selector.includes('[data-row-checkbox]') ? all : null;
+            all.checked = true;
+            all.emit('change');
+            clicks.forEach(fn => fn({target: all}));
         },
     };
 }
@@ -113,18 +117,18 @@ test('the header checkbox switches between editing all selected animals and crea
     assert.equal(ui.action.textContent, 'Add animals');
 });
 
-test('Select all and Clear selection keep the unified action in sync', () => {
+test('toggling the header checkbox twice keeps the unified action in sync', () => {
     const ui = fixture();
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     assert.equal(ui.action.textContent, 'Edit selected');
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     assert.equal(ui.action.href, ui.createUrl);
     assert.equal(ui.action.textContent, 'Add animals');
 });
 
 test('deselecting one of several mice edits only the remaining selection', () => {
     const ui = fixture();
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     ui.rows[0].checked = false;
     ui.rows[0].emit('change');
     assert.deepEqual(new URL(ui.action.href).searchParams.getAll('selected_mouse'), [ui.rows[1].value]);
@@ -142,7 +146,7 @@ test('browser-restored selections are reflected on load and pageshow', () => {
 
 test('other selectable tables keep their existing selection controls', () => {
     const ui = fixture({animalTable: false});
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     assert.equal(ui.count.textContent, '2 selected');
     assert.equal(ui.all.checked, true);
     assert.equal(ui.action.href, ui.createUrl);
@@ -151,10 +155,10 @@ test('other selectable tables keep their existing selection controls', () => {
 test('procedure selections consistently offer viewing after select-all and browser restoration', () => {
     const ui = fixture({scoped: true, restored: true});
     assert.equal(ui.action.textContent, 'View selected');
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     assert.equal(ui.action.textContent, 'View selected');
     assert.deepEqual(new URL(ui.action.href).searchParams.getAll('selected_mouse'), ui.rows.map(row => row.value));
-    ui.selectButton.emit('click');
+    ui.toggleAll();
     assert.equal(ui.action.textContent, 'Add animals');
     assert.equal(ui.action.href, ui.createUrl);
 });
@@ -192,7 +196,7 @@ test('disabled and hidden rows are skipped when selecting a range', () => {
     assert.deepEqual(ui.rows.map(row => row.checked), [true, false, false, true, true]);
 });
 
-test('Shift-click without an anchor acts as a normal click and Select all resets the anchor', () => {
+test('Shift-click without an anchor acts as a normal click and the header checkbox resets the anchor', () => {
     const ui = fixture({rowCount: 5});
     ui.click(3, true);
     assert.deepEqual(ui.rows.map(row => row.checked), [false, false, false, true, false]);

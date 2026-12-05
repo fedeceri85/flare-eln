@@ -5,12 +5,14 @@ from uuid import uuid4
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import InvalidPage, Paginator
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from ..family_maintenance import SCAN_VERSION, resolve_missing_family_links, scan_missing_family_links
+from ..access import can_manage_lab_settings
 from .common import edit_selected_mice_all_url, url_with_query_params
 
 SESSION_KEY = 'family_maintenance_scan'
@@ -20,6 +22,8 @@ SCAN_LIFETIME = 3600
 
 @require_http_methods(['GET', 'HEAD', 'POST'])
 def maintenance(request):
+    if not can_manage_lab_settings(request.user):
+        raise PermissionDenied
     scan = request.session.get(SESSION_KEY)
     if scan and (scan.get('owner') != request.user.pk or scan.get('version') != SCAN_VERSION or time() - scan.get('created', 0) > SCAN_LIFETIME):
         request.session.pop(SESSION_KEY, None)
@@ -48,7 +52,11 @@ def maintenance(request):
             scan['selected'] = sorted((set(scan['selected']) - page_keys) | submitted)
             request.session[SESSION_KEY] = scan
             if request.POST.get('action') == 'resolve':
-                result = resolve_missing_family_links(scan['fingerprint'], scan['selected'])
+                result = resolve_missing_family_links(
+                    scan['fingerprint'],
+                    scan['selected'],
+                    actor=request.user,
+                )
                 request.session.pop(SESSION_KEY, None)
                 messages.success(request, f"Linked {result['links']} parent relationship(s) across {result['animals']} animal(s). Choose Find matching parents again whenever more parent records are added.")
                 for warning in result['warnings']:

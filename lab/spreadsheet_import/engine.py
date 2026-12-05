@@ -13,6 +13,7 @@ from ..forms.genetics import sync_mouse_structured_genetics
 from ..forms.mice import MouseEditForm, MouseForm
 from ..forms.recordings import RecordingForm, parse_recording_paths
 from ..forms.procedures import ProcedureCreateForm
+from ..history import AnimalChangeTracker, ProcedureChangeTracker, RecordingChangeTracker
 from ..models import (
     Crossing, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine,
     ProcedureType, Protocol, Recording, RecordingField, RecordingImage, RecordingType, Species, SpreadsheetImportDraft,
@@ -21,6 +22,7 @@ from ..parentage import parentage_transaction, parentage_review, ParentageContex
 from .parentage import build_parentage_review
 from ..recording_images import image_available
 from ..utils import generate_mouse_id
+from ..user_display import recording_user_value_plain
 from .mapping import ANIMAL_FIELDS, crossing_candidates, genotype_term_key, mapped_value, parse_date, resolve_genotype_term, typed_value, validate_definition
 from .source import resolve_binding, table_from_sheet
 from .procedures import build_procedure_review
@@ -320,14 +322,14 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                     reserved_identities.add(identity)
                     animal_id = generate_mouse_id(cleaned["date_of_birth"], cleaned["breeding_pair"], crossing, cleaned["tattoo"])
                     base, number = animal_id, 1
-                    while animal_id in reserved_ids or Mouse.objects.filter(pk=animal_id).exists():
+                    while animal_id in reserved_ids or Mouse.all_objects.filter(pk=animal_id).exists():
                         animal_id = f"{base}_{number:02d}"
                         number += 1
                 else:
                     animal_id = form.cleaned_data["mouse_id"]
                 if len(animal_id) > Mouse._meta.get_field("mouse_id").max_length:
                     raise ValidationError("The generated Animal ID exceeds 100 characters. Supply a shorter official Animal ID or shorten its component details.")
-                if animal_id.casefold() in {pk.casefold() for pk in reserved_ids} or Mouse.objects.filter(pk__iexact=animal_id).exists():
+                if animal_id.casefold() in {pk.casefold() for pk in reserved_ids} or Mouse.all_objects.filter(pk__iexact=animal_id).exists():
                     raise ValidationError(f"Animal ID {animal_id} is already in use.")
                 reserved_ids.add(animal_id)
             animal = {"key": group["key"], "identifier": group["identifier"], "rows": [r["number"] for r in group["rows"]],
@@ -440,7 +442,19 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                                   notes=record["scalars"].get("notes", ""), data_paths=record["paths"], values=record["values"])
             candidate.full_clean()
             record["mouse_ids"] = [a["mouse_id"] for a in mice]
-            record["display_values"] = [(field.label, record["values"][field.key]) for _, field in form.dynamic_fields if field.key in record["values"]]
+            record["display_values"] = [
+                (
+                    field.label,
+                    recording_user_value_plain(
+                        record["values"][field.key],
+                        full_name=field.data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+                    )
+                    if field.data_type in RecordingField.USER_TYPES
+                    else record["values"][field.key],
+                )
+                for _, field in form.dynamic_fields
+                if field.key in record["values"]
+            ]
             records.append(record)
         except ValidationError as exc:
             errors.extend(f"Rows {record['rows']}: {m}" for m in exc.messages)
@@ -491,6 +505,13 @@ def commit_import(draft_id, owner, experiment, approvals):
     preview = build_review(draft, approvals=approvals, parentage_context=parentage_context)
     if preview["errors"]:
         raise ValidationError(preview["errors"])
+    history = AnimalChangeTracker(actor=owner, source="spreadsheet-import")
+    procedure_history = ProcedureChangeTracker(actor=owner, source="spreadsheet-import")
+    recording_history = RecordingChangeTracker(actor=owner, source="spreadsheet-import")
+    history.watch_ids({
+        *[animal["mouse_id"] for animal in preview["animals"] if animal["existing"]],
+        *preview["parentage_updates"].keys(),
+    })
     saved, created, updated = {}, 0, 0
     for animal in preview["animals"]:
         if animal["existing"]:
@@ -512,7 +533,9 @@ def commit_import(draft_id, owner, experiment, approvals):
                     setattr(mouse, field + "_id" if field == "protocol" else field, value)
                     fields.append(field)
             with model_parentage_context(parentage_context):
-                mouse.full_clean(exclude=["crossing_definition"])
+                # Legacy short IDs remain valid for their existing animal;
+                # the minimum length applies only when an ID is created or renamed.
+                mouse.full_clean(exclude=["crossing_definition", "mouse_id"])
             if fields:
                 mouse.save(update_fields=fields)
             if crossing and (calls or crossing.pk != mouse.crossing_definition_id):
@@ -529,6 +552,7 @@ def commit_import(draft_id, owner, experiment, approvals):
             mouse.full_clean()
             mouse.save()
             sync_mouse_structured_genetics(mouse, crossing, {int(k): v for k, v in animal["calls"].items()})
+            history.created(mouse)
             created += 1
         saved[animal["key"]] = mouse
     save_parent_pairs(preview["parentage_updates"])
@@ -543,7 +567,9 @@ def commit_import(draft_id, owner, experiment, approvals):
         form = RecordingForm(data=data, experiment=experiment, owner=owner)
         if not form.is_valid():
             raise ValidationError([f"{field}: {', '.join(messages)}" for field, messages in form.errors.items()])
-        recording_ids.append(form.save().pk)
+        recording = form.save()
+        recording_history.created(recording)
+        recording_ids.append(recording.pk)
     procedure_ids = []
     for entry in preview["procedures"]:
         mouse = Mouse.objects.select_related("protocol").get(pk=saved[entry["animal_key"]].pk)
@@ -552,7 +578,9 @@ def commit_import(draft_id, owner, experiment, approvals):
             raise ValidationError([f"Animal {mouse.pk}, {field}: {', '.join(messages)}" for field, messages in form.errors.items()])
         procedure = form.save(commit=False)
         procedure.mouse = mouse
+        procedure.performed_by = owner
         procedure.save()
+        procedure_history.created(procedure)
         procedure_ids.append(procedure.pk)
     selected_images = {image["id"] for image in preview["shared_images"]}
     for image in draft.shared_images.all():
@@ -571,4 +599,7 @@ def commit_import(draft_id, owner, experiment, approvals):
     draft.completed_at = timezone.now()
     draft.state = {**draft.state, "result": result}
     draft.save(update_fields=["completed_at", "state"])
+    history.record()
+    procedure_history.record()
+    recording_history.record()
     return result

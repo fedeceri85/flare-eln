@@ -6,10 +6,11 @@ Implementations live in feature modules; URLs continue to import this package.
 from .spreadsheet_import import import_image_file, import_recordings, import_shared_images
 from .recording_images import recording_document_file, recording_images, recording_image_file
 from .settings import (
-    settings_page, import_templates, rename_import_template, delete_import_template,
+    settings_page, user_settings, import_templates, rename_import_template, delete_import_template,
     genotype_categories, edit_genotype_category, recording_types, edit_recording_type,
     edit_recording_field, delete_recording_type, visualisation_settings,
 )
+from .user_access import edit_project_members, edit_user_access, users_page
 
 from .common import (
     add_recording_url,
@@ -83,6 +84,7 @@ from .mice import (
     mouse_id_preview,
     mouse_lookup,
     animal_summary,
+    archived_mice,
     view_selected_mice,
     possible_duplicate_confirmed,
     possible_duplicate_mouse_warning,
@@ -90,9 +92,11 @@ from .mice import (
     protocol_assignment_message,
     rename_mouse,
     rename_mouse_identity,
+    restore_mouse,
 )
 
 from .procedures import (
+    cancel_mouse_procedure,
     delete_mouse_procedure,
     edit_mouse_procedure,
     procedure_page,
