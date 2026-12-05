@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from ..forms import ExperimentForm, ProjectForm
 from ..access import (
@@ -34,6 +35,7 @@ from ..ui import (
 from .common import (
     ensure_services_project,
     experiments_page_url,
+    popup_aware_redirect,
     projects_page_url,
     safe_return_url,
     url_with_query_params,
@@ -180,6 +182,7 @@ def add_project(request):
     )
 
 
+@xframe_options_sameorigin
 def edit_project(request, project_pk):
     project = get_object_or_404(Project, pk=project_pk, is_service=False)
     if not can_modify_project(request.user, project):
@@ -204,7 +207,7 @@ def edit_project(request, project_pk):
                 request,
                 f"Project {project.name} was updated successfully.",
             )
-            return redirect(return_url)
+            return popup_aware_redirect(request, return_url)
     else:
         form = ProjectForm(
             instance=project, can_manage_members=may_manage_members, actor=request.user,
@@ -392,6 +395,7 @@ def add_experiment(request, project_pk):
     )
 
 
+@xframe_options_sameorigin
 def edit_experiment(request, project_pk, experiment_pk):
     project = get_object_or_404(Project, pk=project_pk, is_service=False)
     experiment = get_object_or_404(
@@ -423,7 +427,7 @@ def edit_experiment(request, project_pk, experiment_pk):
                 request,
                 f"Experiment {experiment.name} was updated successfully.",
             )
-            return redirect(return_url)
+            return popup_aware_redirect(request, return_url)
     else:
         form = ExperimentForm(
             instance=experiment, can_manage_members=may_manage_members,

@@ -1,6 +1,6 @@
 /*
- * Opens animal summaries and the Edit recording form in a dialog over the
- * current page instead of navigating away. The page is framed with ?embed=1,
+ * Opens animal summaries and the Edit project, experiment and recording forms
+ * in a dialog over the current page instead of navigating away. The page is framed with ?embed=1,
  * which hides the app chrome; summaries send every other link to the top
  * window, while the edit form posts inside the frame and, once saved, hands
  * the destination back to the page underneath. Modified clicks (new tab, new
@@ -19,8 +19,20 @@
         return Boolean(match && !RESERVED_MOUSE_PATHS.has(match[1]));
     }
 
+    // Edit forms that open in the popup, with the label the dialog announces.
+    const FORM_POPUPS = [
+        [/^\/projects\/\d+\/edit\/$/, 'Edit project'],
+        [/^\/projects\/\d+\/experiments\/\d+\/edit\/$/, 'Edit experiment'],
+        [/^\/projects\/\d+\/experiments\/\d+\/recordings\/\d+\/edit\/$/, 'Edit recording'],
+    ];
+
+    function formPopupLabel(pathname) {
+        const match = FORM_POPUPS.find(([pattern]) => pattern.test(pathname));
+        return match ? match[1] : null;
+    }
+
     function isRecordingEditPath(pathname) {
-        return /^\/projects\/\d+\/experiments\/\d+\/recordings\/\d+\/edit\/$/.test(pathname);
+        return formPopupLabel(pathname) === 'Edit recording';
     }
 
     function summaryLink(target, origin, {includeEdits = false} = {}) {
@@ -29,7 +41,7 @@
         if (link.target && !['_self', '_top', ''].includes(link.target)) return null;
         const url = new URL(link.getAttribute('href'), origin + '/');
         if (url.origin !== origin) return null;
-        if (!isSummaryPath(url.pathname) && !(includeEdits && isRecordingEditPath(url.pathname))) return null;
+        if (!isSummaryPath(url.pathname) && !(includeEdits && formPopupLabel(url.pathname))) return null;
         // The View selected button only becomes a summary link once rows are ticked.
         if (url.pathname.endsWith('/view-selected/') && !url.searchParams.has('selected_mouse')) return null;
         return url;
@@ -94,7 +106,7 @@
         const isEditing = () => dialog.classList.contains('summary-popup-form');
         // Closing an edit with unsaved changes asks first; summaries close straight away.
         function requestClose() {
-            if (isEditing() && dirty && !doc.defaultView.confirm('Discard your unsaved changes to this recording?')) return;
+            if (isEditing() && dirty && !doc.defaultView.confirm('Discard your unsaved changes?')) return;
             dialog.close();
         }
         dialog.requestPopupClose = requestClose;
@@ -104,8 +116,9 @@
         dialog.addEventListener('click', event => { if (event.target === dialog && !isEditing()) dialog.close(); });
         dialog.addEventListener('close', () => { frame.src = 'about:blank'; dirty = false; });
         function configure(url) {
-            const label = isRecordingEditPath(url.pathname) ? 'Edit recording' : 'Animal summary';
-            dialog.classList.toggle('summary-popup-form', label === 'Edit recording');
+            const formLabel = formPopupLabel(url.pathname);
+            const label = formLabel || 'Animal summary';
+            dialog.classList.toggle('summary-popup-form', Boolean(formLabel));
             dialog.setAttribute('aria-label', label);
             frame.title = label;
             closeButton.setAttribute('aria-label', 'Close ' + label.toLowerCase());
@@ -221,7 +234,7 @@
         });
     }
 
-    const api = {isSummaryPath, isRecordingEditPath, summaryLink, embeddedUrl, fullPageUrl, reopeningReturnUrl};
+    const api = {isSummaryPath, isRecordingEditPath, formPopupLabel, summaryLink, embeddedUrl, fullPageUrl, reopeningReturnUrl};
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
         return;

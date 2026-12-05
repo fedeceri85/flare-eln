@@ -70,3 +70,12 @@ test('the recording Edit link opens in the popup only from the page underneath',
     assert.equal(popupLink(link(edit), origin), null);
     assert.equal(popupLink(link(edit), origin, {includeEdits: true}).pathname, '/projects/1/experiments/2/recordings/3/edit/');
 });
+
+test('project and experiment Edit links open as form popups', () => {
+    const {formPopupLabel, summaryLink: popupLink} = require('../../static/lab/animal_summary_popup.js');
+    assert.equal(formPopupLabel('/projects/4/edit/'), 'Edit project');
+    assert.equal(formPopupLabel('/projects/4/experiments/7/edit/'), 'Edit experiment');
+    assert.equal(formPopupLabel('/projects/4/members/'), null);
+    assert.equal(formPopupLabel('/projects/add/'), null);
+    assert.ok(popupLink(link('/projects/4/edit/?return_url=%2Fprojects%2F'), origin, {includeEdits: true}));
+});

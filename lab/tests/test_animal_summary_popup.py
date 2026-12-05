@@ -8,6 +8,7 @@ from ..forms import individual_mouse_field_prefix
 from ..models import Experiment, Mouse, Project, Protocol, RecordingType
 from ..views.common import url_with_query_params
 from .test_navigation import Markup
+from ._access_support import grant_role
 from ._support import AuthenticatedTestCase, create_recording
 
 
@@ -163,3 +164,48 @@ class RecordingEditPopupTests(AuthenticatedTestCase):
     def test_full_page_edit_still_redirects(self):
         response = self.client.post(self.edit_url, self.data())
         self.assertRedirects(response, self.list_url, fetch_redirect_response=False)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class ProjectAndExperimentEditPopupTests(AuthenticatedTestCase):
+    def setUp(self):
+        grant_role(self.user, "lab_manager")
+        self.kind = RecordingType.objects.create(name="Popup project assay", slug="popup-project-assay")
+        self.project = Project.objects.create(name="Popup editable project", owner=self.user)
+        self.experiment = Experiment.objects.create(project=self.project, name="Popup editable experiment", recording_type=self.kind)
+        self.projects_url = reverse("lab:projects_page") + "?page=2"
+        self.experiments_url = reverse("lab:experiments_page", args=[self.project.pk]) + "?status=current"
+        self.forms = {
+            "project": (
+                reverse("lab:edit_project", args=[self.project.pk]), self.projects_url,
+                {"name": "Popup renamed project", "active": "on", "members": [self.user.pk]},
+                "Project Popup renamed project was updated successfully.",
+            ),
+            "experiment": (
+                reverse("lab:edit_experiment", args=[self.project.pk, self.experiment.pk]), self.experiments_url,
+                {"name": "Popup renamed experiment", "recording_type_query": self.kind.name},
+                "Experiment Popup renamed experiment was updated successfully.",
+            ),
+        }
+
+    def test_embedded_edit_forms_post_inside_the_frame(self):
+        for name, (url, list_url, _, _) in self.forms.items():
+            with self.subTest(name):
+                response = self.client.get(url, {"embed": "1", "return_url": list_url})
+                self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+                self.assertContains(response, '<base target="_self">')
+                self.assertNotContains(response, "data-app-header")
+
+    def test_saving_in_the_popup_hands_the_destination_to_the_page_underneath(self):
+        for name, (url, list_url, data, message) in self.forms.items():
+            with self.subTest(name):
+                response = self.client.post(f"{url}?embed=1", {"return_url": list_url, **data})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(Markup(response.content.decode()).find("body")[0].attrs["data-next-url"], list_url)
+                self.assertContains(self.client.get(list_url), message)
+
+    def test_full_page_edits_still_redirect(self):
+        for name, (url, list_url, data, _) in self.forms.items():
+            with self.subTest(name):
+                response = self.client.post(url, {"return_url": list_url, **data})
+                self.assertRedirects(response, list_url, fetch_redirect_response=False)

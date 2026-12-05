@@ -371,8 +371,10 @@ A regulatory project licence is separate from a research Project.
    Its type determines the recording fields, units, defaults and validation.
 
 Projects have **Active**/**Inactive** tabs; Experiments have **Current**/**Archived**.
-Use the appropriate tab for older items. Row **Edit** links open the forms;
-**Save changes** applies edits. Inactive/Archived are status changes, not record
+Use the appropriate tab for older items. Row **Edit** links open the forms in a
+popup over the table; **Save changes** applies edits, closes the popup and
+refreshes the table. Errors stay in the popup. **Cancel**, **Close** or Esc
+close it (asking first if there are unsaved changes); clicking outside does not. Inactive/Archived are status changes, not record
 deletions. An Experiment's type is locked once it contains recordings.
 
 Projects and experiments are visible workspace-wide, but modification is

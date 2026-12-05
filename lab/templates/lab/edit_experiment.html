@@ -3,6 +3,8 @@
 {% block title %}Edit experiment {{ experiment.name }}{% endblock %}
 {% block page_title %}Edit experiment{% endblock %}
 {% block main_class %}container container-narrow{% endblock %}
+{# In the popup the form posts inside the frame; the save closes the popup. #}
+{% block embedded_link_target %}_self{% endblock %}
 
 {% block page_subtitle %}
     <p>{{ project.name }}</p>
