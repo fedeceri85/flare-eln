@@ -374,9 +374,12 @@ button.button {
     width: 120px;   
 }
 
+/* Wide enough for "Deceased" and "Moderate" on one line; words are never
+   split mid-word ("Non-recovery" may still wrap at its hyphen). */
 .data-table.procedure-matrix .status-cell,
 .data-table.procedure-matrix .severity-cell {
-    width: 36px;
+    width: 72px;
+    overflow-wrap: normal;
 }
 
 .data-table.procedure-matrix .notes-cell {
