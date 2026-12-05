@@ -16,7 +16,8 @@ established by the user or the records. Legacy code names such as `Mouse`,
 Sign in with your website account. The navigation has **Home**, **Animals**,
 **Procedures**, **Projects**, **Services**, **Reports**, **Lines & Crossings**
 and **Settings**. Your coloured name tag at the top right opens **User
-settings**; **Enter code** sits beside it. Only technical superusers see **Admin**. **Log out** ends your website session.
+settings**; the tag also shows your role (Read-only, Researcher, Lab Manager or
+Administrator) below your name; **Enter code** sits beside it. Only technical superusers see **Admin**. **Log out** ends your website session.
 Breadcrumbs and **Back to …** return to the surrounding page.
 
 - [Animals](/mice/) lists animals across protocols, including older records

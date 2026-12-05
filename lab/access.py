@@ -52,6 +52,17 @@ def is_read_only(user):
     return _authenticated(user) and not is_researcher(user)
 
 
+def role_label(user):
+    """Display name of the user's highest core role."""
+    if is_administrator(user):
+        return "Administrator"
+    if is_lab_manager(user):
+        return "Lab Manager"
+    if is_researcher(user):
+        return "Researcher"
+    return "Read-only"
+
+
 # Roles a Lab Manager may assign; Administrators may assign any role.
 LAB_MANAGER_ASSIGNABLE_ROLES = ("read_only", "researcher")
 

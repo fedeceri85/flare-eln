@@ -110,6 +110,20 @@ class NavigationTests(TestCase):
                 self.assertEqual(len([node for node in main_links if node.text.strip() == "Home"]), 1)
                 self.assertEqual(len(html.find("span", **{"aria-current": "page"})), 1)
 
+    def test_account_name_tag_shows_role_below_name(self):
+        def role_text():
+            _, html = self.page("home")
+            roles = [node for node in html.find("span", **{"class": "user-tag-subtitle"}) if node.within("a", **{"class": "account-name"})]
+            self.assertEqual(len(roles), 1)
+            return roles[0].text.strip()
+
+        self.assertEqual(role_text(), "Researcher")
+        grant_capability(self.user, "lab.role_lab_manager")
+        self.assertEqual(role_text(), "Lab Manager")
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_superuser"])
+        self.assertEqual(role_text(), "Administrator")
+
     def test_navigation_exposes_catalogue_but_not_django_admin_to_non_superusers(self):
         response, _ = self.page("home")
         self.assertContains(response, reverse("lab:lines_crossings_page"))
