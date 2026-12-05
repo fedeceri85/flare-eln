@@ -191,7 +191,7 @@ def build_home_office_return_report(
 ):
     protocols = list(
         Protocol.objects.filter(
-            licence_reference=licence_reference,
+            licence__reference=licence_reference,
             allows_regulated_procedures=True,
         ).order_by(
             "protocol_number",
@@ -209,10 +209,10 @@ def build_home_office_return_report(
         for protocol in protocols
     }
     mice = list(
-        Mouse.objects.select_related("protocol")
+        Mouse.objects.select_related("protocol__licence")
         .prefetch_related("procedures__procedure_type")
         .filter(
-            protocol__licence_reference=licence_reference,
+            protocol__licence__reference=licence_reference,
             protocol_start_date__gte=start_date,
             protocol_start_date__lte=end_date,
             protocol__allows_regulated_procedures=True,

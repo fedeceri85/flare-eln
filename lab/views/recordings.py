@@ -577,7 +577,7 @@ def select_recording_mouse(request, project_pk, experiment_pk):
 
     filter_specs = build_mice_page_filter_specs()
     filter_values = read_filter_values(request.GET, filter_specs)
-    mice = Mouse.objects.select_related("protocol")
+    mice = Mouse.objects.select_related("protocol__licence")
     mice = apply_filter_specs(mice, filter_specs, filter_values)
     mice = order_mice_page_queryset(mice, sort, direction)
 

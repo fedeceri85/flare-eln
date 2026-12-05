@@ -91,10 +91,10 @@ def resolve_page_context(page_path: str) -> PageContext:
         if licence_reference is not None:
             # Licence-independent protocols are listed under every licence.
             protocols = protocols.filter(
-                Q(licence_reference=licence_reference) | Q(licence_reference="")
-            ).order_by(F("licence_reference").desc(), "protocol_id")
-        protocol = protocols.only(
-            "protocol_id", "protocol_number", "licence_reference", "name"
+                Q(licence__reference=licence_reference) | Q(licence__isnull=True)
+            ).order_by(F("licence").asc(nulls_last=True), "protocol_id")
+        protocol = protocols.select_related("licence").only(
+            "protocol_id", "protocol_number", "licence__reference", "name"
         ).first()
         if protocol:
             records["protocol_id"] = protocol.pk

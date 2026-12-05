@@ -1,6 +1,7 @@
 """Individual mouse creation, editing, identity and deletion forms."""
 
 from django import forms
+from django.db.models import F
 
 from ..models import (
     ANIMAL_ID_MIN_LENGTH,
@@ -84,8 +85,8 @@ class MouseForm(MouseStructuredGeneticsMixin, forms.ModelForm):
         self.fields["mouse_id"].required = False
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = "Select a protocol"
-        self.fields["protocol"].queryset = Protocol.objects.order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
             "protocol_id",
         )
@@ -157,8 +158,8 @@ class MouseEditForm(MouseStructuredGeneticsMixin, forms.ModelForm):
 
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = None
-        self.fields["protocol"].queryset = Protocol.objects.order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
             "protocol_id",
         )

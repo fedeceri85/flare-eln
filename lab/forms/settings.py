@@ -1,10 +1,14 @@
 """Personal and workspace settings forms."""
 from django import forms
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 
+from ..access import eligible_licence_managers, is_administrator
 from ..models import (
     GenotypeCategory,
     Procedure,
     ProcedureType,
+    ProjectLicence,
     Protocol,
     RecordingField,
     RecordingType,
@@ -12,6 +16,8 @@ from ..models import (
     UserAppearance,
     WorkspaceSettings,
 )
+from ..user_display import UserChoiceField
+from .common import html_date_input
 
 
 class UserAppearanceForm(forms.ModelForm):
@@ -103,11 +109,43 @@ class VisualisationSettingsForm(forms.Form):
         return instance
 
 
+class ProjectLicenceForm(forms.ModelForm):
+    class Meta:
+        model = ProjectLicence
+        fields = ["reference", "title", "manager", "expiry_date", "active"]
+        widgets = {"expiry_date": html_date_input()}
+        labels = {"reference": "Licence reference"}
+
+    def __init__(self, *args, actor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        manager = self.fields["manager"]
+        # Keep a current manager selectable even if their role has changed.
+        queryset = get_user_model().objects.filter(
+            Q(pk__in=eligible_licence_managers().values("pk"))
+            | Q(pk=self.instance.manager_id)
+        ).order_by("username")
+        self.fields["manager"] = UserChoiceField(
+            queryset=queryset.select_related("appearance"),
+            required=False,
+            empty_label="No manager",
+            label=manager.label,
+            help_text=manager.help_text,
+        )
+        # Only Administrators choose who manages a licence.
+        if not is_administrator(actor):
+            self.fields["manager"].disabled = True
+            self.fields["manager"].help_text = "Only administrators can change the licence manager."
+
+
 class ProtocolForm(forms.ModelForm):
     class Meta:
         model = Protocol
-        fields = ["licence_reference", "protocol_number", "name", "description", "max_severity", "allows_regulated_procedures"]
+        fields = ["licence", "protocol_number", "name", "description", "max_severity", "allows_regulated_procedures"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, actor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["licence"].empty_label = "Any licence (no regulated procedures)"
 
     def clean_allows_regulated_procedures(self):
         allows = self.cleaned_data["allows_regulated_procedures"]

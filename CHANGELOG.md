@@ -3,6 +3,7 @@
 - Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
 - Fixed: editing a recording or project no longer erases saved dates.
 - Protocols that do not allow regulated procedures can leave the licence reference blank. They then apply to every project licence: they appear under each licence on the Procedures page, show as "Any licence", and their animals can be moved to any protocol on any licence. Their protocol number must not be used by any licence's protocols.
+- Project licences are now records of their own, managed in Settings → Project licence → **Licences** (reference, title, manager, expiry date, active). Existing licence references were converted automatically. Renaming a licence updates all its protocols at once, a licence in use cannot be deleted (mark it inactive instead), and protocols pick their licence from a list, or **Any licence** for protocols without regulated procedures. Only administrators can set a licence's manager.
 
 04/12/2026
 - Added workspace roles: Administrator, Lab manager, Researcher and Read-only.

@@ -6,7 +6,7 @@ from typing import TypeAlias
 from urllib.parse import urlencode
 from uuid import uuid4
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.query import QuerySet
 from django.urls import reverse
 from pydantic_ai import RunContext
@@ -49,12 +49,12 @@ def _protocol_for(
         matches = Protocol.objects.filter(protocol_number=draft.protocol_number)
         if draft.licence_reference:
             matches = matches.filter(
-                Q(licence_reference__iexact=draft.licence_reference) | Q(licence_reference="")
+                Q(licence__reference__iexact=draft.licence_reference) | Q(licence__isnull=True)
             )
     elif draft.protocol_query:
         query = draft.protocol_query
         matches = Protocol.objects.filter(
-            Q(name__icontains=query) | Q(licence_reference__icontains=query)
+            Q(name__icontains=query) | Q(licence__reference__icontains=query)
         )
     elif page.records.get("protocol_id"):
         matches = Protocol.objects.filter(pk=page.records["protocol_id"])
@@ -62,7 +62,9 @@ def _protocol_for(
         return None, {"status": "needs_input", "missing_required": ["protocol"]}
 
     choices: list[Protocol] = list(
-        matches.order_by("licence_reference", "protocol_number", "pk")[:11]
+        matches.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True), "protocol_number", "pk"
+        )[:11]
     )
     if len(choices) != 1:
         return None, {

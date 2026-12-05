@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from ..forms.settings import ProtocolForm
-from ..models import Mouse, Protocol
+from ..models import Mouse, ProjectLicence, Protocol
 from ..views.common import licence_references, procedure_protocol_url
 from ._access_support import grant_role
 from ._support import AuthenticatedTestCase
@@ -27,7 +27,7 @@ class LicenceIndependentProtocolTests(AuthenticatedTestCase):
 
     def protocol_form(self, instance=None, **data):
         values = {
-            "licence_reference": "", "protocol_number": 91, "name": "Holding",
+            "licence": "", "protocol_number": 91, "name": "Holding",
             "description": "", "max_severity": "",
         }
         values.update(data)
@@ -36,7 +36,7 @@ class LicenceIndependentProtocolTests(AuthenticatedTestCase):
     def test_blank_licence_requires_no_regulated_procedures(self):
         form = self.protocol_form(allows_regulated_procedures="on")
         self.assertFalse(form.is_valid())
-        self.assertIn("licence_reference", form.errors)
+        self.assertIn("licence", form.errors)
         self.assertTrue(self.protocol_form().is_valid(), self.protocol_form().errors)
 
     def test_numbers_cannot_collide_between_shared_and_licensed_protocols(self):
@@ -44,7 +44,7 @@ class LicenceIndependentProtocolTests(AuthenticatedTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("protocol_number", form.errors)
 
-        licensed = Protocol(licence_reference="PPL3", protocol_number=90, name="Clash")
+        licensed = Protocol(licence=ProjectLicence.objects.create(reference="PPL3"), protocol_number=90, name="Clash")
         with self.assertRaises(ValidationError):
             licensed.full_clean()
 

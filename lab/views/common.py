@@ -21,6 +21,7 @@ from ..models import (
     Experiment,
     Mouse,
     Project,
+    ProjectLicence,
     Protocol,
     Recording,
     SERVICES_PROJECT_DESCRIPTION,
@@ -188,7 +189,7 @@ def selected_mice_for_protocol(mouse_ids, selected_protocol, for_update=False):
     if for_update:
         mice = mice.select_for_update()
     else:
-        mice = mice.select_related("protocol")
+        mice = mice.select_related("protocol__licence")
 
     mice = mice.filter(pk__in=mouse_ids, protocol=selected_protocol)
     mice_by_id = {
@@ -218,7 +219,7 @@ def selected_mice_for_ids(mouse_ids, for_update=False):
     if for_update:
         mice = mice.select_for_update()
     else:
-        mice = mice.select_related("protocol")
+        mice = mice.select_related("protocol__licence")
 
     mice = mice.filter(pk__in=mouse_ids)
     mice_by_id = {
@@ -323,7 +324,7 @@ def order_mice_page_queryset(queryset, sort, direction):
     if sort == "protocol":
         prefix = "-" if direction == "desc" else ""
         return queryset.order_by(
-            f"{prefix}protocol__licence_reference",
+            f"{prefix}protocol__licence__reference",
             f"{prefix}protocol__protocol_number",
             f"{prefix}protocol_id",
             "mouse_id",
@@ -475,18 +476,18 @@ def licence_references():
     """Licences with their own protocols. Licence-independent protocols
     (blank reference) are listed under every one of these."""
     return list(
-        Protocol.objects
-        .exclude(licence_reference="")
-        .order_by("licence_reference")
-        .values_list("licence_reference", flat=True)
+        ProjectLicence.objects
+        .filter(protocols__isnull=False)
+        .order_by("reference")
+        .values_list("reference", flat=True)
         .distinct()
     )
 
 
 def protocols_for_licence(licence_reference):
     return Protocol.objects.filter(
-        Q(licence_reference=licence_reference) | Q(licence_reference=""),
-    ).order_by("protocol_number", "protocol_id")
+        Q(licence__reference=licence_reference) | Q(licence__isnull=True),
+    ).select_related("licence").order_by("protocol_number", "protocol_id")
 
 
 def protocol_route_licence(protocol, licence_reference=None):
@@ -571,8 +572,8 @@ def first_protocol_or_404(queryset):
 def protocol_by_number_or_404(protocol_number, licence_reference=None):
     protocols = Protocol.objects.filter(
         protocol_number=protocol_number,
-    ).order_by(
-        "licence_reference",
+    ).select_related("licence").order_by(
+        F("licence__reference").asc(nulls_first=True),
         "protocol_number",
         "protocol_id",
     )
@@ -580,8 +581,8 @@ def protocol_by_number_or_404(protocol_number, licence_reference=None):
     if licence_reference is not None:
         # The licence's own protocol wins over a licence-independent one.
         protocols = protocols.filter(
-            Q(licence_reference=licence_reference) | Q(licence_reference=""),
-        ).order_by(F("licence_reference").desc(), "protocol_id")
+            Q(licence__reference=licence_reference) | Q(licence__isnull=True),
+        ).order_by(F("licence").asc(nulls_last=True), "protocol_id")
 
     protocol = first_protocol_or_404(protocols)
     if licence_reference and protocol.is_licence_independent:

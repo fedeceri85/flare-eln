@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from django import forms
+from django.db.models import F
 
 from ..utils import litter_id_prefix, parse_mouse_numbers
 from ..models import (
@@ -89,8 +90,8 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
     )
     protocol = forms.ModelChoiceField(
         required=True,
-        queryset=Protocol.objects.all().order_by(
-            "licence_reference",
+        queryset=Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
         ),
         label="Protocol",
@@ -131,8 +132,8 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
 
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = "Select a protocol"
-        self.fields["protocol"].queryset = Protocol.objects.all().order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
         )
 

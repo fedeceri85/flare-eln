@@ -179,7 +179,7 @@ def _apply_bulk_mouse_updates(mice, form, procedure_history=None, actor=None):
         Mouse.objects.filter(pk__in=generated.values()).update(id_status=Mouse.ID_TEMPORARY)
 
     if drafts:
-        final_mice = list(Mouse.objects.select_related("protocol").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
+        final_mice = list(Mouse.objects.select_related("protocol__licence").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
         if len(final_mice) != len(mice) or any(not mouse.protocol.allows_regulated_procedures for mouse in final_mice):
             raise ValidationError("One or more selected animals no longer allow regulated procedures. No changes were saved.")
         for mouse in final_mice:
@@ -593,7 +593,7 @@ def mice_page(request):
 
 def edit_mouse(request, mouse_pk):
     """Keep bookmarked single-mouse links pointed at the unified editor."""
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
     return redirect(url_with_query_params(
         edit_selected_mice_all_url(), selected_mouse=[mouse.pk],
         return_url=safe_return_url(request, procedure_protocol_url(mouse.protocol)),
@@ -603,7 +603,7 @@ def edit_mouse(request, mouse_pk):
 
 def rename_mouse(request, mouse_pk):
     """Compatibility link for assigning an ID from duplicate-result warnings."""
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
     return redirect(url_with_query_params(
         edit_selected_mice_all_url(), selected_mouse=[mouse.pk], mouse_editor_tab="ids",
         new_mouse_id=request.GET.get("new_mouse_id", ""),
@@ -613,7 +613,7 @@ def rename_mouse(request, mouse_pk):
 
 def delete_mouse(request, mouse_pk):
     mouse = get_object_or_404(
-        Mouse.objects.select_related("protocol"),
+        Mouse.objects.select_related("protocol__licence"),
         pk=mouse_pk,
     )
     fallback_url = (
@@ -1296,7 +1296,7 @@ def mouse_lookup(request):
 
 @require_http_methods(["GET", "HEAD"])
 def animal_summary(request, mouse_pk):
-    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol__licence"), pk=mouse_pk)
     archived = mouse.archived_at is not None
     fallback_url = reverse("lab:archived_mice") if archived else procedure_protocol_url(mouse.protocol)
     return_url = safe_return_url(request, fallback_url)
@@ -1312,7 +1312,7 @@ def animal_summary(request, mouse_pk):
 
 
 def archived_mice(request):
-    mice = Mouse.all_objects.archived().select_related("protocol").order_by("-archived_at", "mouse_id")
+    mice = Mouse.all_objects.archived().select_related("protocol__licence").order_by("-archived_at", "mouse_id")
     animal_id = request.GET.get("animal_id", "").strip()
     local_id = request.GET.get("local_id", "").strip()
     protocol = request.GET.get("protocol", "").strip()
@@ -1324,7 +1324,7 @@ def archived_mice(request):
     if protocol:
         mice = mice.filter(
             Q(protocol__name__icontains=protocol)
-            | Q(protocol__licence_reference__icontains=protocol)
+            | Q(protocol__licence__reference__icontains=protocol)
             | Q(protocol__protocol_number__icontains=protocol)
         )
     parsed_date = parse_date(archived_date)
@@ -1349,7 +1349,7 @@ def archived_mice(request):
 @require_http_methods(["GET", "HEAD", "POST"])
 def restore_mouse(request, mouse_pk):
     mouse = get_object_or_404(
-        Mouse.all_objects.archived().select_related("protocol"),
+        Mouse.all_objects.archived().select_related("protocol__licence"),
         pk=mouse_pk,
     )
     return_url = safe_return_url(request, reverse("lab:archived_mice"))

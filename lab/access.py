@@ -220,6 +220,18 @@ def eligible_collaborators():
     ).distinct().order_by("username")
 
 
+def eligible_licence_managers():
+    """Active accounts that can manage a project licence: Lab Managers and
+    Administrators."""
+    User = get_user_model()
+    codenames = {"role_lab_manager", "role_administrator"}
+    return User.objects.filter(is_active=True).filter(
+        Q(is_superuser=True)
+        | Q(user_permissions__codename__in=codenames)
+        | Q(groups__permissions__codename__in=codenames)
+    ).distinct().order_by("username")
+
+
 def require(check, message="You do not have permission to perform this action."):
     if not check:
         raise PermissionDenied(message)

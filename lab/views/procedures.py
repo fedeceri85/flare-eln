@@ -189,7 +189,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
 
 def edit_mouse_procedure(request, mouse_pk, procedure_pk):
     mouse = get_object_or_404(
-        Mouse.objects.select_related("protocol"),
+        Mouse.objects.select_related("protocol__licence"),
         pk=mouse_pk,
     )
     procedure = get_object_or_404(

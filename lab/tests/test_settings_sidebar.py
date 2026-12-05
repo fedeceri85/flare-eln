@@ -44,9 +44,9 @@ class SettingsSidebarTests(TestCase):
     def test_sidebar_and_overview_show_only_permitted_items(self):
         researcher = ["Overview", "Recording types", "Import templates"]
         manager = researcher + ["Genotype categories", "Maintenance", "Project licence",
-                                "Protocols", "Species", "Procedure types", "User access"]
+                                "Licences", "Protocols", "Species", "Procedure types", "User access"]
         administrator = researcher + ["Genotype categories", "Maintenance", "Project licence",
-                                      "Protocols", "Species", "Procedure types", "Visualisation", "User access"]
+                                      "Licences", "Protocols", "Species", "Procedure types", "Visualisation", "User access"]
         for role, expected in (("researcher", researcher), ("lab_manager", manager), ("administrator", administrator)):
             with self.subTest(role=role):
                 self.login(role)

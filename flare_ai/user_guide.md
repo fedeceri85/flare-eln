@@ -730,12 +730,17 @@ full role and membership model.
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and
   **Hide notes column** only hide table columns; values remain in add/edit forms.
+- **Licences** (Lab Manager or Administrator, under Project licence): each
+  project licence has a reference, optional title, manager, expiry date and an
+  **Active** flag. Renaming a licence updates all its protocols. A licence that
+  has protocols cannot be deleted; mark it inactive instead. Only
+  Administrators can set the manager.
 - **Protocols**, **Species** and **Procedure types** (Lab Manager or
   Administrator, under Project licence): add, edit or delete entries. Each
   table shows how many records use an entry; an entry in use cannot be deleted,
   and **Allows regulated procedures** cannot be turned off while animals on the
   protocol have procedure records. A protocol that does not allow regulated
-  procedures can leave **Licence reference** blank: it then applies to every
+  procedures can choose **Any licence** instead of a licence: it then applies to every
   licence, is listed under each licence on the Procedures page and shows as
   "Any licence". Its protocol number must not be used by any licence's
   protocols. Animals can be moved from it to any protocol on any licence.
