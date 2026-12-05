@@ -202,7 +202,7 @@ def order_recordings(recordings, recording_type, sort, direction):
             if not field.active or not field.display_in_table:
                 continue
             value = NullableJSONTextTransform(field.key, "values")
-            if field.data_type == RecordingField.USER_OR_TEXT:
+            if field.data_type in RecordingField.USER_TYPES:
                 value = Coalesce(
                     NullIf(
                         NullableJSONTextTransform("text", KeyTransform(field.key, "values")),
@@ -352,7 +352,7 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
             queryset = queryset.filter(**{f"{lookup_root}__icontains": value})
             continue
 
-        if recording_field.data_type == RecordingField.USER_OR_TEXT:
+        if recording_field.data_type in RecordingField.USER_TYPES:
             queryset = queryset.filter(
                 Q(**{f"{lookup_root}__text__icontains": value})
                 | Q(**{f"{lookup_root}__username__icontains": value})

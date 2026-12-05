@@ -1,3 +1,8 @@
+05/12/2026
+- Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
+- Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
+- Fixed: editing a recording or project no longer erases saved dates.
+
 04/12/2026
 - Added workspace roles: Administrator, Lab manager, Researcher and Read-only.
 - Added per-account **Permissions** for AI Assistant, Lines & Crossings and Services. Lab managers and administrators always have all three (shown ticked and greyed out). Services is ticked by default and has been granted to every existing account. AI provider settings remain administrator-only.

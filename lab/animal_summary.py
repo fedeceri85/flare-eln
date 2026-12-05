@@ -8,7 +8,7 @@ from django.urls import reverse
 from .forms import BulkMouseUpdateForm
 from .models import Mouse, Procedure, Recording, format_postnatal_age, genotype_category_labels
 from .ui import build_animal_recording_table, format_value, recording_attachment_counts
-from .user_display import user_display_name
+from .user_display import user_initials
 
 
 def build_animal_recording_sections(mice, user=None):
@@ -152,7 +152,7 @@ def build_animal_summary(mice, user=None):
 
     groups[0]["fields"].append(summary_field(
         "Added by", mice,
-        [user_display_name(mouse.added_by) if mouse.added_by else "—" for mouse in mice],
+        [user_initials(mouse.added_by) if mouse.added_by else "—" for mouse in mice],
     ))
 
     labels = genotype_category_labels()

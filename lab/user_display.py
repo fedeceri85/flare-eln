@@ -108,23 +108,25 @@ def recording_user_value_user(value, users=None):
     return get_user_model().objects.select_related("appearance").filter(pk=value["user_id"]).first()
 
 
-def recording_user_value_plain(value, users=None, include_username=False):
+def recording_user_value_plain(value, users=None, include_username=False, full_name=False):
+    """Plain text for a "User or text" value: the linked user's initials, or
+    full name when ``full_name`` is set, otherwise the stored text."""
     if isinstance(value, str):
         return value
     if not isinstance(value, dict):
         return ""
     user = recording_user_value_user(value, users)
     if user is not None:
-        label = user_initials(user)
+        label = user_display_name(user) if full_name else user_initials(user)
         return f"{label} ({user.get_username()})" if include_username else label
     text = str(value.get("text") or value.get("username") or "").strip()
     return text
 
 
-def recording_user_value_html(value, users=None):
+def recording_user_value_html(value, users=None, full_name=False):
     user = recording_user_value_user(value, users)
     if user is not None:
-        return procedure_user_tag_html(user)
+        return user_tag_html(user) if full_name else procedure_user_tag_html(user)
     return user_tag_html(fallback=recording_user_value_plain(value, users))
 
 

@@ -86,8 +86,11 @@ def recording_snapshot(recording):
     }
     for key, value in sorted(recording.values.items()):
         field = fields.get(key)
-        if field is not None and field.data_type == field.USER_OR_TEXT:
-            value = recording_user_value_plain(value, include_username=True)
+        if field is not None and field.data_type in field.USER_TYPES:
+            value = recording_user_value_plain(
+                value, include_username=True,
+                full_name=field.data_type == field.USER_FULLNAME_OR_TEXT,
+            )
         snapshot[f"value:{key}"] = _json_value(value)
     snapshot["images"] = [
         {

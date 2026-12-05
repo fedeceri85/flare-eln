@@ -989,7 +989,7 @@ def validate_recording_field_value(
     elif data_type == RecordingField.CHOICE:
         if choices and value not in choices:
             raise ValidationError(f"{label} must be one of the allowed choices.")
-    elif data_type == RecordingField.USER_OR_TEXT:
+    elif data_type in RecordingField.USER_TYPES:
         if isinstance(value, str):
             if not value.strip():
                 raise ValidationError(f"{label} must contain text.")
@@ -1050,6 +1050,10 @@ class RecordingField(models.Model):
     BOOLEAN = "boolean"
     CHOICE = "choice"
     USER_OR_TEXT = "user_or_text"
+    USER_FULLNAME_OR_TEXT = "user_fullname_or_text"
+    # Field types that store either a linked user or free text. They differ only
+    # in how a linked user is displayed: initials or full name.
+    USER_TYPES = frozenset({USER_OR_TEXT, USER_FULLNAME_OR_TEXT})
 
     DATA_TYPE_CHOICES = [
         (TEXT, "Text"),
@@ -1059,6 +1063,7 @@ class RecordingField(models.Model):
         (BOOLEAN, "Boolean"),
         (CHOICE, "Choice"),
         (USER_OR_TEXT, "User or text"),
+        (USER_FULLNAME_OR_TEXT, "User (full name) or text"),
     ]
 
     recording_field_id = models.AutoField(primary_key=True)
@@ -1069,7 +1074,7 @@ class RecordingField(models.Model):
     )
     key = models.SlugField()
     label = models.CharField(max_length=200)
-    data_type = models.CharField(max_length=20, choices=DATA_TYPE_CHOICES)
+    data_type = models.CharField(max_length=30, choices=DATA_TYPE_CHOICES)
     required = models.BooleanField(default=False)
     choices = models.JSONField(default=list, blank=True)
     units = models.CharField(max_length=50, blank=True)

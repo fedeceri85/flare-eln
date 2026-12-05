@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .models import RecordingField, format_postnatal_age, genotype_category_labels
 from .ui import recording_field_label
-from .user_display import recording_user_value_plain, user_display_name
+from .user_display import recording_user_value_plain, user_initials
 
 
 def recording_report_data(experiment, recordings):
@@ -29,7 +29,7 @@ def recording_report_data(experiment, recordings):
     headings.extend(["Recording Paths", "Notes"])
     widths.extend([40, 44])
     rows = []
-    user_field_keys = {field.key for field in fields if field.data_type == RecordingField.USER_OR_TEXT}
+    user_field_keys = {field.key for field in fields if field.data_type in RecordingField.USER_TYPES}
     user_ids = {
         value.get("user_id")
         for recording in recordings
@@ -46,8 +46,11 @@ def recording_report_data(experiment, recordings):
         values = []
         for field in fields:
             value = recording.values.get(field.key)
-            if field.data_type == RecordingField.USER_OR_TEXT:
-                value = recording_user_value_plain(value, recording_users)
+            if field.data_type in RecordingField.USER_TYPES:
+                value = recording_user_value_plain(
+                    value, recording_users,
+                    full_name=field.data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+                )
             if field.data_type == "date" and isinstance(value, str):
                 try:
                     value = date.fromisoformat(value)
@@ -56,7 +59,7 @@ def recording_report_data(experiment, recordings):
             values.append(value)
         row = [
             recording.recording_date,
-            user_display_name(recording.owner) if recording.owner else "—",
+            user_initials(recording.owner) if recording.owner else "—",
             "\n".join(mouse.pk for mouse in mice),
         ]
         if show_animal_age:

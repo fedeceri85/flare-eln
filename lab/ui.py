@@ -142,10 +142,11 @@ MICE_PAGE_TABLE_COLUMN_SPECS = [
         "cell_class": "date-cell",
     },
     {
-        "key": "added_by__get_username",
+        "key": "added_by",
         "label": "Added by",
         "sort": "added_by__username",
-        "cell_class": "compact-text-cell",
+        "format": "procedure_user_tag",
+        "cell_class": "initials-cell",
     },
     {
         "key": "genetics_genotype_display",
@@ -491,7 +492,7 @@ RECORDINGS_PAGE_LEADING_COLUMN_SPECS = [
         "key": "owner",
         "sort": "owner",
         "label": "Added by",
-        "format": "user_tag",
+        "format": "procedure_user_tag",
         "cell_class": "recording-owner-cell",
     },
     {
@@ -1355,7 +1356,7 @@ def recording_field_label(field):
 
 
 def recording_value_users(recordings, fields):
-    user_fields = {field.key for field in fields if field.data_type == RecordingField.USER_OR_TEXT}
+    user_fields = {field.key for field in fields if field.data_type in RecordingField.USER_TYPES}
     ids = {
         value.get("user_id")
         for recording in recordings
@@ -1384,8 +1385,11 @@ def format_recording_field_value(value, data_type, recording_users=None):
         except (TypeError, ValueError):
             return value
 
-    if data_type == RecordingField.USER_OR_TEXT:
-        return recording_user_value_html(value, recording_users)
+    if data_type in RecordingField.USER_TYPES:
+        return recording_user_value_html(
+            value, recording_users,
+            full_name=data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+        )
 
     return value
 

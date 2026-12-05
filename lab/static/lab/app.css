@@ -361,7 +361,7 @@ button.button {
     width: 74px;
 }
 
-.data-table.procedure-matrix .initials-cell {
+.data-table .initials-cell {
     width: 48px;
 }
 
@@ -1503,7 +1503,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .data-table.procedure-matrix.recordings-table { table-layout: auto; min-width: 1150px; }
 .data-table.recordings-table { white-space: normal; }
 .data-table.recordings-table td { overflow-wrap: anywhere; }
-.data-table.recordings-table .recording-owner-cell { min-width: 90px; }
+.data-table.recordings-table .recording-owner-cell { width: 48px; }
 .data-table.recordings-table :is(th, td) { padding: 6px 8px; line-height: 1.35; }
 .data-table.recordings-table th { overflow-wrap: normal; word-break: normal; vertical-align: bottom; }
 .data-table.recordings-table .recording-date-cell { width: 90px; min-width: 90px; white-space: nowrap; }

@@ -445,8 +445,11 @@ def build_review(draft, approvals=None, *, parentage_context=None):
             record["display_values"] = [
                 (
                     field.label,
-                    recording_user_value_plain(record["values"][field.key])
-                    if field.data_type == RecordingField.USER_OR_TEXT
+                    recording_user_value_plain(
+                        record["values"][field.key],
+                        full_name=field.data_type == RecordingField.USER_FULLNAME_OR_TEXT,
+                    )
+                    if field.data_type in RecordingField.USER_TYPES
                     else record["values"][field.key],
                 )
                 for _, field in form.dynamic_fields

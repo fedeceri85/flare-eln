@@ -722,6 +722,8 @@ full role and membership model.
   **User or text** accepts either an exact username or free text. A linked user
   appears as their coloured initials (or username when unnamed); other text uses
   a white tag and remains readable if an account is later removed.
+  **User (full name) or text** works the same way but shows a linked user's
+  full name instead of their initials.
   Required affects validation; Display in table affects visibility; Filterable
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and

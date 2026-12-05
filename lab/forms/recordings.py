@@ -50,8 +50,9 @@ class UserOrTextWidget(forms.TextInput):
 
 
 class UserOrTextField(forms.CharField):
-    def __init__(self, *args, users=None, **kwargs):
+    def __init__(self, *args, users=None, full_name=False, **kwargs):
         self.users = list(users or [])
+        self.full_name = full_name
         kwargs["widget"] = UserOrTextWidget(self.users)
         super().__init__(*args, **kwargs)
 
@@ -64,7 +65,7 @@ class UserOrTextField(forms.CharField):
             user = matches[0]
             return {
                 "user_id": user.pk,
-                "text": user_initials(user),
+                "text": user_display_name(user) if self.full_name else user_initials(user),
                 "username": user.get_username(),
             }
         return text
@@ -412,10 +413,14 @@ class RecordingForm(forms.Form):
                 **common_kwargs,
             )
 
-        if recording_field.data_type == RecordingField.USER_OR_TEXT:
+        if recording_field.data_type in RecordingField.USER_TYPES:
             users = get_user_model().objects.select_related("appearance").order_by("username")
-            common_kwargs["help_text"] = "Select a username or enter text. Linked users display as initials."
-            return UserOrTextField(users=users, max_length=200, **common_kwargs)
+            full_name = recording_field.data_type == RecordingField.USER_FULLNAME_OR_TEXT
+            common_kwargs["help_text"] = (
+                "Select a username or enter text. Linked users display as "
+                + ("full names." if full_name else "initials.")
+            )
+            return UserOrTextField(users=users, full_name=full_name, max_length=200, **common_kwargs)
 
         return forms.CharField(
             **common_kwargs,
