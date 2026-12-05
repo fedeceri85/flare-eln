@@ -1,6 +1,6 @@
 # FLARE-ELN
 
-**FAIR Laboratory Animal Research Electronic Lab Notebook**
+**FAIR Lab Animal Records & Experiments**: an electronic lab notebook (ELN)
 
 FLARE-ELN is an electronic lab notebook for laboratory animal records, regulated procedure tracking and experimental recordings. It follows FAIR data-management principles (**F**indable, **A**ccessible, **I**nteroperable, **R**eusable) and supports the record-keeping that UK Home Office regulation of animal research requires.
 

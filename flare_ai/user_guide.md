@@ -9,7 +9,8 @@ where its instructions were verified.
 ## overview
 ### Navigation, tables and forms
 
-FLARE-ELN is species-generic: use **animals** unless a specific species is
+FLARE stands for FAIR Lab Animal Records & Experiments; ELN means electronic
+lab notebook. FLARE-ELN is species-generic: use **animals** unless a specific species is
 established by the user or the records. Legacy code names such as `Mouse`,
 `mouse_id`, `search_mice` and the `/mice/` URL do not restrict records to mice.
 
