@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+{# Returned to the popup frame after a save: the page underneath navigates to next_url. #}
+{# Deliberately does not extend base.html, so flash messages stay for that page. #}
+<html lang="en">
+<head><meta charset="UTF-8"><title>Saved</title></head>
+<body data-popup-done data-next-url="{{ next_url }}"></body>
+</html>

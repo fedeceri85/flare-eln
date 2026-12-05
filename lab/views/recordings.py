@@ -16,6 +16,7 @@ from django.db.models.functions import Cast, Coalesce, Lower, NullIf
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST, require_safe
 
 from ..forms import RecordingForm, normalize_choice_values
@@ -46,6 +47,7 @@ from .common import (
     experiment_for_project_or_404,
     experiment_recordings_url,
     experiments_page_url,
+    popup_aware_redirect,
     order_mice_page_queryset,
     recording_mice_query_value,
     safe_return_url,
@@ -373,6 +375,7 @@ def apply_recording_field_filter_specs(queryset, filter_specs, values):
     return queryset
 
 
+@xframe_options_sameorigin
 @require_safe
 def recording_animals(request, project_pk, experiment_pk, recording_pk):
     project, experiment = experiment_for_project_or_404(project_pk, experiment_pk)
@@ -765,6 +768,7 @@ def add_recording(request, project_pk, experiment_pk):
 
 
 
+@xframe_options_sameorigin
 def edit_recording(request, project_pk, experiment_pk, recording_pk):
     project, experiment = experiment_for_project_or_404(
         project_pk,
@@ -815,7 +819,7 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
                 request,
                 f"Recording {recording.pk} was updated successfully.",
             )
-            return redirect(return_url)
+            return popup_aware_redirect(request, return_url)
     else:
         form = RecordingForm(
             experiment=experiment,

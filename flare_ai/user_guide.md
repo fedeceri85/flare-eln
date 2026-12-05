@@ -181,6 +181,16 @@ summary**. For several animals, tick rows in Animals → **Edit selected**, or
 Procedures → **View selected** → **Edit animals**. A summary also offers
 **Share animal(s)** and **Generate report**.
 
+Summaries open in a popup over the current page, so the list and its filters
+stay where they were. This includes a recording's **Summary**/**View all**
+link in the Recordings table. Close it with **Close**, Esc or by clicking outside it;
+**Open full page** shows the standalone summary, and Ctrl/Cmd-click on an
+Animal ID opens it in a new tab. Animal IDs inside the popup (parents,
+offspring, genotype rows) open in the same popup. **Edit animals**, procedure
+**Edit** links and **Generate report** open full pages; saving or cancelling
+an edit returns to the page you were on with the summary popup reopened.
+Deleting animals returns without reopening it.
+
 The summary has **Animal details**, **Genotype details** for multiple animals,
 **Parents and offspring**, **Procedures**, and **Experimental records**. Expand
 differing summary values to see individual details. Multiple-animal summaries
@@ -365,8 +375,10 @@ A regulatory project licence is separate from a research Project.
    Its type determines the recording fields, units, defaults and validation.
 
 Projects have **Active**/**Inactive** tabs; Experiments have **Current**/**Archived**.
-Use the appropriate tab for older items. Row **Edit** links open the forms;
-**Save changes** applies edits. Inactive/Archived are status changes, not record
+Use the appropriate tab for older items. Row **Edit** links open the forms in a
+popup over the table; **Save changes** applies edits, closes the popup and
+refreshes the table. Errors stay in the popup. **Cancel**, **Close** or Esc
+close it (asking first if there are unsaved changes); clicking outside does not. Inactive/Archived are status changes, not record
 deletions. An Experiment's type is locked once it contains recordings.
 
 Projects and experiments are visible workspace-wide, but modification is
@@ -426,8 +438,12 @@ least one animal; each must have a crossing, and all must share one crossing.
 The genotyping crossing is inferred. Use separate records for different
 crossings. Linking animals does not copy them or create genotype snapshots.
 
-The table's **Edit** action appears when you may modify the experiment. Edit
-fields or the animal selection → **Save changes**. Effective experiment
+The table's **Edit** action appears when you may modify the experiment. It
+opens the Edit recording form in a popup over the table. Edit fields or the
+animal selection → **Save changes**, which closes the popup and refreshes the
+table; errors stay in the popup. **Cancel**, **Close** or Esc close it (asking
+first if there are unsaved changes); clicking outside does not. **Add animals**
+continues on full pages and returns to the full Edit recording page. Effective experiment
 members can modify any recording in it; the recording owner remains creator
 attribution, not an edit boundary. Lab managers and administrators can modify
 all recordings. The Edit page also shows the recording's **History** at the

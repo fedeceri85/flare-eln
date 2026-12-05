@@ -9,7 +9,7 @@ from urllib.parse import (
 
 from django.db.models import F, Prefetch, Q, prefetch_related_objects
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -44,6 +44,15 @@ def safe_return_url(request, fallback_url):
         return return_url
 
     return fallback_url
+
+
+def popup_aware_redirect(request, url):
+    """Redirect after a successful save. Inside the popup (``?embed=1``), hand the
+    destination to the page underneath instead, which navigates to it and shows
+    the flash messages there."""
+    if request.GET.get("embed") == "1":
+        return render(request, "lab/popup_done.html", {"next_url": url})
+    return redirect(url)
 
 
 def url_with_query_params(url, **params):
@@ -91,7 +100,8 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
     available_tabs = {"shared", "family", "procedures", "services", "history"} | ({"individual"} if len(mice) > 1 else set())
     if active_tab not in available_tabs:
         active_tab = entry_tab
-    summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab)
+    # The popup frames the summary with ?embed=1; links that leave it must open the full page.
+    summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab, embed=None)
     active_mice = [mouse for mouse in mice if mouse.archived_at is None]
     from ..access import licence_refusal_message, mice_outside_licences
     locked_mice = mice_outside_licences(request.user, mice)

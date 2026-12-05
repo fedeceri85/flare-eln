@@ -1,6 +1,7 @@
 {% load static navigation user_display %}
 {% page_navigation as navigation %}
 {% app_version as version %}
+{% is_embedded_page as embedded %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,8 +15,11 @@
     <script src="{% static 'lab/sharing.js' %}?v=share-codes-1" defer></script>
     <script src="{% static 'lab/sticky_table_headers.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/user_picker.js' %}?v=user-picker-2" defer></script>
+    {% if request.user.is_authenticated %}<script src="{% static 'lab/animal_summary_popup.js' %}?v=summary-popup-1" defer></script>{% endif %}
+    {% if embedded %}<base target="{% block embedded_link_target %}_top{% endblock %}">{% endif %}
 </head>
-<body{% if not request.user.is_authenticated %} class="login-page"{% endif %}>
+<body class="{% if not request.user.is_authenticated %}login-page{% endif %}{% if embedded %} embedded-page{% endif %}"{% if embedded %} data-embedded-page{% endif %}>
+{% if not embedded %}
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="app-header" data-app-header>
     <div class="app-header-inner">
@@ -46,8 +50,9 @@
         {% endif %}
     </div>
 </header>
+{% endif %}
 <main id="main-content" class="{% block main_class %}container{% endblock %}" tabindex="-1">
-    {% if request.user.is_authenticated %}
+    {% if request.user.is_authenticated and not embedded %}
         <nav class="breadcrumbs" aria-label="Breadcrumb">
             <ol>
                 {% for crumb in navigation.breadcrumbs %}
@@ -84,7 +89,7 @@
     {% block content %}{% endblock %}
 </main>
 {% if request.user.is_authenticated %}{% include 'lab/components/share_dialogs.html' %}{% endif %}
-{% if flare_ai_enabled %}{% include 'flare_ai/chat.html' %}{% endif %}
+{% if flare_ai_enabled and not embedded %}{% include 'flare_ai/chat.html' %}{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

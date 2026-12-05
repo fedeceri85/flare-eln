@@ -21,6 +21,7 @@ from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
@@ -305,6 +306,9 @@ def animal_editor_continuation_url(request):
 
 
 RENAMED_ID_QUERY_KEYS = {"selected_mouse", "mouse"}
+# ``summary_popup`` is the summary a page reopens in the popup after an edit.
+SUMMARY_POPUP_PARAM = "summary_popup"
+NESTED_URL_QUERY_KEYS = {"return_url", SUMMARY_POPUP_PARAM}
 
 
 def rename_ids_in_url(url, renames, *, depth=0):
@@ -330,7 +334,7 @@ def rename_ids_in_url(url, renames, *, depth=0):
             value = renames.get(value, value)
         elif key == "mice":
             value = ",".join(renames.get(item.strip(), item.strip()) for item in value.split(",") if item.strip())
-        elif key == "return_url" and depth < 3:
+        elif key in NESTED_URL_QUERY_KEYS and depth < 3:
             value = rename_ids_in_url(value, renames, depth=depth + 1)
         query.append((key, value))
     return urlunsplit(parts._replace(path=path, query=urlencode(query)))
@@ -699,6 +703,7 @@ def bulk_individual_rows_preview(request, form):
     })
 
 
+@xframe_options_sameorigin
 @require_http_methods(["GET", "HEAD", "POST"])
 def view_selected_mice(request, protocol_number, licence_reference):
     protocol = protocol_by_number_or_404(protocol_number, licence_reference=licence_reference)
@@ -869,18 +874,33 @@ def _edit_selected_mice(request, selected_protocol=None):
                 renames = form.cleaned_data.get("mouse_id_renames", {})
                 # Old IDs no longer exist after a rename; follow the animals to their new IDs.
                 return_url = rename_ids_in_url(return_url, renames)
-                parts = urlsplit(return_url)
-                if scoped and parts.path == view_selected_mice_url(selected_protocol):
-                    updated_protocol = selected_mice[0].protocol
+                updated_protocol = selected_mice[0].protocol if scoped else None
+                if scoped and updated_protocol.is_licence_independent:
                     # Stay under the same licence when moving to a protocol
                     # that applies to every licence.
-                    if updated_protocol.is_licence_independent:
-                        updated_protocol.route_licence_reference = protocol_route_licence(selected_protocol)
-                    summary_path = view_selected_mice_url(updated_protocol)
-                    return_url = url_with_query_params(
-                        urlunsplit(parts._replace(path=summary_path)),
+                    updated_protocol.route_licence_reference = protocol_route_licence(selected_protocol)
+
+                def follow_protocol_move(url):
+                    parts = urlsplit(url)
+                    if not scoped or parts.path != view_selected_mice_url(selected_protocol):
+                        return url
+                    return url_with_query_params(
+                        urlunsplit(parts._replace(path=view_selected_mice_url(updated_protocol))),
                         selected_mouse=[renames.get(pk, pk) for pk in mouse_ids],
                     )
+
+                popup_summary = dict(parse_qsl(urlsplit(return_url).query)).get(SUMMARY_POPUP_PARAM)
+                if popup_summary:
+                    # An edit opened from the summary popup returns to the page
+                    # underneath; only the summary it reopens follows the move.
+                    moved_summary = follow_protocol_move(popup_summary)
+                    moved = moved_summary != popup_summary
+                    return_url = url_with_query_params(return_url, **{SUMMARY_POPUP_PARAM: moved_summary})
+                else:
+                    moved_return_url = follow_protocol_move(return_url)
+                    moved = moved_return_url != return_url
+                    return_url = moved_return_url
+                if moved:
                     bulk_url = edit_selected_mice_url(updated_protocol)
                 saved_mouse_ids = [renames.get(mouse.pk, mouse.pk) for mouse in selected_mice]
                 recording_return_url = url_with_query_params(
@@ -1049,7 +1069,8 @@ def _delete_selected_mice(request, selected_protocol=None):
                     f"{deleted_count} animals were deleted.",
                 )
 
-            return redirect(return_url)
+            # Do not reopen the summary popup on animals that were just deleted.
+            return redirect(url_with_query_params(return_url, **{SUMMARY_POPUP_PARAM: None}))
     else:
         form = BulkMouseDeleteConfirmForm()
 
@@ -1321,6 +1342,7 @@ def mouse_lookup(request):
     return JsonResponse(payload)
 
 
+@xframe_options_sameorigin
 @require_http_methods(["GET", "HEAD"])
 def animal_summary(request, mouse_pk):
     mouse = get_object_or_404(Mouse.all_objects.select_related("protocol__licence"), pk=mouse_pk)
