@@ -16,3 +16,9 @@ flare-eln/
 QUESTIONS TO TEST AI.txt.rtf
 *xlsx
 PRODUCT_READINESS_NOTES.md
+
+# Claude Code: personal and temporary files
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
+CLAUDE.md
