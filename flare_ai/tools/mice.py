@@ -40,7 +40,7 @@ FILTER_LOOKUPS = {
     "protocol": "protocol__name__icontains",
     "protocol_id": "protocol_id",
     "protocol_number": "protocol__protocol_number",
-    "licence_reference": "protocol__licence_reference__icontains",
+    "licence_reference": "protocol__licence__reference__icontains",
     "added_by_id": "added_by_id",
     "mother_id": "mother__mouse_id__iexact",
     "father_id": "father__mouse_id__iexact",
@@ -174,7 +174,7 @@ def search_mice(filters: MouseSearchInput) -> dict:
 
 
     matches = filter_mice(filters).select_related(
-        "crossing_definition", "protocol"
+        "crossing_definition", "protocol__licence"
     ).prefetch_related(
         "genotype_calls__mouse_line", "procedures__procedure_type"
     ).order_by(ordering, "mouse_id")

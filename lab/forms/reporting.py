@@ -54,9 +54,9 @@ class HomeOfficeReturnForm(forms.Form):
         today = timezone.localdate()
         licence_references = (
             Protocol.objects
-            .filter(allows_regulated_procedures=True)
-            .order_by("licence_reference")
-            .values_list("licence_reference", flat=True)
+            .filter(allows_regulated_procedures=True, licence__isnull=False)
+            .order_by("licence__reference")
+            .values_list("licence__reference", flat=True)
             .distinct()
         )
 

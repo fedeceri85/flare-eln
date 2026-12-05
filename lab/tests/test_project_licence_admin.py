@@ -21,6 +21,9 @@ class ProjectLicenceAdminTests(TestCase):
         grant_role(cls.researcher, "researcher")
         cls.read_only = User.objects.create_user(username="licence-read-only")
         cls.protocol = Protocol.objects.create(licence_reference="PPL1", protocol_number=3, name="Breeding")
+        # Lab Managers edit protocols only on licences they manage.
+        cls.protocol.licence.manager = cls.manager
+        cls.protocol.licence.save()
         cls.species = Species.objects.create(name="Licence species")
         cls.procedure_type = ProcedureType.objects.create(name="Licence injection")
 
@@ -57,7 +60,7 @@ class ProjectLicenceAdminTests(TestCase):
 
     def test_hub_links_to_the_three_tables(self):
         response = self.client.get(reverse("lab:project_licence_admin"))
-        for kind in ("protocols", "species", "procedure-types"):
+        for kind in ("licences", "protocols", "species", "procedure-types"):
             self.assertContains(response, reverse("lab:licence_table", args=[kind]))
 
     def test_tables_list_records_with_usage(self):
@@ -72,11 +75,11 @@ class ProjectLicenceAdminTests(TestCase):
 
     def test_add_and_edit_each_kind(self):
         response = self.client.post(reverse("lab:add_licence_item", args=["protocols"]), {
-            "licence_reference": "PPL1", "protocol_number": 4, "name": "Surgery",
+            "licence": self.protocol.licence_id, "protocol_number": 4, "name": "Surgery",
             "max_severity": "", "allows_regulated_procedures": "on",
         })
         self.assertRedirects(response, reverse("lab:licence_table", args=["protocols"]), fetch_redirect_response=False)
-        self.assertTrue(Protocol.objects.filter(licence_reference="PPL1", protocol_number=4, name="Surgery").exists())
+        self.assertTrue(Protocol.objects.filter(licence__reference="PPL1", protocol_number=4, name="Surgery").exists())
 
         self.client.post(reverse("lab:edit_licence_item", args=["species", self.species.pk]), {"name": "Renamed species"})
         self.species.refresh_from_db()
@@ -87,18 +90,18 @@ class ProjectLicenceAdminTests(TestCase):
 
     def test_duplicate_licence_and_protocol_number_is_a_form_error(self):
         response = self.client.post(reverse("lab:add_licence_item", args=["protocols"]), {
-            "licence_reference": "PPL1", "protocol_number": 3, "name": "Duplicate",
+            "licence": self.protocol.licence_id, "protocol_number": 3, "name": "Duplicate",
             "allows_regulated_procedures": "on",
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
-        self.assertEqual(Protocol.objects.filter(licence_reference="PPL1", protocol_number=3).count(), 1)
+        self.assertEqual(Protocol.objects.filter(licence__reference="PPL1", protocol_number=3).count(), 1)
 
     def test_regulated_procedures_cannot_be_turned_off_while_procedures_exist(self):
         mouse = Mouse.objects.create(mouse_id="LICENCE-PROC", protocol=self.protocol)
         Procedure.objects.create(mouse=mouse, procedure_type=self.procedure_type)
         url = reverse("lab:edit_licence_item", args=["protocols", self.protocol.pk])
-        response = self.client.post(url, {"licence_reference": "PPL1", "protocol_number": 3, "name": "Breeding"})
+        response = self.client.post(url, {"licence": self.protocol.licence_id, "protocol_number": 3, "name": "Breeding"})
         self.assertEqual(response.status_code, 200)
         self.assertIn("allows_regulated_procedures", response.context["form"].errors)
         self.protocol.refresh_from_db()

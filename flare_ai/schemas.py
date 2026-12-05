@@ -52,7 +52,9 @@ class AnimalFormDraftInput(BaseModel):
     """A review-only draft for the existing Add animals form.
 
     Use either protocol_id or protocol_number (plus licence_reference when the
-    number is ambiguous). Use crossing_id after the tool returns candidates, or
+    number is ambiguous). Users rarely know licence references: the tool only
+    proposes protocols on licences the user works under, and returns each
+    candidate's licence and licence manager to describe the choices. Use crossing_id after the tool returns candidates, or
     crossing for an exact/partial catalogue search. For a single arbitrary
     Animal ID, put the complete ID in mouse_id_prefix and leave mouse_numbers
     blank. For a litter, use a shared prefix and the form's number/range syntax.

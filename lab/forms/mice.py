@@ -1,6 +1,7 @@
 """Individual mouse creation, editing, identity and deletion forms."""
 
 from django import forms
+from django.db.models import F
 
 from ..models import (
     ANIMAL_ID_MIN_LENGTH,
@@ -12,6 +13,7 @@ from .common import (
     DATE_WIDGETS,
     LOCAL_IDENTIFIER_HELP_TEXT,
     LOCAL_IDENTIFIER_LABEL,
+    limit_protocols_to_user,
 )
 from .genetics import MouseStructuredGeneticsMixin
 
@@ -80,15 +82,17 @@ class MouseForm(MouseStructuredGeneticsMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         selected_protocol = kwargs.pop("selected_protocol", None)
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
         self.fields["mouse_id"].required = False
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = "Select a protocol"
-        self.fields["protocol"].queryset = Protocol.objects.order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
             "protocol_id",
         )
+        limit_protocols_to_user(self.fields["protocol"], user)
 
         if self.instance.pk:
             self.fields["generate_mouse_id"].initial = False
@@ -153,15 +157,17 @@ class MouseEditForm(MouseStructuredGeneticsMixin, forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
 
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = None
-        self.fields["protocol"].queryset = Protocol.objects.order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
             "protocol_id",
         )
+        limit_protocols_to_user(self.fields["protocol"], user)
         self.configure_genetics_fields()
 
     def clean_protocol(self):

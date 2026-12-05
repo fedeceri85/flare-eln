@@ -173,7 +173,7 @@ class NavigationTests(TestCase):
         request = RequestFactory().get(reverse("lab:edit_mouse", args=[self.mouse.pk]), {"return_url": destination})
         request.resolver_match = resolve(request.path)
         request.user = self.user
-        mouse = Mouse.objects.select_related("protocol").get(pk=self.mouse.pk)
+        mouse = Mouse.objects.select_related("protocol__licence").get(pk=self.mouse.pk)
         with self.assertNumQueries(0):
             nav = build_navigation({"request": request, "mouse": mouse})
         self.assertEqual(nav["section"], "procedures")

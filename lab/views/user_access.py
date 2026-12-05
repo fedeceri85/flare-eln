@@ -34,6 +34,9 @@ def access_snapshot(user):
         "is_active": user.is_active,
         "role": user_role(user),
         "capabilities": capabilities,
+        "project_licences": sorted(
+            user.project_licences.values_list("reference", flat=True)
+        ) if user.pk else [],
     }
 
 
@@ -56,7 +59,12 @@ def record_access_event(actor, user, before, action="update"):
 def users_page(request):
     if not can_manage_users(request.user):
         raise PermissionDenied
-    users = get_user_model().objects.select_related("appearance").order_by("username")
+    users = (
+        get_user_model().objects
+        .select_related("appearance")
+        .prefetch_related("project_licences")
+        .order_by("username")
+    )
     rows = [
         {
             "user": user,
@@ -72,6 +80,7 @@ def users_page(request):
                 )
                 if allowed
             ],
+            "licences": sorted(licence.reference for licence in user.project_licences.all()),
         }
         for user in users
     ]

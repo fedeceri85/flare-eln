@@ -2,6 +2,16 @@
 - Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
 - Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
 - Fixed: editing a recording or project no longer erases saved dates.
+- Protocols that do not allow regulated procedures can leave the licence reference blank. They then apply to every project licence: they appear under each licence on the Procedures page, show as "Any licence", and their animals can be moved to any protocol on any licence. Their protocol number must not be used by any licence's protocols.
+- Project licences are now records of their own, managed in Settings → Project licence → **Licences** (reference, title, manager, expiry date, active). Existing licence references were converted automatically. Renaming a licence updates all its protocols at once, a licence in use cannot be deleted (mark it inactive instead), and protocols pick their licence from a list, or **Any licence** for protocols without regulated procedures. Only administrators can set a licence's manager.
+- People are now registered on project licences. Everyone can still view every licence's animals and protocols and generate reports and share codes, but adding animals, adding or changing procedures, editing, moving, archiving or restoring animals, and adding them to recordings (including Services and spreadsheet imports) is limited to the animal's licence members and its manager. Administrators can work under every licence; lab managers work under the licences they manage or are registered on.
+- Each licence has a managing lab manager. Lab managers edit only their own licences and their protocols, register people on them (in User access or on the licence page), and manage the licences they create. Any lab manager can create **Any licence** protocols, which never allow regulated procedures.
+- Inactive or expired licences are read-only except for their manager.
+- Every existing researcher, lab manager and administrator has been registered on every existing licence, so nothing changes on deploy. **After deploying, an administrator should set each licence's manager**, and managers should remove people from licences they do not work under.
+- User settings lists your project licences; the User access list shows each person's licences.
+- The AI assistant only proposes protocols on licences you work under. If a protocol number or name exists on several licences and you work under one of them, it picks that one; otherwise it lists the choices with their licence and licence manager, or tells you which licence and manager to contact.
+- Spreadsheet imports only offer protocols you can use for new or updated animals.
+- Licence settings show people by name; the login name appears only when no name is set.
 
 04/12/2026
 - Added workspace roles: Administrator, Lab manager, Researcher and Read-only.

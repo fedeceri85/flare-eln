@@ -21,6 +21,7 @@ from ..models import (
     Experiment,
     Mouse,
     Project,
+    ProjectLicence,
     Protocol,
     Recording,
     SERVICES_PROJECT_DESCRIPTION,
@@ -92,6 +93,8 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         active_tab = entry_tab
     summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab)
     active_mice = [mouse for mouse in mice if mouse.archived_at is None]
+    from ..access import licence_refusal_message, mice_outside_licences
+    locked_mice = mice_outside_licences(request.user, mice)
     summary = build_animal_summary(
         mice,
         user=request.user if len(active_mice) == len(mice) else None,
@@ -134,7 +137,10 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         "edit_animals_url": url_with_query_params(
             edit_url, selected_mouse=[mouse.pk for mouse in active_mice],
             mouse_editor_tab=active_tab, return_url=summary_url,
-        ) if active_mice else "",
+        ) if active_mice and not locked_mice else "",
+        "licence_locked_message": (
+            licence_refusal_message(locked_mice, "edit") if locked_mice else ""
+        ),
     }
 
 
@@ -188,7 +194,7 @@ def selected_mice_for_protocol(mouse_ids, selected_protocol, for_update=False):
     if for_update:
         mice = mice.select_for_update()
     else:
-        mice = mice.select_related("protocol")
+        mice = mice.select_related("protocol__licence")
 
     mice = mice.filter(pk__in=mouse_ids, protocol=selected_protocol)
     mice_by_id = {
@@ -218,7 +224,7 @@ def selected_mice_for_ids(mouse_ids, for_update=False):
     if for_update:
         mice = mice.select_for_update()
     else:
-        mice = mice.select_related("protocol")
+        mice = mice.select_related("protocol__licence")
 
     mice = mice.filter(pk__in=mouse_ids)
     mice_by_id = {
@@ -323,7 +329,7 @@ def order_mice_page_queryset(queryset, sort, direction):
     if sort == "protocol":
         prefix = "-" if direction == "desc" else ""
         return queryset.order_by(
-            f"{prefix}protocol__licence_reference",
+            f"{prefix}protocol__licence__reference",
             f"{prefix}protocol__protocol_number",
             f"{prefix}protocol_id",
             "mouse_id",
@@ -472,12 +478,47 @@ def selected_mice_from_request(request):
 
 
 def licence_references():
+    """Licences with their own protocols. Licence-independent protocols
+    (blank reference) are listed under every one of these."""
     return list(
-        Protocol.objects
-        .order_by("licence_reference")
-        .values_list("licence_reference", flat=True)
+        ProjectLicence.objects
+        .filter(protocols__isnull=False)
+        .order_by("reference")
+        .values_list("reference", flat=True)
         .distinct()
     )
+
+
+def protocols_for_licence(licence_reference):
+    return Protocol.objects.filter(
+        Q(licence__reference=licence_reference) | Q(licence__isnull=True),
+    ).select_related("licence").order_by("protocol_number", "protocol_id")
+
+
+def protocol_route_licence(protocol, licence_reference=None):
+    """Licence segment for a protocol's procedure URLs.
+
+    A licence-independent protocol has no licence of its own, so it uses the
+    licence it was opened under (``licence_reference`` or the one remembered
+    by ``protocol_by_number_or_404``), else the first licence.
+    """
+    if protocol.licence_reference:
+        return protocol.licence_reference
+    route = licence_reference or getattr(protocol, "route_licence_reference", None)
+    if route:
+        return route
+    references = licence_references()
+    return references[0] if references else None
+
+
+def _protocol_url(name, protocol, licence_reference=None):
+    route = protocol_route_licence(protocol, licence_reference)
+    if route is None:
+        return reverse("lab:procedure_page")
+    return reverse(name, kwargs={
+        "licence_reference": route,
+        "protocol_number": protocol.protocol_number,
+    })
 
 
 def procedure_licence_url(licence_reference):
@@ -487,38 +528,28 @@ def procedure_licence_url(licence_reference):
     )
 
 
-def procedure_protocol_url(protocol):
-    return reverse(
-        "lab:procedure_page_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
+def procedure_protocol_url(protocol, licence_reference=None):
+    return _protocol_url("lab:procedure_page_licence_protocol", protocol, licence_reference)
 
 
-def edit_selected_mice_url(protocol):
-    return reverse(
-        "lab:edit_selected_mice_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
+def view_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:view_selected_mice_licence_protocol", protocol, licence_reference)
+
+
+def add_litter_url(protocol, licence_reference=None):
+    return _protocol_url("lab:add_litter_licence_protocol", protocol, licence_reference)
+
+
+def edit_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:edit_selected_mice_licence_protocol", protocol, licence_reference)
+
+
+def delete_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:delete_selected_mice_licence_protocol", protocol, licence_reference)
 
 
 def edit_selected_mice_all_url():
     return reverse("lab:edit_selected_mice_all")
-
-
-def delete_selected_mice_url(protocol):
-    return reverse(
-        "lab:delete_selected_mice_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
 
 
 def delete_selected_mice_all_url():
@@ -546,16 +577,22 @@ def first_protocol_or_404(queryset):
 def protocol_by_number_or_404(protocol_number, licence_reference=None):
     protocols = Protocol.objects.filter(
         protocol_number=protocol_number,
-    ).order_by(
-        "licence_reference",
+    ).select_related("licence").order_by(
+        F("licence__reference").asc(nulls_first=True),
         "protocol_number",
         "protocol_id",
     )
 
     if licence_reference is not None:
-        protocols = protocols.filter(licence_reference=licence_reference)
+        # The licence's own protocol wins over a licence-independent one.
+        protocols = protocols.filter(
+            Q(licence__reference=licence_reference) | Q(licence__isnull=True),
+        ).order_by(F("licence").asc(nulls_last=True), "protocol_id")
 
-    return first_protocol_or_404(protocols)
+    protocol = first_protocol_or_404(protocols)
+    if licence_reference and protocol.is_licence_independent:
+        protocol.route_licence_reference = licence_reference
+    return protocol
 
 
 def experiment_for_project_or_404(project_pk, experiment_pk):
@@ -566,3 +603,17 @@ def experiment_for_project_or_404(project_pk, experiment_pk):
         project=project,
     )
     return project, experiment
+
+
+def refuse_mice_outside_licences(request, mice, return_url, action="change"):
+    """Redirect with an explanation when some animals sit on a project
+    licence the user is not registered on; return None when all are allowed."""
+    from django.contrib import messages
+
+    from ..access import licence_refusal_message, mice_outside_licences
+
+    blocked = mice_outside_licences(request.user, mice)
+    if not blocked:
+        return None
+    messages.error(request, licence_refusal_message(blocked, action))
+    return redirect(return_url)

@@ -17,6 +17,7 @@
         <td class="user-access-rights">
             <span class="role-badge">{{ row.role }}</span>
             {% for capability in row.capabilities %}<span class="capability-badge">{{ capability }}</span>{% endfor %}
+            {% if row.licences %}<span class="user-access-secondary" data-user-licences>Licences: {{ row.licences|join:", " }}</span>{% endif %}
         </td>
         <td><span class="status-label{% if not row.user.is_active %} status-label-muted{% endif %}"><span aria-hidden="true" class="status-dot"></span>{% if row.user.is_active %}Active{% else %}Inactive{% endif %}</span></td>
         <td class="action-cell">{% if row.can_edit %}<a class="button button-small" href="{% url 'lab:edit_user_access' row.user.pk %}">Edit</a>{% elif row.user.is_superuser %}<span class="muted-text">Protected</span>{% else %}<span class="muted-text">Administrators only</span>{% endif %}</td>

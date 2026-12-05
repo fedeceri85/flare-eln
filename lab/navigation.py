@@ -207,11 +207,15 @@ def build_navigation(context):
         _, section_label, section_view = next(item for item in SECTIONS if item[0] == section)
         crumb(section_label, reverse(f"lab:{section_view}"))
         if section == "procedures":
-            licence = context.get("selected_licence_reference") or (protocol.licence_reference if protocol else None)
+            from .views.common import procedure_protocol_url, protocol_route_licence
+
+            licence = context.get("selected_licence_reference") or (
+                protocol_route_licence(protocol) if protocol else None
+            )
             if licence:
                 crumb(licence, reverse("lab:procedure_page_licence", args=[licence]))
             if protocol:
-                crumb(protocol.name, reverse("lab:procedure_page_licence_protocol", args=[protocol.licence_reference, protocol.protocol_number]))
+                crumb(protocol.name, procedure_protocol_url(protocol, licence))
         if project and not project.is_service:
             crumb(project.name, reverse("lab:experiments_page", args=[project.pk]))
         if experiment:

@@ -23,7 +23,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods
 
-from ..access import can_use_services
+from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
 from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
@@ -65,6 +65,7 @@ from ..ui import (
 )
 from ..utils import generate_mouse_id, mouse_id_base
 from .common import (
+    add_litter_url,
     add_recording_url,
     animal_summary_context,
     append_text,
@@ -74,7 +75,9 @@ from .common import (
     edit_selected_mice_url,
     order_mice_page_queryset,
     procedure_protocol_url,
+    refuse_mice_outside_licences,
     protocol_by_number_or_404,
+    protocol_route_licence,
     recording_count_for_mice,
     recording_mice_query_value,
     safe_return_url,
@@ -84,6 +87,7 @@ from .common import (
     selected_recording_mouse_ids_from_url,
     service_recording_actions_for_mice,
     url_with_query_params,
+    view_selected_mice_url,
 )
 
 
@@ -176,7 +180,7 @@ def _apply_bulk_mouse_updates(mice, form, procedure_history=None, actor=None):
         Mouse.objects.filter(pk__in=generated.values()).update(id_status=Mouse.ID_TEMPORARY)
 
     if drafts:
-        final_mice = list(Mouse.objects.select_related("protocol").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
+        final_mice = list(Mouse.objects.select_related("protocol__licence").filter(pk__in=[renames.get(mouse.pk, mouse.pk) for mouse in mice]))
         if len(final_mice) != len(mice) or any(not mouse.protocol.allows_regulated_procedures for mouse in final_mice):
             raise ValidationError("One or more selected animals no longer allow regulated procedures. No changes were saved.")
         for mouse in final_mice:
@@ -590,7 +594,7 @@ def mice_page(request):
 
 def edit_mouse(request, mouse_pk):
     """Keep bookmarked single-mouse links pointed at the unified editor."""
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
     return redirect(url_with_query_params(
         edit_selected_mice_all_url(), selected_mouse=[mouse.pk],
         return_url=safe_return_url(request, procedure_protocol_url(mouse.protocol)),
@@ -600,7 +604,7 @@ def edit_mouse(request, mouse_pk):
 
 def rename_mouse(request, mouse_pk):
     """Compatibility link for assigning an ID from duplicate-result warnings."""
-    mouse = get_object_or_404(Mouse.objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
     return redirect(url_with_query_params(
         edit_selected_mice_all_url(), selected_mouse=[mouse.pk], mouse_editor_tab="ids",
         new_mouse_id=request.GET.get("new_mouse_id", ""),
@@ -610,7 +614,7 @@ def rename_mouse(request, mouse_pk):
 
 def delete_mouse(request, mouse_pk):
     mouse = get_object_or_404(
-        Mouse.objects.select_related("protocol"),
+        Mouse.objects.select_related("protocol__licence"),
         pk=mouse_pk,
     )
     fallback_url = (
@@ -619,6 +623,9 @@ def delete_mouse(request, mouse_pk):
         else reverse("lab:procedure_page")
     )
     return_url = safe_return_url(request, fallback_url)
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "delete")
+    if refusal:
+        return refusal
     procedure_count = Procedure.objects.filter(mouse=mouse).count()
     recording_count = recording_count_for_mice([mouse])
 
@@ -762,6 +769,10 @@ def _edit_selected_mice(request, selected_protocol=None):
         )
         return redirect(return_url)
 
+    refusal = refuse_mice_outside_licences(request, selected_mice, return_url, "edit")
+    if refusal:
+        return refusal
+
     if request.method == "POST" and "create_procedures" in request.POST:
         return JsonResponse({"ok": False, "error": "Add procedures to the pending list, then press Save changes."}, status=400)
 
@@ -808,7 +819,7 @@ def _edit_selected_mice(request, selected_protocol=None):
 
     if request.method == "POST" and "preview_generated_ids" in request.POST:
         # Build temporary IDs from the unsaved form values; nothing is written.
-        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice, user=request.user)
         form.is_valid()
         return JsonResponse({"previews": form.generated_id_previews()})
 
@@ -823,7 +834,7 @@ def _edit_selected_mice(request, selected_protocol=None):
         return redirect(f"{bulk_url}?{urlencode(query_params)}")
 
     if request.method == "POST" and "apply_bulk_edit" in request.POST:
-        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice, user=request.user)
 
         if "preview_individual_mice" in request.POST:
             preview_response = bulk_individual_rows_preview(request, form)
@@ -859,13 +870,13 @@ def _edit_selected_mice(request, selected_protocol=None):
                 # Old IDs no longer exist after a rename; follow the animals to their new IDs.
                 return_url = rename_ids_in_url(return_url, renames)
                 parts = urlsplit(return_url)
-                if scoped and parts.path == reverse("lab:view_selected_mice_licence_protocol", args=[
-                    selected_protocol.licence_reference, selected_protocol.protocol_number,
-                ]):
+                if scoped and parts.path == view_selected_mice_url(selected_protocol):
                     updated_protocol = selected_mice[0].protocol
-                    summary_path = reverse("lab:view_selected_mice_licence_protocol", args=[
-                        updated_protocol.licence_reference, updated_protocol.protocol_number,
-                    ])
+                    # Stay under the same licence when moving to a protocol
+                    # that applies to every licence.
+                    if updated_protocol.is_licence_independent:
+                        updated_protocol.route_licence_reference = protocol_route_licence(selected_protocol)
+                    summary_path = view_selected_mice_url(updated_protocol)
                     return_url = url_with_query_params(
                         urlunsplit(parts._replace(path=summary_path)),
                         selected_mouse=[renames.get(pk, pk) for pk in mouse_ids],
@@ -893,7 +904,7 @@ def _edit_selected_mice(request, selected_protocol=None):
                     ))
                 return redirect(return_url)
     else:
-        form = BulkMouseUpdateForm(selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(selected_mice=selected_mice, user=request.user)
         if len(selected_mice) == 1 and request.GET.get("new_mouse_id"):
             form.identity_rows[0]["field"].field.initial = request.GET["new_mouse_id"]
 
@@ -986,6 +997,10 @@ def _delete_selected_mice(request, selected_protocol=None):
         )
         return redirect(return_url)
 
+    refusal = refuse_mice_outside_licences(request, selected_mice, return_url, "delete")
+    if refusal:
+        return refusal
+
     if request.method == "POST" and "confirm_delete" not in request.POST:
         query_params = [
             ("return_url", return_url),
@@ -1065,7 +1080,7 @@ def protocol_assignment_message(mouse_count, protocol):
 def add_mouse(request, protocol_number=None, licence_reference=None):
     """Compatibility redirect; all animal creation uses the same form."""
     protocol = protocol_by_number_or_404(protocol_number, licence_reference) if protocol_number is not None else None
-    destination = (reverse("lab:add_litter_licence_protocol", args=[protocol.licence_reference, protocol.protocol_number])
+    destination = (add_litter_url(protocol)
                    if protocol is not None else reverse("lab:add_litter_all"))
     return redirect(url_with_query_params(
         destination,
@@ -1090,6 +1105,20 @@ def add_litter(request, protocol_number=None, licence_reference=None):
     )
     return_url = safe_return_url(request, fallback_url)
 
+    if selected_protocol is not None and not can_work_on_protocol(request.user, selected_protocol):
+        messages.error(
+            request,
+            "You can only add animals on project licences you are registered on.",
+        )
+        return redirect(return_url)
+    if selected_protocol is None and not workable_protocols(request.user).exists():
+        messages.error(
+            request,
+            "You are not registered on any current project licence, so you cannot add animals. "
+            "Ask a lab manager to add you to a licence.",
+        )
+        return redirect(return_url)
+
     return_with_mouse = bool(request.POST.get("return_with_mouse") or request.GET.get("return_with_mouse"))
     possible_duplicate_warning = None
 
@@ -1097,6 +1126,7 @@ def add_litter(request, protocol_number=None, licence_reference=None):
         form = LitterCreateForm(
             request.POST,
             selected_protocol=selected_protocol,
+            user=request.user,
         )
 
         preview_only = "preview_mice" in request.POST or "apply_shared_genotype" in request.POST
@@ -1186,12 +1216,12 @@ def add_litter(request, protocol_number=None, licence_reference=None):
                 and isinstance(entry.get("data"), dict)
             )
             if valid_entry:
-                form = LitterCreateForm(entry["data"], selected_protocol=selected_protocol)
+                form = LitterCreateForm(entry["data"], selected_protocol=selected_protocol, user=request.user)
                 messages.info(request, "AI-prepared draft loaded. Review every value before saving.")
             else:
                 messages.warning(request, "This AI-prepared animal draft is missing or expired. Start a new conversation draft.")
         if form is None:
-            form = LitterCreateForm(selected_protocol=selected_protocol)
+            form = LitterCreateForm(selected_protocol=selected_protocol, user=request.user)
     can_add_litter_procedure = (
         selected_protocol is not None
         and selected_protocol.allows_regulated_procedures
@@ -1293,7 +1323,7 @@ def mouse_lookup(request):
 
 @require_http_methods(["GET", "HEAD"])
 def animal_summary(request, mouse_pk):
-    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol"), pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.all_objects.select_related("protocol__licence"), pk=mouse_pk)
     archived = mouse.archived_at is not None
     fallback_url = reverse("lab:archived_mice") if archived else procedure_protocol_url(mouse.protocol)
     return_url = safe_return_url(request, fallback_url)
@@ -1303,13 +1333,16 @@ def animal_summary(request, mouse_pk):
         return_url=return_url,
         extra_context={
             "is_archived": archived,
-            "restore_animal_url": reverse("lab:restore_mouse", args=[mouse.pk]) if archived else "",
+            "restore_animal_url": (
+                reverse("lab:restore_mouse", args=[mouse.pk])
+                if archived and can_modify_mouse(request.user, mouse) else ""
+            ),
         },
     )
 
 
 def archived_mice(request):
-    mice = Mouse.all_objects.archived().select_related("protocol").order_by("-archived_at", "mouse_id")
+    mice = Mouse.all_objects.archived().select_related("protocol__licence").order_by("-archived_at", "mouse_id")
     animal_id = request.GET.get("animal_id", "").strip()
     local_id = request.GET.get("local_id", "").strip()
     protocol = request.GET.get("protocol", "").strip()
@@ -1321,7 +1354,7 @@ def archived_mice(request):
     if protocol:
         mice = mice.filter(
             Q(protocol__name__icontains=protocol)
-            | Q(protocol__licence_reference__icontains=protocol)
+            | Q(protocol__licence__reference__icontains=protocol)
             | Q(protocol__protocol_number__icontains=protocol)
         )
     parsed_date = parse_date(archived_date)
@@ -1346,10 +1379,13 @@ def archived_mice(request):
 @require_http_methods(["GET", "HEAD", "POST"])
 def restore_mouse(request, mouse_pk):
     mouse = get_object_or_404(
-        Mouse.all_objects.archived().select_related("protocol"),
+        Mouse.all_objects.archived().select_related("protocol__licence"),
         pk=mouse_pk,
     )
     return_url = safe_return_url(request, reverse("lab:archived_mice"))
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "restore")
+    if refusal:
+        return refusal
     if request.method == "POST":
         with transaction.atomic():
             locked_mouse = Mouse.all_objects.archived().select_for_update().get(pk=mouse.pk)

@@ -12,10 +12,10 @@
         <tbody>{% for row in rows %}<tr>
             {% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}
             <td>{{ row.usage }}</td>
-            <td class="action-cell"><div class="table-row-actions">
+            <td class="action-cell"><div class="table-row-actions">{% if row.can_edit %}
                 <a class="table-row-action" href="{% url 'lab:edit_licence_item' licence_kind row.record.pk %}" aria-label="Edit {{ row.record }}">Edit</a>
                 <a class="table-row-action table-row-action--danger" href="{% url 'lab:delete_licence_item' licence_kind row.record.pk %}" aria-label="Delete {{ row.record }}">Delete</a>
-            </div></td>
+            {% else %}<span class="muted-text">Read-only</span>{% endif %}</div></td>
         </tr>{% empty %}<tr><td colspan="{{ headers|length|add:2 }}">No {{ licence_config.title|lower }} yet.</td></tr>{% endfor %}</tbody>
     </table></div></div>
 {% endblock %}

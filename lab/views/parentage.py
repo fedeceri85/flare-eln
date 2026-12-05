@@ -40,7 +40,7 @@ def animal_relatives(request, mouse_pk):
     relation = request.GET.get("relation", "parents")
     if relation == "parents":
         ids = list(dict.fromkeys(pk for pk in (mouse.mother_id, mouse.father_id) if pk))
-        by_id = {m.pk: m for m in Mouse.all_objects.filter(pk__in=ids).select_related("protocol")}
+        by_id = {m.pk: m for m in Mouse.all_objects.filter(pk__in=ids).select_related("protocol__licence")}
         mice = [by_id[pk] for pk in ids if pk in by_id]
     elif relation == "offspring":
         query = Q(mother_id=mouse.pk) | Q(father_id=mouse.pk)
@@ -56,7 +56,7 @@ def animal_relatives(request, mouse_pk):
                 query &= Q(**{f"{other}_id": identity[1]})
             else:
                 query &= Q(**{f"{other}_id__isnull": True, f"{other}_external_id": identity[1] if identity[0] == "external" else ""})
-        mice = list(Mouse.all_objects.filter(query).select_related("protocol").order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id"))
+        mice = list(Mouse.all_objects.filter(query).select_related("protocol__licence").order_by(F("date_of_birth").asc(nulls_last=True), "mouse_id"))
     else:
         raise Http404("Unknown family relationship.")
     return render_combined(request, mice, return_url)

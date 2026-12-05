@@ -5,6 +5,7 @@ from functools import wraps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
+from django.utils import timezone
 
 
 READ_ONLY = "lab.role_read_only"
@@ -110,14 +111,140 @@ def can_manage_lab_settings(user):
     return is_lab_manager(user)
 
 
-def can_manage_project_licences(user, record=None):
-    """Protocols, species and procedure types under the project licence.
+def can_manage_licence(user, licence):
+    """Administrators manage every licence; a Lab Manager manages the licences
+    they are the manager of, and may create new ones (``licence`` is None)."""
+    if is_administrator(user):
+        return True
+    if not is_lab_manager(user):
+        return False
+    return licence is None or licence.manager_id == user.pk
 
-    ``record`` is accepted now so that per-protocol rules (for example, Lab
-    Managers managing only their own protocols) can be added here later
-    without changing callers.
+
+def can_manage_project_licences(user, record=None):
+    """Licences, protocols, species and procedure types under Project licence.
+
+    Without a record this answers whether the user can open the pages at all.
+    Protocols follow their licence; licence-independent protocols, species and
+    procedure types are lab-wide and open to every Lab Manager.
     """
-    return is_lab_manager(user)
+    if not is_lab_manager(user):
+        return False
+    from .models import ProjectLicence, Protocol
+
+    if isinstance(record, ProjectLicence):
+        return can_manage_licence(user, record)
+    if isinstance(record, Protocol) and record.licence_id is not None:
+        return can_manage_licence(user, record.licence)
+    return True
+
+
+def managed_licences(user):
+    from .models import ProjectLicence
+
+    if is_administrator(user):
+        return ProjectLicence.objects.all()
+    if not is_lab_manager(user):
+        return ProjectLicence.objects.none()
+    return ProjectLicence.objects.filter(manager=user)
+
+
+def _licence_access(user):
+    """Licence ids the user can work under, cached on the user object.
+
+    ``all``: licences the user is registered on or manages.
+    ``current``: of those, the ones they can act on now. An inactive or
+    expired licence stays usable only by its manager.
+    """
+    cached = getattr(user, "_licence_access_cache", None)
+    if cached is not None:
+        return cached
+    from .models import ProjectLicence
+
+    all_ids, current_ids = set(), set()
+    if _authenticated(user):
+        today = timezone.localdate()
+        rows = (
+            ProjectLicence.objects
+            .filter(Q(members=user) | Q(manager=user))
+            .values_list("pk", "manager_id", "active", "expiry_date")
+            .distinct()
+        )
+        for pk, manager_id, active, expiry_date in rows:
+            all_ids.add(pk)
+            current = active and (expiry_date is None or expiry_date >= today)
+            if current or manager_id == user.pk:
+                current_ids.add(pk)
+    cached = {"all": frozenset(all_ids), "current": frozenset(current_ids)}
+    try:
+        user._licence_access_cache = cached
+    except AttributeError:
+        pass
+    return cached
+
+
+def clear_licence_access_cache(user):
+    try:
+        del user._licence_access_cache
+    except AttributeError:
+        pass
+
+
+def user_licence_ids(user):
+    return _licence_access(user)["all"]
+
+
+def can_work_on_protocol(user, protocol):
+    """Add or change animals on ``protocol``: add animals, procedures, detail
+    edits, moves, archiving, and linking them to recordings."""
+    if is_administrator(user):
+        return True
+    if not is_researcher(user):
+        return False
+    if protocol is None:
+        return True
+    current = _licence_access(user)["current"]
+    if protocol.licence_id is None:
+        # Licence-independent protocols apply to every licence.
+        return bool(current)
+    return protocol.licence_id in current
+
+
+def workable_protocols(user):
+    from .models import Protocol
+
+    if is_administrator(user):
+        return Protocol.objects.all()
+    if not is_researcher(user):
+        return Protocol.objects.none()
+    current = _licence_access(user)["current"]
+    if not current:
+        return Protocol.objects.none()
+    return Protocol.objects.filter(Q(licence__in=current) | Q(licence__isnull=True))
+
+
+def can_modify_mouse(user, mouse):
+    return can_work_on_protocol(user, mouse.protocol if mouse.protocol_id else None)
+
+
+def can_link_mouse(user, mouse):
+    """Add an animal to a recording. Kept separate from can_modify_mouse so the
+    two rules can diverge."""
+    return can_work_on_protocol(user, mouse.protocol if mouse.protocol_id else None)
+
+
+def mice_outside_licences(user, mice, check=None):
+    check = check or can_modify_mouse
+    return [mouse for mouse in mice if not check(user, mouse)]
+
+
+def licence_refusal_message(mice, action="change"):
+    ids = ", ".join(str(mouse.mouse_id) for mouse in mice[:5])
+    more = f" and {len(mice) - 5} more" if len(mice) > 5 else ""
+    return (
+        f"You can only {action} animals on project licences you are registered on. "
+        f"Not allowed: {ids}{more}."
+    )
 
 
 def can_manage_workspace_settings(user):
@@ -217,6 +344,18 @@ def eligible_collaborators():
         | Q(groups__permissions__codename__in={
             "role_researcher", "role_lab_manager", "role_administrator",
         })
+    ).distinct().order_by("username")
+
+
+def eligible_licence_managers():
+    """Active accounts that can manage a project licence: Lab Managers and
+    Administrators."""
+    User = get_user_model()
+    codenames = {"role_lab_manager", "role_administrator"}
+    return User.objects.filter(is_active=True).filter(
+        Q(is_superuser=True)
+        | Q(user_permissions__codename__in=codenames)
+        | Q(groups__permissions__codename__in=codenames)
     ).distinct().order_by("username")
 
 

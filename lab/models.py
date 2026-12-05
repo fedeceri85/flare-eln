@@ -78,10 +78,76 @@ def format_postnatal_age(age_days):
     return f"P{age_days}" if age_days is not None and age_days >= 0 else None
 
 
+class ProjectLicence(models.Model):
+    """A regulatory project licence (PPL). Protocols belong to one licence,
+    or to none when they apply to every licence."""
+
+    reference = models.CharField(max_length=100, unique=True)
+    title = models.CharField(max_length=200, blank=True)
+    manager = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="managed_licences",
+        help_text="The lab manager responsible for this licence.",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="project_licences",
+        help_text="People who work under this licence and can add or change its animals.",
+    )
+    expiry_date = models.DateField(null=True, blank=True)
+    active = models.BooleanField(
+        default=True,
+        help_text="Inactive licences keep their animals and history but are read-only.",
+    )
+
+    class Meta:
+        ordering = ["reference"]
+        verbose_name = "Project licence"
+        verbose_name_plural = "Project licences"
+
+    def __str__(self):
+        return self.reference
+
+    def clean(self):
+        super().clean()
+        self.reference = (self.reference or "").strip()
+
+    @property
+    def is_current(self):
+        return self.active and (
+            self.expiry_date is None or self.expiry_date >= timezone.localdate()
+        )
+
+
+class ProtocolManager(models.Manager):
+    def create(self, **kwargs):
+        # Convenience for code and tests that name the licence by reference.
+        if "licence_reference" in kwargs:
+            reference = (kwargs.pop("licence_reference") or "").strip()
+            kwargs["licence"] = (
+                ProjectLicence.objects.get_or_create(reference=reference)[0]
+                if reference else None
+            )
+        return super().create(**kwargs)
+
+
 class Protocol(models.Model):
     protocol_id = models.AutoField(primary_key=True)
     protocol_number = models.IntegerField()
-    licence_reference = models.CharField(max_length=100)
+    # No licence means the protocol is listed under every licence. Only
+    # protocols without regulated procedures may have no licence.
+    licence = models.ForeignKey(
+        ProjectLicence,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="protocols",
+        help_text="Leave empty for a protocol without regulated procedures that applies to every licence.",
+    )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     allows_regulated_procedures = models.BooleanField(
@@ -95,17 +161,57 @@ class Protocol(models.Model):
         blank=True,
     )
 
+    objects = ProtocolManager()
+
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["licence_reference", "protocol_number"],
+                fields=["licence", "protocol_number"],
                 name="unique_protocol_number_per_licence",
             ),
         ]
 
     def __str__(self):
         return f"{self.name}"
-    
+
+    @property
+    def licence_reference(self):
+        return self.licence.reference if self.licence_id else ""
+
+    @property
+    def is_licence_independent(self):
+        return self.licence_id is None
+
+    @property
+    def licence_label(self):
+        return self.licence_reference or "Any licence"
+
+    def clean(self):
+        super().clean()
+        if self.is_licence_independent and self.allows_regulated_procedures:
+            raise ValidationError({
+                "licence": (
+                    "Choose a licence. Only protocols that do not allow "
+                    "regulated procedures can apply to every licence."
+                ),
+            })
+        if self.protocol_number is None:
+            return
+        # Licence-independent protocols share each licence's protocol number
+        # space on the procedure page, so the numbers must not collide.
+        others = type(self).objects.filter(protocol_number=self.protocol_number).exclude(pk=self.pk)
+        if not self.is_licence_independent:
+            others = others.filter(licence__isnull=True)
+        if others.exists():
+            raise ValidationError({
+                "protocol_number": (
+                    "Another protocol already uses this number. Protocols that apply "
+                    "to every licence need a number no licence uses."
+                    if self.is_licence_independent else
+                    "A protocol that applies to every licence already uses this number."
+                ),
+            })
+
 
 DEFAULT_SPECIES_NAME = "Mouse"
 MAX_CROSSING_LINES = 5

@@ -6,6 +6,9 @@ again in addition to their feature modules.
 
 from importlib import import_module
 
+# Registers test users on project licences; see the module docstring.
+from . import _licence_support  # noqa: F401
+
 
 _LEGACY_EXPORTS = {
     "AddLitterTests": "test_litters",

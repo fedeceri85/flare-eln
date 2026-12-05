@@ -22,6 +22,8 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Animals](/mice/) lists animals across protocols, including older records
   without a protocol.
 - [Procedures](/procedures/) groups animals by project licence and protocol.
+  A protocol with a blank licence (one that does not allow regulated
+  procedures, such as breeding or holding) appears under every licence.
   The Home card **Experimental animals and procedures** opens this area.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
@@ -648,8 +650,8 @@ scientific abilities of the roles below them:
   projects, and work in projects/experiments where membership permits. It can
   manage import templates and recording types. Animal and procedure records
   are shared workspace records rather than individually owned.
-- **Lab Manager** includes Researcher access, can modify all scientific records
-  regardless of project membership, manages project/experiment membership and
+- **Lab Manager** includes Researcher access, can modify project and
+  experiment records regardless of project membership, manages project/experiment membership and
   project owners, lines and crossings, genotype categories and family
   maintenance. It can also create and edit Researcher and Read-only accounts
   (see below).
@@ -657,6 +659,27 @@ scientific abilities of the roles below them:
   roles and additional capabilities, workspace visualisation and AI provider
   settings. This application role is distinct from Django's technical
   superuser/**Admin** access.
+
+**Project licences** limit who can change animals. Everyone sees every
+licence's animals, protocols and procedures, and can generate reports and
+share codes for them. To add animals, add or change procedures, edit animal
+details, move animals onto a protocol, archive or restore them, or add them to
+a recording (including Services recordings and spreadsheet imports), a person
+must be registered on the animal's licence or be its manager. Protocols for
+**Any licence** are open to anyone registered on at least one current licence.
+Animals already on a recording stay there when someone else edits it. An
+inactive or expired licence is read-only except for its manager.
+Administrators can work under every licence. Lab managers are not exempt: they
+work under the licences they manage or are registered on. Your licences are
+listed in **User settings**; if an action is missing, check that you are
+registered on the animal's licence.
+
+Each licence has one managing lab manager, set by an Administrator. A lab
+manager can edit only the licences they manage and those licences' protocols,
+and register people on them, either in **User access** or on the licence's
+own page. A licence a lab manager creates is managed by them. Any lab manager
+can create and edit **Any licence** protocols, which never allow regulated
+procedures.
 
 Project and experiment membership controls collaborative editing, not
 visibility. Project membership is inherited by all its current and future
@@ -677,7 +700,10 @@ permissions.
 
 Accounts are managed under **Settings → User access**, listed alphabetically by
 name. **Add new user** creates an account; **Edit** changes name, email,
-colour, role, capabilities, active state and optionally resets the password.
+colour, role, capabilities, project licences, active state and optionally
+resets the password. Under **Project licences**, a lab manager can tick or
+untick only licences they manage; the others are shown greyed out and are kept
+as they are when saving. The user list shows each person's licences.
 
 - Administrators can manage every ordinary account and assign any role.
 - Lab managers can create Researcher and Read-only accounts, and edit, reset
@@ -691,7 +717,8 @@ colour, role, capabilities, active state and optionally resets the password.
 
 Sources: lab/access.py; lab/middleware.py; lab/forms/user_access.py;
 lab/views/user_access.py; lab/templates/lab/users_page.html;
-lab/templates/lab/edit_user_access.html; lab/migrations/0084_roles_and_membership.py.
+lab/templates/lab/edit_user_access.html; lab/migrations/0084_roles_and_membership.py;
+lab/migrations/0098_register_researchers_on_licences.py.
 
 ## settings
 ### Workspace settings and role-based configuration
@@ -728,11 +755,24 @@ full role and membership model.
   affects available filters. Deactivating fields keeps historical values while
   removing them from new forms. Built-in **Hide recording paths column** and
   **Hide notes column** only hide table columns; values remain in add/edit forms.
+- **Licences** (Lab Manager or Administrator, under Project licence): each
+  project licence has a reference, optional title, manager, members, expiry
+  date and an **Active** flag. Renaming a licence updates all its protocols. A
+  licence that has protocols cannot be deleted; mark it inactive instead. Only
+  Administrators can set the manager; a lab manager edits only the licences
+  they manage (others show **Read-only**), and a licence they create is managed
+  by them. **Members** are the people who can change the licence's animals.
 - **Protocols**, **Species** and **Procedure types** (Lab Manager or
-  Administrator, under Project licence): add, edit or delete entries. Each
+  Administrator, under Project licence): add, edit or delete entries. A lab
+  manager edits protocols only on licences they manage, plus **Any licence**
+  protocols. Each
   table shows how many records use an entry; an entry in use cannot be deleted,
   and **Allows regulated procedures** cannot be turned off while animals on the
-  protocol have procedure records.
+  protocol have procedure records. A protocol that does not allow regulated
+  procedures can choose **Any licence** instead of a licence: it then applies to every
+  licence, is listed under each licence on the Procedures page and shows as
+  "Any licence". Its protocol number must not be used by any licence's
+  protocols. Animals can be moved from it to any protocol on any licence.
 - **Visualisation** (Administrator): controls how animals are grouped in
   Procedure tables.
 - **AI Assistant** (Administrator, when enabled): configures the provider
@@ -775,6 +815,13 @@ missing required information separately from optional unknowns. The review link
 expires after one hour and opens the existing Add animals form. No animal is
 created until the user reviews the values and presses **Save**. Unsaved form
 changes are not sent back to the assistant.
+
+The assistant only proposes protocols on project licences the user works
+under. Users often do not know licence references, so when a protocol number
+or name exists on several licences it picks the one the user works under; if
+several remain, it describes each by protocol number, name and licence
+manager. If the protocol is on a licence the user is not registered on, it
+says which licence and manager to contact.
 
 ### Attach a file to a question
 Next to the message box there is an **Attach** button. Use it to add one file to

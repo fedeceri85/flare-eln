@@ -43,7 +43,8 @@
                 <nav class="protocol-tabs" aria-label="Protocols">
                     {% for protocol in protocols %}
                         <a
-                            href="{% url 'lab:procedure_page_licence_protocol' protocol.licence_reference protocol.protocol_number %}"
+                            href="{% url 'lab:procedure_page_licence_protocol' selected_licence_reference protocol.protocol_number %}"
+                            {% if protocol.is_licence_independent %}title="Applies to every licence"{% endif %}
                             class="protocol-tab{% if selected_protocol.pk == protocol.pk %} active{% endif %}"
                         >
                              {{ protocol.name }}
@@ -55,13 +56,13 @@
 
         <div class="actions">
 
-            {% if selected_protocol %}
+            {% if selected_protocol and can_add_animals %}
                 <a
                     class="button button-primary"
                     data-animal-action="selected-mice-form"
                     data-animal-selected-label="View selected"
                     aria-live="polite"
-                    href="{% url 'lab:add_litter_licence_protocol' selected_protocol.licence_reference selected_protocol.protocol_number %}?return_url={{ request.get_full_path|urlencode }}"
+                    href="{{ add_animals_url }}?return_url={{ request.get_full_path|urlencode }}"
                 >
                     Add animals
                 </a>
@@ -92,7 +93,7 @@
         <form
             id="selected-mice-form"
             method="post"
-            action="{% url 'lab:view_selected_mice_licence_protocol' selected_protocol.licence_reference selected_protocol.protocol_number %}"
+            action="{{ view_selected_url }}"
         >
             {% csrf_token %}
             <input

@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from django import forms
+from django.db.models import F
 
 from ..utils import litter_id_prefix, parse_mouse_numbers
 from ..models import (
@@ -21,7 +22,7 @@ from .genetics import (
     configure_genotype_modes,
     uses_shared_genotype,
 )
-from .common import html_date_input
+from .common import html_date_input, limit_protocols_to_user
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import BulkProcedureCreateForm, validate_procedure_drafts
 
@@ -89,8 +90,8 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
     )
     protocol = forms.ModelChoiceField(
         required=True,
-        queryset=Protocol.objects.all().order_by(
-            "licence_reference",
+        queryset=Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
         ),
         label="Protocol",
@@ -126,15 +127,17 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         selected_protocol = kwargs.pop("selected_protocol", None)
+        user = kwargs.pop("user", None)
         self.instance = Mouse()
         super().__init__(*args, **kwargs)
 
         self.fields["protocol"].required = True
         self.fields["protocol"].empty_label = "Select a protocol"
-        self.fields["protocol"].queryset = Protocol.objects.all().order_by(
-            "licence_reference",
+        self.fields["protocol"].queryset = Protocol.objects.select_related("licence").order_by(
+            F("licence__reference").asc(nulls_first=True),
             "protocol_number",
         )
+        limit_protocols_to_user(self.fields["protocol"], user)
 
         if selected_protocol is not None:
             self.fields["protocol"].initial = selected_protocol

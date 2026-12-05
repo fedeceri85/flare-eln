@@ -6,11 +6,13 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from ..access import can_work_on_protocol
 from ..forms import ProcedureCancellationForm, ProcedureEditForm
 from ..history import track_procedure_changes
 from ..models import (
@@ -36,11 +38,15 @@ from .common import (
     apply_current_year_filter,
     apply_severity_exceeded_filter,
     first_protocol_or_404,
+    add_litter_url,
     licence_references,
     procedure_licence_url,
     procedure_protocol_url,
     protocol_by_number_or_404,
+    protocols_for_licence,
+    view_selected_mice_url,
     redirect_preserving_query,
+    refuse_mice_outside_licences,
     safe_return_url,
     severity_exceeded_filter_enabled,
     show_current_year_enabled,
@@ -75,12 +81,10 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
             procedure_licence_url(all_licence_references[0]),
         )
 
-    protocols = Protocol.objects.filter(
-        licence_reference=licence_reference,
-    ).order_by(
-        "protocol_number",
-        "protocol_id",
-    )
+    if licence_reference not in all_licence_references:
+        raise Http404("No protocol matches the given query.")
+
+    protocols = protocols_for_licence(licence_reference)
 
     if protocol_number is None:
         selected_protocol = first_protocol_or_404(protocols)
@@ -149,6 +153,9 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
         "selected_licence_reference": licence_reference,
         "protocols": protocols,
         "selected_protocol": selected_protocol,
+        "add_animals_url": add_litter_url(selected_protocol, licence_reference),
+        "can_add_animals": can_work_on_protocol(request.user, selected_protocol),
+        "view_selected_url": view_selected_mice_url(selected_protocol, licence_reference),
         "table": build_procedure_matrix_table(
             page_obj,
             procedure_types,
@@ -165,7 +172,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
                 {"name": "direction", "value": direction},
                 {"name": "per_page", "value": page_size},
             ],
-            clear_url=procedure_protocol_url(selected_protocol),
+            clear_url=procedure_protocol_url(selected_protocol, licence_reference),
         ),
         "current_year": current_year,
         "record_count": build_record_count(page_obj, "animal"),
@@ -185,7 +192,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
 
 def edit_mouse_procedure(request, mouse_pk, procedure_pk):
     mouse = get_object_or_404(
-        Mouse.objects.select_related("protocol"),
+        Mouse.objects.select_related("protocol__licence"),
         pk=mouse_pk,
     )
     procedure = get_object_or_404(
@@ -199,6 +206,9 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
         else reverse("lab:procedure_page")
     )
     return_url = safe_return_url(request, fallback_url)
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "edit procedures for")
+    if refusal:
+        return refusal
     edit_mouse_url = reverse("lab:edit_mouse", args=[mouse.pk])
     cancel_url = f"{edit_mouse_url}?{urlencode({'return_url': return_url, 'mouse_editor_tab': 'procedures'})}"
 
@@ -239,13 +249,16 @@ def edit_mouse_procedure(request, mouse_pk, procedure_pk):
 
 @require_POST
 def cancel_mouse_procedure(request, mouse_pk, procedure_pk):
-    mouse = get_object_or_404(Mouse, pk=mouse_pk)
+    mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
     fallback_url = (
         procedure_protocol_url(mouse.protocol)
         if mouse.protocol_id
         else reverse("lab:procedure_page")
     )
     return_url = safe_return_url(request, fallback_url)
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "cancel procedures for")
+    if refusal:
+        return refusal
     cancellation_form = ProcedureCancellationForm(request.POST)
     if not cancellation_form.is_valid():
         messages.error(request, "Enter a reason before cancelling this procedure.")
