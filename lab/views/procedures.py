@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -36,10 +37,13 @@ from .common import (
     apply_current_year_filter,
     apply_severity_exceeded_filter,
     first_protocol_or_404,
+    add_litter_url,
     licence_references,
     procedure_licence_url,
     procedure_protocol_url,
     protocol_by_number_or_404,
+    protocols_for_licence,
+    view_selected_mice_url,
     redirect_preserving_query,
     safe_return_url,
     severity_exceeded_filter_enabled,
@@ -75,12 +79,10 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
             procedure_licence_url(all_licence_references[0]),
         )
 
-    protocols = Protocol.objects.filter(
-        licence_reference=licence_reference,
-    ).order_by(
-        "protocol_number",
-        "protocol_id",
-    )
+    if licence_reference not in all_licence_references:
+        raise Http404("No protocol matches the given query.")
+
+    protocols = protocols_for_licence(licence_reference)
 
     if protocol_number is None:
         selected_protocol = first_protocol_or_404(protocols)
@@ -149,6 +151,8 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
         "selected_licence_reference": licence_reference,
         "protocols": protocols,
         "selected_protocol": selected_protocol,
+        "add_animals_url": add_litter_url(selected_protocol, licence_reference),
+        "view_selected_url": view_selected_mice_url(selected_protocol, licence_reference),
         "table": build_procedure_matrix_table(
             page_obj,
             procedure_types,
@@ -165,7 +169,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
                 {"name": "direction", "value": direction},
                 {"name": "per_page", "value": page_size},
             ],
-            clear_url=procedure_protocol_url(selected_protocol),
+            clear_url=procedure_protocol_url(selected_protocol, licence_reference),
         ),
         "current_year": current_year,
         "record_count": build_record_count(page_obj, "animal"),

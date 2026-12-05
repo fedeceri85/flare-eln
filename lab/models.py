@@ -81,7 +81,13 @@ def format_postnatal_age(age_days):
 class Protocol(models.Model):
     protocol_id = models.AutoField(primary_key=True)
     protocol_number = models.IntegerField()
-    licence_reference = models.CharField(max_length=100)
+    # Blank means the protocol belongs to no single licence: it is listed under
+    # every licence. Only protocols without regulated procedures may be blank.
+    licence_reference = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Leave blank for a protocol without regulated procedures that applies to every licence.",
+    )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     allows_regulated_procedures = models.BooleanField(
@@ -105,7 +111,42 @@ class Protocol(models.Model):
 
     def __str__(self):
         return f"{self.name}"
-    
+
+    @property
+    def is_licence_independent(self):
+        return not self.licence_reference
+
+    @property
+    def licence_label(self):
+        return self.licence_reference or "Any licence"
+
+    def clean(self):
+        super().clean()
+        self.licence_reference = (self.licence_reference or "").strip()
+        if self.is_licence_independent and self.allows_regulated_procedures:
+            raise ValidationError({
+                "licence_reference": (
+                    "Enter a licence reference. Only protocols that do not allow "
+                    "regulated procedures can apply to every licence."
+                ),
+            })
+        if self.protocol_number is None:
+            return
+        # Licence-independent protocols share each licence's protocol number
+        # space on the procedure page, so the numbers must not collide.
+        others = type(self).objects.filter(protocol_number=self.protocol_number).exclude(pk=self.pk)
+        if not self.is_licence_independent:
+            others = others.filter(licence_reference="")
+        if others.exists():
+            raise ValidationError({
+                "protocol_number": (
+                    "Another protocol already uses this number. Protocols that apply "
+                    "to every licence need a number no licence uses."
+                    if self.is_licence_independent else
+                    "A protocol that applies to every licence already uses this number."
+                ),
+            })
+
 
 DEFAULT_SPECIES_NAME = "Mouse"
 MAX_CROSSING_LINES = 5

@@ -5,7 +5,7 @@
 {% block page_title %}Animal summary{% endblock %}
 {% block main_class %}container container-wide{% endblock %}
 {% block page_subtitle %}
-    <p>{% if recording %}{{ project.name }} — {{ experiment.name }} · {{ recording.recording_date|date:"d/m/Y"|default:"Undated recording" }} · {% elif selected_protocol %}{{ selected_protocol.licence_reference }} — {{ selected_protocol.name }} · {% endif %}{{ selected_mice|length }} animal{{ selected_mice|length|pluralize }}</p>
+    <p>{% if recording %}{{ project.name }} — {{ experiment.name }} · {{ recording.recording_date|date:"d/m/Y"|default:"Undated recording" }} · {% elif selected_protocol %}{{ selected_protocol.licence_label }} — {{ selected_protocol.name }} · {% endif %}{{ selected_mice|length }} animal{{ selected_mice|length|pluralize }}</p>
 {% endblock %}
 
 {% block content %}

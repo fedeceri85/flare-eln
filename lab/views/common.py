@@ -472,12 +472,47 @@ def selected_mice_from_request(request):
 
 
 def licence_references():
+    """Licences with their own protocols. Licence-independent protocols
+    (blank reference) are listed under every one of these."""
     return list(
         Protocol.objects
+        .exclude(licence_reference="")
         .order_by("licence_reference")
         .values_list("licence_reference", flat=True)
         .distinct()
     )
+
+
+def protocols_for_licence(licence_reference):
+    return Protocol.objects.filter(
+        Q(licence_reference=licence_reference) | Q(licence_reference=""),
+    ).order_by("protocol_number", "protocol_id")
+
+
+def protocol_route_licence(protocol, licence_reference=None):
+    """Licence segment for a protocol's procedure URLs.
+
+    A licence-independent protocol has no licence of its own, so it uses the
+    licence it was opened under (``licence_reference`` or the one remembered
+    by ``protocol_by_number_or_404``), else the first licence.
+    """
+    if protocol.licence_reference:
+        return protocol.licence_reference
+    route = licence_reference or getattr(protocol, "route_licence_reference", None)
+    if route:
+        return route
+    references = licence_references()
+    return references[0] if references else None
+
+
+def _protocol_url(name, protocol, licence_reference=None):
+    route = protocol_route_licence(protocol, licence_reference)
+    if route is None:
+        return reverse("lab:procedure_page")
+    return reverse(name, kwargs={
+        "licence_reference": route,
+        "protocol_number": protocol.protocol_number,
+    })
 
 
 def procedure_licence_url(licence_reference):
@@ -487,38 +522,28 @@ def procedure_licence_url(licence_reference):
     )
 
 
-def procedure_protocol_url(protocol):
-    return reverse(
-        "lab:procedure_page_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
+def procedure_protocol_url(protocol, licence_reference=None):
+    return _protocol_url("lab:procedure_page_licence_protocol", protocol, licence_reference)
 
 
-def edit_selected_mice_url(protocol):
-    return reverse(
-        "lab:edit_selected_mice_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
+def view_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:view_selected_mice_licence_protocol", protocol, licence_reference)
+
+
+def add_litter_url(protocol, licence_reference=None):
+    return _protocol_url("lab:add_litter_licence_protocol", protocol, licence_reference)
+
+
+def edit_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:edit_selected_mice_licence_protocol", protocol, licence_reference)
+
+
+def delete_selected_mice_url(protocol, licence_reference=None):
+    return _protocol_url("lab:delete_selected_mice_licence_protocol", protocol, licence_reference)
 
 
 def edit_selected_mice_all_url():
     return reverse("lab:edit_selected_mice_all")
-
-
-def delete_selected_mice_url(protocol):
-    return reverse(
-        "lab:delete_selected_mice_licence_protocol",
-        kwargs={
-            "licence_reference": protocol.licence_reference,
-            "protocol_number": protocol.protocol_number,
-        },
-    )
 
 
 def delete_selected_mice_all_url():
@@ -553,9 +578,15 @@ def protocol_by_number_or_404(protocol_number, licence_reference=None):
     )
 
     if licence_reference is not None:
-        protocols = protocols.filter(licence_reference=licence_reference)
+        # The licence's own protocol wins over a licence-independent one.
+        protocols = protocols.filter(
+            Q(licence_reference=licence_reference) | Q(licence_reference=""),
+        ).order_by(F("licence_reference").desc(), "protocol_id")
 
-    return first_protocol_or_404(protocols)
+    protocol = first_protocol_or_404(protocols)
+    if licence_reference and protocol.is_licence_independent:
+        protocol.route_licence_reference = licence_reference
+    return protocol
 
 
 def experiment_for_project_or_404(project_pk, experiment_pk):

@@ -22,6 +22,8 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Animals](/mice/) lists animals across protocols, including older records
   without a protocol.
 - [Procedures](/procedures/) groups animals by project licence and protocol.
+  A protocol with a blank licence (one that does not allow regulated
+  procedures, such as breeding or holding) appears under every licence.
   The Home card **Experimental animals and procedures** opens this area.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
@@ -732,7 +734,11 @@ full role and membership model.
   Administrator, under Project licence): add, edit or delete entries. Each
   table shows how many records use an entry; an entry in use cannot be deleted,
   and **Allows regulated procedures** cannot be turned off while animals on the
-  protocol have procedure records.
+  protocol have procedure records. A protocol that does not allow regulated
+  procedures can leave **Licence reference** blank: it then applies to every
+  licence, is listed under each licence on the Procedures page and shows as
+  "Any licence". Its protocol number must not be used by any licence's
+  protocols. Animals can be moved from it to any protocol on any licence.
 - **Visualisation** (Administrator): controls how animals are grouped in
   Procedure tables.
 - **AI Assistant** (Administrator, when enabled): configures the provider

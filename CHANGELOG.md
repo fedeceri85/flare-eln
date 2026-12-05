@@ -2,6 +2,7 @@
 - Every "Added by" column now shows the user's initials: Animals, Recordings tables in experiments, the animal summary and recording exports (Procedures already did).
 - Added a "User (full name) or text" recording field type. It works like "User or text" but shows a linked user's full name instead of initials.
 - Fixed: editing a recording or project no longer erases saved dates.
+- Protocols that do not allow regulated procedures can leave the licence reference blank. They then apply to every project licence: they appear under each licence on the Procedures page, show as "Any licence", and their animals can be moved to any protocol on any licence. Their protocol number must not be used by any licence's protocols.
 
 04/12/2026
 - Added workspace roles: Administrator, Lab manager, Researcher and Read-only.

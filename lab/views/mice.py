@@ -65,6 +65,7 @@ from ..ui import (
 )
 from ..utils import generate_mouse_id, mouse_id_base
 from .common import (
+    add_litter_url,
     add_recording_url,
     animal_summary_context,
     append_text,
@@ -75,6 +76,7 @@ from .common import (
     order_mice_page_queryset,
     procedure_protocol_url,
     protocol_by_number_or_404,
+    protocol_route_licence,
     recording_count_for_mice,
     recording_mice_query_value,
     safe_return_url,
@@ -84,6 +86,7 @@ from .common import (
     selected_recording_mouse_ids_from_url,
     service_recording_actions_for_mice,
     url_with_query_params,
+    view_selected_mice_url,
 )
 
 
@@ -859,13 +862,13 @@ def _edit_selected_mice(request, selected_protocol=None):
                 # Old IDs no longer exist after a rename; follow the animals to their new IDs.
                 return_url = rename_ids_in_url(return_url, renames)
                 parts = urlsplit(return_url)
-                if scoped and parts.path == reverse("lab:view_selected_mice_licence_protocol", args=[
-                    selected_protocol.licence_reference, selected_protocol.protocol_number,
-                ]):
+                if scoped and parts.path == view_selected_mice_url(selected_protocol):
                     updated_protocol = selected_mice[0].protocol
-                    summary_path = reverse("lab:view_selected_mice_licence_protocol", args=[
-                        updated_protocol.licence_reference, updated_protocol.protocol_number,
-                    ])
+                    # Stay under the same licence when moving to a protocol
+                    # that applies to every licence.
+                    if updated_protocol.is_licence_independent:
+                        updated_protocol.route_licence_reference = protocol_route_licence(selected_protocol)
+                    summary_path = view_selected_mice_url(updated_protocol)
                     return_url = url_with_query_params(
                         urlunsplit(parts._replace(path=summary_path)),
                         selected_mouse=[renames.get(pk, pk) for pk in mouse_ids],
@@ -1065,7 +1068,7 @@ def protocol_assignment_message(mouse_count, protocol):
 def add_mouse(request, protocol_number=None, licence_reference=None):
     """Compatibility redirect; all animal creation uses the same form."""
     protocol = protocol_by_number_or_404(protocol_number, licence_reference) if protocol_number is not None else None
-    destination = (reverse("lab:add_litter_licence_protocol", args=[protocol.licence_reference, protocol.protocol_number])
+    destination = (add_litter_url(protocol)
                    if protocol is not None else reverse("lab:add_litter_all"))
     return redirect(url_with_query_params(
         destination,

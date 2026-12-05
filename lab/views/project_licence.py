@@ -27,7 +27,7 @@ LICENCE_TABLES = {
         "ordering": ("licence_reference", "protocol_number"),
         "usage": ("mice", "animal"),
         "columns": (
-            ("Licence", "licence_reference"),
+            ("Licence", "licence_label"),
             ("Protocol", "protocol_number"),
             ("Name", "name"),
             ("Max severity", "get_max_severity_display"),

@@ -48,7 +48,9 @@ def _protocol_for(
     elif draft.protocol_number is not None:
         matches = Protocol.objects.filter(protocol_number=draft.protocol_number)
         if draft.licence_reference:
-            matches = matches.filter(licence_reference__iexact=draft.licence_reference)
+            matches = matches.filter(
+                Q(licence_reference__iexact=draft.licence_reference) | Q(licence_reference="")
+            )
     elif draft.protocol_query:
         query = draft.protocol_query
         matches = Protocol.objects.filter(
@@ -345,7 +347,7 @@ def prepare_animal_form(
         "url": url,
         "summary": {
             "animal_count": len(form.numbers),
-            "protocol": f"{protocol.licence_reference} / {protocol.protocol_number} — {protocol.name}",
+            "protocol": f"{protocol.licence_label} / {protocol.protocol_number} — {protocol.name}",
             "crossing": crossing_choice_label(crossing),
         },
         "message": "The user must review the populated form and press Save; no animals were created.",

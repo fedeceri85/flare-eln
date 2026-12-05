@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from django.db.models import F, Q
 from django.urls import Resolver404, resolve
 
 from flare_ai.attachments import RequestAttachment
@@ -88,7 +89,10 @@ def resolve_page_context(page_path: str) -> PageContext:
     if protocol_number is not None:
         protocols = Protocol.objects.filter(protocol_number=protocol_number)
         if licence_reference is not None:
-            protocols = protocols.filter(licence_reference=licence_reference)
+            # Licence-independent protocols are listed under every licence.
+            protocols = protocols.filter(
+                Q(licence_reference=licence_reference) | Q(licence_reference="")
+            ).order_by(F("licence_reference").desc(), "protocol_id")
         protocol = protocols.only(
             "protocol_id", "protocol_number", "licence_reference", "name"
         ).first()
