@@ -3,7 +3,12 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from ..access import eligible_licence_managers, is_administrator
+from ..access import (
+    eligible_collaborators,
+    eligible_licence_managers,
+    is_administrator,
+    managed_licences,
+)
 from ..models import (
     GenotypeCategory,
     Procedure,
@@ -16,7 +21,7 @@ from ..models import (
     UserAppearance,
     WorkspaceSettings,
 )
-from ..user_display import UserChoiceField
+from ..user_display import UserNameChoiceField, UserNameMultipleChoiceField, use_user_picker
 from .common import html_date_input
 
 
@@ -112,29 +117,58 @@ class VisualisationSettingsForm(forms.Form):
 class ProjectLicenceForm(forms.ModelForm):
     class Meta:
         model = ProjectLicence
-        fields = ["reference", "title", "manager", "expiry_date", "active"]
+        fields = ["reference", "title", "manager", "expiry_date", "active", "members"]
         widgets = {"expiry_date": html_date_input()}
         labels = {"reference": "Licence reference"}
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.actor = actor
         manager = self.fields["manager"]
         # Keep a current manager selectable even if their role has changed.
         queryset = get_user_model().objects.filter(
             Q(pk__in=eligible_licence_managers().values("pk"))
             | Q(pk=self.instance.manager_id)
         ).order_by("username")
-        self.fields["manager"] = UserChoiceField(
+        self.fields["manager"] = UserNameChoiceField(
             queryset=queryset.select_related("appearance"),
             required=False,
             empty_label="No manager",
             label=manager.label,
             help_text=manager.help_text,
         )
-        # Only Administrators choose who manages a licence.
+        # Only Administrators choose who manages a licence. A Lab Manager's
+        # new licence is managed by them.
         if not is_administrator(actor):
             self.fields["manager"].disabled = True
-            self.fields["manager"].help_text = "Only administrators can change the licence manager."
+            self.fields["manager"].help_text = (
+                "Only administrators can change the licence manager."
+                if self.instance.pk else
+                "You will manage this licence. Only administrators can choose another manager."
+            )
+            if not self.instance.pk and actor is not None:
+                self.fields["manager"].initial = actor.pk
+
+        members = self.fields["members"]
+        current_members = self.instance.members.values("pk") if self.instance.pk else []
+        self.fields["members"] = UserNameMultipleChoiceField(
+            queryset=get_user_model().objects.filter(
+                Q(pk__in=eligible_collaborators().values("pk")) | Q(pk__in=current_members)
+            ).order_by("username"),
+            required=False,
+            label="Members",
+            help_text=members.help_text,
+        )
+        use_user_picker(self.fields["members"], "Type a name to add a member")
+
+    def save(self, commit=True):
+        licence = super().save(commit=False)
+        if not licence.pk and not is_administrator(self.actor) and self.actor is not None:
+            licence.manager = self.actor
+        if commit:
+            licence.save()
+            self.save_m2m()
+        return licence
 
 
 class ProtocolForm(forms.ModelForm):
@@ -146,6 +180,13 @@ class ProtocolForm(forms.ModelForm):
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["licence"].empty_label = "Any licence (no regulated procedures)"
+        if actor is not None:
+            # A protocol can only be placed on a licence the user manages.
+            self.fields["licence"].queryset = managed_licences(actor).order_by("reference")
+            if not is_administrator(actor):
+                self.fields["licence"].help_text = (
+                    "Licences you manage. Choose Any licence for a protocol without regulated procedures."
+                )
 
     def clean_allows_regulated_procedures(self):
         allows = self.cleaned_data["allows_regulated_procedures"]

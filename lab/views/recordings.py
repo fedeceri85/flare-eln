@@ -706,6 +706,7 @@ def add_recording(request, project_pk, experiment_pk):
             request.POST,
             experiment=experiment,
             owner=request.user,
+            user=request.user,
         )
 
         selection_redirect = recording_mouse_selection_redirect(
@@ -793,6 +794,7 @@ def edit_recording(request, project_pk, experiment_pk, recording_pk):
             request.POST,
             experiment=experiment,
             instance=recording,
+            user=request.user,
         )
 
         selection_redirect = recording_mouse_selection_redirect(

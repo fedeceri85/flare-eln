@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
+from ..access import can_link_mouse, licence_refusal_message, mice_outside_licences
 from ..models import (
     Experiment,
     Mouse,
@@ -199,6 +200,8 @@ class RecordingForm(forms.Form):
         self.experiment = kwargs.pop("experiment")
         self.instance = kwargs.pop("instance", None)
         self.owner = kwargs.pop("owner", None)
+        # Who is saving: newly added animals must be on their licences.
+        self.user = kwargs.pop("user", None)
         selected_mice = kwargs.pop("selected_mice", None)
         selected_mouse = kwargs.pop("selected_mouse", None)
         self.selected_mice = list(selected_mice or [])
@@ -219,7 +222,7 @@ class RecordingForm(forms.Form):
         self.mouse_queryset = (
             Mouse.all_objects
             .filter(Q(archived_at__isnull=True) | Q(pk__in=self.existing_mouse_ids))
-            .select_related("crossing_definition")
+            .select_related("crossing_definition", "protocol__licence")
             .order_by("mouse_id")
         )
         self._pending_mice = []
@@ -314,6 +317,16 @@ class RecordingForm(forms.Form):
                 "Select registered animal IDs: "
                 f"{', '.join(missing_mouse_ids)}."
             )
+
+        if self.user is not None:
+            # Animals already on the recording stay when someone else edits it.
+            blocked = mice_outside_licences(
+                self.user,
+                [mouse for mouse in mice if mouse.pk not in self.existing_mouse_ids],
+                check=can_link_mouse,
+            )
+            if blocked:
+                raise forms.ValidationError(licence_refusal_message(blocked, "add"))
 
         return mice
 

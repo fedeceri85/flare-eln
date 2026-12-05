@@ -99,7 +99,8 @@ def resolve_page_context(page_path: str) -> PageContext:
         if protocol:
             records["protocol_id"] = protocol.pk
             records["protocol_number"] = protocol.protocol_number
-            records["licence_reference"] = protocol.licence_reference
+            # A licence-independent protocol is shown under the licence in the URL.
+            records["licence_reference"] = protocol.licence_reference or (licence_reference or "")
             records["protocol_name"] = protocol.name
 
     return PageContext(

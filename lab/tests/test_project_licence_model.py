@@ -52,6 +52,9 @@ class ProjectLicenceAdminTests(TestCase):
         grant_role(cls.administrator, "administrator")
         cls.protocol = Protocol.objects.create(licence_reference="PPL-A", protocol_number=1, name="Surgery A")
         cls.licence = cls.protocol.licence
+        # Lab Managers edit only the licences they manage.
+        cls.licence.manager = cls.manager
+        cls.licence.save()
 
     def setUp(self):
         self.client.force_login(self.manager)
@@ -66,8 +69,6 @@ class ProjectLicenceAdminTests(TestCase):
         self.assertEqual(shared.licence_label, "Any licence")
 
     def test_licences_table_lists_usage_and_manager(self):
-        self.licence.manager = self.manager
-        self.licence.save()
         response = self.client.get(reverse("lab:licence_table", args=["licences"]))
         self.assertContains(response, "PPL-A")
         self.assertContains(response, "1 protocol<")
@@ -92,22 +93,24 @@ class ProjectLicenceAdminTests(TestCase):
         self.assertContains(response, "Mark it inactive instead")
         self.assertTrue(ProjectLicence.objects.filter(pk=self.licence.pk).exists())
 
-        unused = ProjectLicence.objects.create(reference="PPL-UNUSED")
+        unused = ProjectLicence.objects.create(reference="PPL-UNUSED", manager=self.manager)
         response = self.client.post(reverse("lab:delete_licence_item", args=["licences", unused.pk]))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(ProjectLicence.objects.filter(pk=unused.pk).exists())
 
     def test_only_administrators_choose_the_manager(self):
+        other = get_user_model().objects.create_user(username="licence-model-other")
+        grant_role(other, "lab_manager")
         url = reverse("lab:edit_licence_item", args=["licences", self.licence.pk])
-        data = {"reference": "PPL-A", "title": "", "expiry_date": "", "active": "on", "manager": self.manager.pk}
+        data = {"reference": "PPL-A", "title": "", "expiry_date": "", "active": "on", "manager": other.pk}
         self.client.post(url, data)
         self.licence.refresh_from_db()
-        self.assertIsNone(self.licence.manager)
+        self.assertEqual(self.licence.manager, self.manager)
 
         self.client.force_login(self.administrator)
         self.client.post(url, data)
         self.licence.refresh_from_db()
-        self.assertEqual(self.licence.manager, self.manager)
+        self.assertEqual(self.licence.manager, other)
 
     def test_expiry_date_is_kept_when_editing(self):
         url = reverse("lab:edit_licence_item", args=["licences", self.licence.pk])
@@ -120,3 +123,13 @@ class ProjectLicenceAdminTests(TestCase):
         self.assertContains(response, "Any licence (no regulated procedures)")
         self.assertContains(response, f'value="{self.licence.pk}" selected')
 
+
+    def test_licence_settings_show_names_without_login(self):
+        named = get_user_model().objects.create_user(username="ada-login", first_name="Ada", last_name="Lovelace")
+        grant_role(named, "lab_manager")
+        self.client.force_login(self.administrator)
+        response = self.client.get(reverse("lab:edit_licence_item", args=["licences", self.licence.pk]))
+        self.assertContains(response, ">Ada Lovelace<")
+        self.assertNotContains(response, "ada-login")
+        # Without a name, the login is the fallback.
+        self.assertContains(response, ">licence-model-manager<")

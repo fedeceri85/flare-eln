@@ -5,7 +5,8 @@ from django import forms
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
-from ..forms.common import html_date_input
+from ..access import workable_protocols
+from ..forms.common import html_date_input, limit_protocols_to_user
 from ..forms.recordings import RecordingForm
 from ..models import (
     ANIMAL_ID_MIN_LENGTH,
@@ -88,6 +89,8 @@ class SetupForm(forms.Form):
     def __init__(self, draft, table, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.draft, self.table = draft, table
+        # New or updated animals can only go on protocols the importer works under.
+        limit_protocols_to_user(self.fields["protocol_id"], draft.owner)
         definition = draft.configuration
         self.initial.update({k: definition[k] for k in ("date_order", "grouping")})
         self.fields["identity_columns"].choices = column_choices(table)[1:]
@@ -249,7 +252,7 @@ class AnimalsForm(forms.Form):
                 "status": forms.ChoiceField(required=False, choices=[("", "Use mapped value / Alive for new animals"), *Mouse.STATUS_CHOICES], label="Status override"),
                 "cull_date": forms.DateField(required=False, label="Cull date override", widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})),
                 "severity": forms.ChoiceField(required=False, choices=[("", "Use mapped value / leave unchanged"), *MAX_SEVERITY_CHOICES], label="Severity experienced override"),
-                "protocol": forms.ModelChoiceField(queryset=Protocol.objects.all(), required=False, label="Protocol override"),
+                "protocol": forms.ModelChoiceField(queryset=workable_protocols(draft.owner), required=False, label="Protocol override"),
                 "crossing_definition": forms.ModelChoiceField(queryset=Crossing.objects.filter(active=True).select_related("species"), required=False, label="Crossing override", widget=crossing_select()),
             }
             for role in ("mother", "father"):

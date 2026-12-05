@@ -4,8 +4,8 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 
-from ..access import CORE_ROLES, assignable_roles
-from ..models import UserAppearance
+from ..access import CORE_ROLES, assignable_roles, clear_licence_access_cache, managed_licences
+from ..models import ProjectLicence, UserAppearance
 from .project_ownership import ProjectOwnershipMixin
 from ..user_display import UserMultipleChoiceField, random_user_colour, use_user_picker
 
@@ -64,8 +64,45 @@ def user_role(user):
     return "read_only"
 
 
+class LicenceCheckboxSelectMultiple(forms.CheckboxSelectMultiple):
+    """Licences the actor does not manage are shown but cannot be changed."""
+
+    def __init__(self, *args, editable_ids=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.editable_ids = set(editable_ids)
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        pk = getattr(value, "value", value)
+        if pk not in self.editable_ids:
+            option["attrs"]["disabled"] = True
+        return option
+
+
+class LicenceChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, licence):
+        parts = [licence.reference]
+        if licence.title:
+            parts.append(f"— {licence.title}")
+        if licence.manager_id:
+            from ..user_display import user_display_name
+            parts.append(f"(manager: {user_display_name(licence.manager)})")
+        if not licence.is_current:
+            parts.append("(inactive)")
+        return " ".join(parts)
+
+
 class UserAccessForm(forms.ModelForm):
     role = forms.ChoiceField(choices=ROLE_CHOICES)
+    project_licences = LicenceChoiceField(
+        queryset=ProjectLicence.objects.none(),
+        required=False,
+        label="Project licences",
+        help_text=(
+            "Licences this person works under: they can add and change animals only on these "
+            "licences. You can change licences you manage. Administrators can work under every licence."
+        ),
+    )
     can_use_ai = forms.BooleanField(
         required=False, label="AI Assistant user",
         help_text="Lab Managers and Administrators always have this.",
@@ -115,7 +152,19 @@ class UserAccessForm(forms.ModelForm):
                 self.fields[field].initial = self.instance.has_perm(permission_name)
             appearance, _created = UserAppearance.objects.get_or_create(user=self.instance)
             self.fields["colour"].initial = appearance.colour
+        self.configure_licences()
         self.lock_implied_permissions()
+
+    def configure_licences(self):
+        field = self.fields["project_licences"]
+        field.queryset = ProjectLicence.objects.select_related("manager", "manager__appearance").order_by("reference")
+        self.editable_licence_ids = set(managed_licences(self.actor).values_list("pk", flat=True))
+        field.widget = LicenceCheckboxSelectMultiple(editable_ids=self.editable_licence_ids)
+        field.widget.choices = field.choices
+        if self.instance.pk:
+            field.initial = list(self.instance.project_licences.values_list("pk", flat=True))
+        if not field.queryset.exists():
+            field.help_text = "No project licences exist yet. Add them in Settings → Project licence → Licences."
 
     def displayed_role(self):
         if self.is_bound and not self.fields["role"].disabled:
@@ -158,6 +207,7 @@ class UserAccessForm(forms.ModelForm):
         if commit:
             user.save()
             self.save_access(user)
+            self.save_licences(user)
             appearance, _created = UserAppearance.objects.get_or_create(user=user)
             UserAppearance.objects.update_or_create(
                 user=user,
@@ -165,6 +215,15 @@ class UserAccessForm(forms.ModelForm):
             )
             user._state.fields_cache.pop("appearance", None)
         return user
+
+    def save_licences(self, user):
+        """Change only licences the actor manages; keep the others as they are."""
+        selected = {licence.pk for licence in self.cleaned_data.get("project_licences", [])}
+        current = set(user.project_licences.values_list("pk", flat=True))
+        editable = self.editable_licence_ids
+        user.project_licences.add(*((selected - current) & editable))
+        user.project_licences.remove(*((current - selected) & editable))
+        clear_licence_access_cache(user)
 
     def save_access(self, user):
         core_groups = Group.objects.filter(

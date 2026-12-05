@@ -23,7 +23,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods
 
-from ..access import can_use_services
+from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
 from ..parentage import apply_parentage, parentage_transaction, parentage_lock
 from ..family import parent_group_version
 from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
@@ -75,6 +75,7 @@ from .common import (
     edit_selected_mice_url,
     order_mice_page_queryset,
     procedure_protocol_url,
+    refuse_mice_outside_licences,
     protocol_by_number_or_404,
     protocol_route_licence,
     recording_count_for_mice,
@@ -622,6 +623,9 @@ def delete_mouse(request, mouse_pk):
         else reverse("lab:procedure_page")
     )
     return_url = safe_return_url(request, fallback_url)
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "delete")
+    if refusal:
+        return refusal
     procedure_count = Procedure.objects.filter(mouse=mouse).count()
     recording_count = recording_count_for_mice([mouse])
 
@@ -765,6 +769,10 @@ def _edit_selected_mice(request, selected_protocol=None):
         )
         return redirect(return_url)
 
+    refusal = refuse_mice_outside_licences(request, selected_mice, return_url, "edit")
+    if refusal:
+        return refusal
+
     if request.method == "POST" and "create_procedures" in request.POST:
         return JsonResponse({"ok": False, "error": "Add procedures to the pending list, then press Save changes."}, status=400)
 
@@ -811,7 +819,7 @@ def _edit_selected_mice(request, selected_protocol=None):
 
     if request.method == "POST" and "preview_generated_ids" in request.POST:
         # Build temporary IDs from the unsaved form values; nothing is written.
-        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice, user=request.user)
         form.is_valid()
         return JsonResponse({"previews": form.generated_id_previews()})
 
@@ -826,7 +834,7 @@ def _edit_selected_mice(request, selected_protocol=None):
         return redirect(f"{bulk_url}?{urlencode(query_params)}")
 
     if request.method == "POST" and "apply_bulk_edit" in request.POST:
-        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(request.POST, selected_mice=selected_mice, user=request.user)
 
         if "preview_individual_mice" in request.POST:
             preview_response = bulk_individual_rows_preview(request, form)
@@ -896,7 +904,7 @@ def _edit_selected_mice(request, selected_protocol=None):
                     ))
                 return redirect(return_url)
     else:
-        form = BulkMouseUpdateForm(selected_mice=selected_mice)
+        form = BulkMouseUpdateForm(selected_mice=selected_mice, user=request.user)
         if len(selected_mice) == 1 and request.GET.get("new_mouse_id"):
             form.identity_rows[0]["field"].field.initial = request.GET["new_mouse_id"]
 
@@ -988,6 +996,10 @@ def _delete_selected_mice(request, selected_protocol=None):
             missing_message,
         )
         return redirect(return_url)
+
+    refusal = refuse_mice_outside_licences(request, selected_mice, return_url, "delete")
+    if refusal:
+        return refusal
 
     if request.method == "POST" and "confirm_delete" not in request.POST:
         query_params = [
@@ -1093,6 +1105,20 @@ def add_litter(request, protocol_number=None, licence_reference=None):
     )
     return_url = safe_return_url(request, fallback_url)
 
+    if selected_protocol is not None and not can_work_on_protocol(request.user, selected_protocol):
+        messages.error(
+            request,
+            "You can only add animals on project licences you are registered on.",
+        )
+        return redirect(return_url)
+    if selected_protocol is None and not workable_protocols(request.user).exists():
+        messages.error(
+            request,
+            "You are not registered on any current project licence, so you cannot add animals. "
+            "Ask a lab manager to add you to a licence.",
+        )
+        return redirect(return_url)
+
     return_with_mouse = bool(request.POST.get("return_with_mouse") or request.GET.get("return_with_mouse"))
     possible_duplicate_warning = None
 
@@ -1100,6 +1126,7 @@ def add_litter(request, protocol_number=None, licence_reference=None):
         form = LitterCreateForm(
             request.POST,
             selected_protocol=selected_protocol,
+            user=request.user,
         )
 
         preview_only = "preview_mice" in request.POST or "apply_shared_genotype" in request.POST
@@ -1189,12 +1216,12 @@ def add_litter(request, protocol_number=None, licence_reference=None):
                 and isinstance(entry.get("data"), dict)
             )
             if valid_entry:
-                form = LitterCreateForm(entry["data"], selected_protocol=selected_protocol)
+                form = LitterCreateForm(entry["data"], selected_protocol=selected_protocol, user=request.user)
                 messages.info(request, "AI-prepared draft loaded. Review every value before saving.")
             else:
                 messages.warning(request, "This AI-prepared animal draft is missing or expired. Start a new conversation draft.")
         if form is None:
-            form = LitterCreateForm(selected_protocol=selected_protocol)
+            form = LitterCreateForm(selected_protocol=selected_protocol, user=request.user)
     can_add_litter_procedure = (
         selected_protocol is not None
         and selected_protocol.allows_regulated_procedures
@@ -1306,7 +1333,10 @@ def animal_summary(request, mouse_pk):
         return_url=return_url,
         extra_context={
             "is_archived": archived,
-            "restore_animal_url": reverse("lab:restore_mouse", args=[mouse.pk]) if archived else "",
+            "restore_animal_url": (
+                reverse("lab:restore_mouse", args=[mouse.pk])
+                if archived and can_modify_mouse(request.user, mouse) else ""
+            ),
         },
     )
 
@@ -1353,6 +1383,9 @@ def restore_mouse(request, mouse_pk):
         pk=mouse_pk,
     )
     return_url = safe_return_url(request, reverse("lab:archived_mice"))
+    refusal = refuse_mice_outside_licences(request, [mouse], return_url, "restore")
+    if refusal:
+        return refusal
     if request.method == "POST":
         with transaction.atomic():
             locked_mouse = Mouse.all_objects.archived().select_for_update().get(pk=mouse.pk)

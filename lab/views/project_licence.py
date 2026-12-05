@@ -27,14 +27,16 @@ LICENCE_TABLES = {
         "form_takes_actor": True,
         "title": "Licences",
         "singular": "licence",
-        "description": "Project licences, their managers and expiry. Mark an expired licence inactive instead of deleting it.",
+        "description": "Project licences, their managers, members and expiry. Lab managers edit the licences they manage. Mark an expired licence inactive instead of deleting it.",
         "ordering": ("reference",),
         "usage": ("protocols", "protocol"),
         "select_related": ("manager",),
+        "prefetch_related": ("members",),
         "columns": (
             ("Reference", "reference"),
             ("Title", "title"),
             ("Manager", "manager_name"),
+            ("Members", "member_count"),
             ("Expiry date", "expiry_date"),
             ("Active", "active"),
         ),
@@ -47,7 +49,7 @@ LICENCE_TABLES = {
         "select_related": ("licence",),
         "title": "Protocols",
         "singular": "protocol",
-        "description": "Licence references, protocol numbers, maximum severity and whether regulated procedures are allowed.",
+        "description": "Licence references, protocol numbers, maximum severity and whether regulated procedures are allowed. You can edit protocols on licences you manage and protocols for any licence.",
         "ordering": ("licence__reference", "protocol_number"),
         "usage": ("mice", "animal"),
         "columns": (
@@ -109,6 +111,8 @@ def project_licence_admin(request):
 def _cell(record, attribute):
     if attribute == "manager_name":
         return user_display_name(record.manager) if record.manager_id else "—"
+    if attribute == "member_count":
+        return len(record.members.all())
     value = getattr(record, attribute)
     value = value() if callable(value) else value
     if isinstance(value, bool):
@@ -125,6 +129,7 @@ def licence_table(request, kind):
     records = (
         config["model"].objects
         .select_related(*config.get("select_related", ()))
+        .prefetch_related(*config.get("prefetch_related", ()))
         .annotate(usage_count=Count(relation, distinct=True))
         .order_by(*config["ordering"])
     )
@@ -132,6 +137,7 @@ def licence_table(request, kind):
         "record": record,
         "cells": [_cell(record, attribute) for _, attribute in config["columns"]],
         "usage": f"{record.usage_count} {label}{'' if record.usage_count == 1 else 's'}",
+        "can_edit": can_manage_project_licences(request.user, record),
     } for record in records]
     return render(request, "lab/licence_table.html", {
         "licence_kind": kind, "licence_config": config, "rows": rows,

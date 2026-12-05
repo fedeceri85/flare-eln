@@ -15,7 +15,7 @@ from ..models import (
     MAX_SEVERITY_CHOICES,
     genotype_category_choices,
 )
-from .common import html_date_input
+from .common import html_date_input, limit_protocols_to_user
 from .parentage import configure_parent_controls, clean_parent_controls
 from .procedures import validate_procedure_drafts
 from ..utils import generate_mouse_id
@@ -186,7 +186,10 @@ class BulkMouseUpdateForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         self.selected_mice = list(kwargs.pop("selected_mice", []))
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+        # Animals can only be moved onto protocols the user works under.
+        limit_protocols_to_user(self.fields["protocol"], user)
         statuses = {mouse.status for mouse in self.selected_mice}
         if len(statuses) == 1 and next(iter(statuses)) in dict(Mouse.STATUS_CHOICES):
             self.fields["status"].initial = next(iter(statuses))

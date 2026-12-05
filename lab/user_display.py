@@ -150,6 +150,18 @@ class UserMultipleChoiceField(forms.ModelMultipleChoiceField):
         return name if name == username else f"{name} ({username})"
 
 
+class UserNameChoiceField(forms.ModelChoiceField):
+    """Show only the person's name; the login name only when no name is set."""
+
+    def label_from_instance(self, user):
+        return user_display_name(user)
+
+
+class UserNameMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, user):
+        return user_display_name(user)
+
+
 class _UserPickerOptionsMixin:
     """Expose each person's tag colours so the picker chips match user tags."""
 

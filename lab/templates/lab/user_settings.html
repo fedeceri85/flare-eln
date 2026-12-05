@@ -13,6 +13,20 @@
         {% include 'lab/components/form_fields.html' with form=form %}
         <div class="actions"><button class="button button-primary" type="submit">Save colour</button></div>
     </form>
+    {% if show_licences %}
+    <section class="form-card" data-user-licences>
+        <h2 class="settings-section-title">Project licences</h2>
+        {% if works_under_every_licence %}
+            <p class="settings-help">As an administrator you can work under every project licence.</p>
+        {% endif %}
+        {% if project_licences %}
+            <p class="settings-help">You can add and change animals on these licences. Ask the licence manager to change them.</p>
+            <ul>{% for item in project_licences %}<li>{{ item.licence.reference }}{% if item.licence.title %} — {{ item.licence.title }}{% endif %}{% if item.manages %} (you manage this licence){% endif %}{% if not item.licence.is_current %} (inactive){% endif %}</li>{% endfor %}</ul>
+        {% elif not works_under_every_licence %}
+            <p class="settings-help">You are not registered on any project licence, so you cannot add or change animals. Ask a lab manager to add you to a licence.</p>
+        {% endif %}
+    </section>
+    {% endif %}
     <section class="form-card">
         <h2 class="settings-section-title">Password</h2>
         <p class="settings-help">Change the password used to sign in to your account.</p>

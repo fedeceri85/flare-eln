@@ -92,6 +92,12 @@ class ProjectLicence(models.Model):
         related_name="managed_licences",
         help_text="The lab manager responsible for this licence.",
     )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="project_licences",
+        help_text="People who work under this licence and can add or change its animals.",
+    )
     expiry_date = models.DateField(null=True, blank=True)
     active = models.BooleanField(
         default=True,

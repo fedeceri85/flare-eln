@@ -56,3 +56,17 @@ def normalize_choice_values(choices):
         normalized_choices.append((value, label))
 
     return normalized_choices
+
+
+def limit_protocols_to_user(field, user):
+    """Offer only protocols ``user`` may add or move animals onto. The
+    queryset also validates submitted values. ``user=None`` keeps all."""
+    if user is None:
+        return
+    from django.db.models import F
+
+    from ..access import workable_protocols
+
+    field.queryset = workable_protocols(user).select_related("licence").order_by(
+        F("licence__reference").asc(nulls_first=True), "protocol_number", "protocol_id",
+    )

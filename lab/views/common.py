@@ -93,6 +93,8 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         active_tab = entry_tab
     summary_url = url_with_query_params(summary_url, mouse_editor_tab=active_tab)
     active_mice = [mouse for mouse in mice if mouse.archived_at is None]
+    from ..access import licence_refusal_message, mice_outside_licences
+    locked_mice = mice_outside_licences(request.user, mice)
     summary = build_animal_summary(
         mice,
         user=request.user if len(active_mice) == len(mice) else None,
@@ -135,7 +137,10 @@ def animal_summary_context(request, mice, *, summary_url, edit_url):
         "edit_animals_url": url_with_query_params(
             edit_url, selected_mouse=[mouse.pk for mouse in active_mice],
             mouse_editor_tab=active_tab, return_url=summary_url,
-        ) if active_mice else "",
+        ) if active_mice and not locked_mice else "",
+        "licence_locked_message": (
+            licence_refusal_message(locked_mice, "edit") if locked_mice else ""
+        ),
     }
 
 
@@ -598,3 +603,17 @@ def experiment_for_project_or_404(project_pk, experiment_pk):
         project=project,
     )
     return project, experiment
+
+
+def refuse_mice_outside_licences(request, mice, return_url, action="change"):
+    """Redirect with an explanation when some animals sit on a project
+    licence the user is not registered on; return None when all are allowed."""
+    from django.contrib import messages
+
+    from ..access import licence_refusal_message, mice_outside_licences
+
+    blocked = mice_outside_licences(request.user, mice)
+    if not blocked:
+        return None
+    messages.error(request, licence_refusal_message(blocked, action))
+    return redirect(return_url)

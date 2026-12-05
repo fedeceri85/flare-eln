@@ -22,7 +22,9 @@ from lab.forms import (
     crossing_choice_label,
     genotype_field_name,
 )
+from lab.access import workable_protocols
 from lab.models import Crossing, GenotypeCategory, Mouse, MouseLine, Protocol
+from lab.user_display import user_display_name
 
 
 Issue: TypeAlias = dict[str, object]
@@ -34,23 +36,46 @@ GenotypeData: TypeAlias = tuple[list[MouseLine], ResolvedGenotypes]
 GenotypeResolution: TypeAlias = tuple[GenotypeData | None, Issue | None]
 
 
+def _protocol_details(protocol: Protocol) -> dict[str, object]:
+    """Describe a protocol so a user can recognise it without knowing the
+    licence reference: number, name, licence and the licence manager."""
+    licence = protocol.licence
+    return {
+        "id": protocol.pk,
+        "number": protocol.protocol_number,
+        "name": protocol.name,
+        "licence_reference": licence.reference if licence else "",
+        "licence_title": licence.title if licence else "",
+        "licence_manager": (
+            user_display_name(licence.manager) if licence and licence.manager_id else ""
+        ),
+        "applies_to_every_licence": licence is None,
+    }
+
+
 def _protocol_for(
-    draft: AnimalFormDraftInput, page: PageContext
+    draft: AnimalFormDraftInput, page: PageContext, user=None
 ) -> ProtocolResolution:
     """Resolve exactly one protocol or return a structured input issue.
 
     Explicit draft identifiers take precedence over protocol context inferred
-    from the current page. Ambiguous searches return up to ten candidates.
+    from the current page. Only protocols the user can add animals under are
+    proposed: when a number or name matches protocols on several licences and
+    the user works under just one of them, that one is chosen. Ambiguous
+    searches return up to ten candidates with their licence and manager.
     """
     matches: QuerySet[Protocol]
+    licence_reference = draft.licence_reference or page.records.get("licence_reference")
     if draft.protocol_id is not None:
         matches = Protocol.objects.filter(pk=draft.protocol_id)
     elif draft.protocol_number is not None:
         matches = Protocol.objects.filter(protocol_number=draft.protocol_number)
-        if draft.licence_reference:
-            matches = matches.filter(
-                Q(licence__reference__iexact=draft.licence_reference) | Q(licence__isnull=True)
+        if licence_reference:
+            narrowed = matches.filter(
+                Q(licence__reference__iexact=licence_reference) | Q(licence__isnull=True)
             )
+            if narrowed.exists() or draft.licence_reference:
+                matches = narrowed
     elif draft.protocol_query:
         query = draft.protocol_query
         matches = Protocol.objects.filter(
@@ -61,24 +86,32 @@ def _protocol_for(
     else:
         return None, {"status": "needs_input", "missing_required": ["protocol"]}
 
-    choices: list[Protocol] = list(
-        matches.select_related("licence").order_by(
-            F("licence__reference").asc(nulls_first=True), "protocol_number", "pk"
-        )[:11]
+    matches = matches.select_related("licence", "licence__manager").order_by(
+        F("licence__reference").asc(nulls_first=True), "protocol_number", "pk"
     )
+    if user is not None:
+        workable = matches.filter(pk__in=workable_protocols(user).values("pk"))
+        if not workable.exists() and matches.exists():
+            return None, {
+                "status": "not_permitted",
+                "message": (
+                    "The user is not registered on the project licence of these protocols, "
+                    "so they cannot add animals under them. Tell them which licence and "
+                    "manager to contact, or choose a protocol they can use."
+                ),
+                "protocol_candidates": [_protocol_details(protocol) for protocol in matches[:10]],
+            }
+        matches = workable
+
+    choices: list[Protocol] = list(matches[:11])
     if len(choices) != 1:
         return None, {
             "status": "needs_input",
-            "message": "Choose one protocol.",
-            "protocol_candidates": [
-                {
-                    "id": protocol.pk,
-                    "number": protocol.protocol_number,
-                    "licence_reference": protocol.licence_reference,
-                    "name": protocol.name,
-                }
-                for protocol in choices[:10]
-            ],
+            "message": (
+                "Choose one protocol. Users often do not know licence references: "
+                "describe each candidate by protocol number, name and licence manager."
+            ),
+            "protocol_candidates": [_protocol_details(protocol) for protocol in choices[:10]],
         }
     return choices[0], None
 
@@ -209,7 +242,7 @@ def prepare_animal_form(
     if ctx.deps.session is None:
         return {"status": "invalid", "message": "Form drafts are unavailable in this session."}
 
-    protocol, issue = _protocol_for(draft, ctx.deps.page)
+    protocol, issue = _protocol_for(draft, ctx.deps.page, ctx.deps.user)
     if issue:
         return issue
     crossing, issue = _crossing_for(draft)
@@ -309,7 +342,7 @@ def prepare_animal_form(
         if row.sex and row.sex != "unknown":
             form_data[f"pup_{number}_sex"] = row.sex
 
-    form = LitterCreateForm(form_data)
+    form = LitterCreateForm(form_data, user=ctx.deps.user)
     if not form.is_valid():
         return {
             "status": "invalid",
@@ -350,6 +383,7 @@ def prepare_animal_form(
         "summary": {
             "animal_count": len(form.numbers),
             "protocol": f"{protocol.licence_label} / {protocol.protocol_number} — {protocol.name}",
+            "protocol_details": _protocol_details(protocol),
             "crossing": crossing_choice_label(crossing),
         },
         "message": "The user must review the populated form and press Save; no animals were created.",

@@ -14,6 +14,7 @@ from ..forms.mice import MouseEditForm, MouseForm
 from ..forms.recordings import RecordingForm, parse_recording_paths
 from ..forms.procedures import ProcedureCreateForm
 from ..history import AnimalChangeTracker, ProcedureChangeTracker, RecordingChangeTracker
+from ..access import can_link_mouse, licence_refusal_message
 from ..models import (
     Crossing, Experiment, GenotypeCategory, Mouse, MouseGenotype, MouseLine,
     ProcedureType, Protocol, Recording, RecordingField, RecordingImage, RecordingType, Species, SpreadsheetImportDraft,
@@ -265,9 +266,11 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                 raise ValidationError("The animal's selected protocol is no longer available.")
             mouse = None
             if resolution["mode"] == "link":
-                mouse = Mouse.objects.filter(pk=resolution.get("mouse_id")).first()
+                mouse = Mouse.objects.select_related("protocol__licence").filter(pk=resolution.get("mouse_id")).first()
                 if mouse is None:
                     raise ValidationError("The selected animal no longer exists.")
+                if not can_link_mouse(draft.owner, mouse):
+                    raise ValidationError(licence_refusal_message([mouse], "add or update"))
                 # Species is always validated against the final crossing, not the identifier text.
             crossing_id = details.get("crossing_definition") or (mouse.crossing_definition_id if mouse else None)
             crossing = Crossing.objects.filter(pk=crossing_id, active=True).first() if crossing_id else None
@@ -311,7 +314,10 @@ def build_review(draft, approvals=None, *, parentage_context=None):
                 generate = bool(resolution.get("generate_id"))
                 if generate and group["animal_id"]:
                     raise ValidationError("An Animal ID was supplied. Use that ID, or remove its mapping before generating an ID.")
-                form = MouseForm(data={**values, "mouse_id": resolution.get("mouse_id", ""), "generate_mouse_id": generate})
+                form = MouseForm(
+                    data={**values, "mouse_id": resolution.get("mouse_id", ""), "generate_mouse_id": generate},
+                    user=draft.owner,
+                )
                 if not form.is_valid():
                     raise ValidationError([f"{field}: {', '.join(messages)}" for field, messages in form.errors.items()])
                 if generate:
@@ -366,7 +372,7 @@ def build_review(draft, approvals=None, *, parentage_context=None):
             for entry in animal["changes"]:
                 if entry["token"] in approved and not entry["field"].startswith(("genotype:", "parent:")):
                     data[entry["field"]] = entry["new"]
-            edit_form = MouseEditForm(data=data, instance=current)
+            edit_form = MouseEditForm(data=data, instance=current, user=draft.owner)
             if not edit_form.is_valid():
                 errors.extend(f"Animal {animal['mouse_id']}, {field}: {', '.join(messages)}" for field, messages in edit_form.errors.items())
 

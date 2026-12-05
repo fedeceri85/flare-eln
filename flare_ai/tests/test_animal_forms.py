@@ -7,14 +7,15 @@ from django.test import TestCase
 
 from flare_ai.context import AIRequestContext, PageContext
 from flare_ai.schemas import AnimalDraftRow, AnimalFormDraftInput
-from flare_ai.tools.animal_forms import prepare_animal_form
+from flare_ai.tools.animal_forms import _protocol_for, prepare_animal_form
 from lab.forms import (
     ANIMAL_FORM_DRAFT_LIMIT,
     ANIMAL_FORM_DRAFT_MAX_AGE,
     ANIMAL_FORM_DRAFT_SESSION_KEY,
     genotype_field_name,
 )
-from lab.models import GenotypeCategory, Mouse, MouseLine, Protocol, Species, resolve_crossing
+from lab.models import GenotypeCategory, Mouse, MouseLine, ProjectLicence, Protocol, Species, resolve_crossing
+from lab.tests._licence_support import StrictLicenceMembership
 
 
 class AnimalFormDraftTests(TestCase):
@@ -189,3 +190,47 @@ class AnimalFormDraftTests(TestCase):
         response = self.client.get(result["url"])
         self.assertContains(response, "missing or expired")
         self.assertFalse(response.context["form"].is_bound)
+
+
+class AnimalFormLicenceTests(StrictLicenceMembership, TestCase):
+    """The assistant proposes only protocols on licences the user works under."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="licence-draft-user")
+        manager = User.objects.create_user(username="licence-draft-manager", first_name="Grace", last_name="Hopper")
+        self.mine = ProjectLicence.objects.create(reference="AI-MINE", manager=manager)
+        self.other = ProjectLicence.objects.create(reference="AI-OTHER", manager=manager)
+        self.mine.members.add(self.user)
+        self.my_protocol = Protocol.objects.create(licence=self.mine, protocol_number=7, name="Surgery")
+        self.other_protocol = Protocol.objects.create(licence=self.other, protocol_number=7, name="Surgery")
+        self.only_other = Protocol.objects.create(licence=self.other, protocol_number=8, name="Imaging")
+        self.client.force_login(self.user)
+
+    def resolve(self, **draft):
+        page = PageContext(route="mice_page", path="/mice/")
+        return _protocol_for(AnimalFormDraftInput(**draft), page, self.user)
+
+    def test_ambiguous_number_resolves_to_the_users_licence(self):
+        protocol, issue = self.resolve(protocol_number=7)
+        self.assertIsNone(issue)
+        self.assertEqual(protocol, self.my_protocol)
+
+    def test_protocol_on_another_licence_names_licence_and_manager(self):
+        protocol, issue = self.resolve(protocol_number=8)
+        self.assertIsNone(protocol)
+        self.assertEqual(issue["status"], "not_permitted")
+        candidate = issue["protocol_candidates"][0]
+        self.assertEqual(candidate["licence_reference"], "AI-OTHER")
+        self.assertEqual(candidate["licence_manager"], "Grace Hopper")
+        self.assertEqual(candidate["number"], 8)
+
+    def test_several_usable_candidates_include_manager(self):
+        self.other.members.add(self.user)
+        protocol, issue = self.resolve(protocol_query="Surgery")
+        self.assertIsNone(protocol)
+        self.assertEqual(issue["status"], "needs_input")
+        self.assertEqual(
+            {(c["licence_reference"], c["licence_manager"]) for c in issue["protocol_candidates"]},
+            {("AI-MINE", "Grace Hopper"), ("AI-OTHER", "Grace Hopper")},
+        )

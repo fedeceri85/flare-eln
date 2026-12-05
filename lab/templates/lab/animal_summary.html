@@ -18,10 +18,14 @@
         <div class="animal-tabs-navigation">
             {% include "lab/components/mouse_editor_tabs.html" %}
             {% if is_archived %}
+                {% if restore_animal_url %}
                 <a class="button button-primary" href="{{ restore_animal_url }}?return_url={{ return_url|urlencode }}">Restore animal</a>
+                {% endif %}
             {% else %}
                 {% if edit_animals_url %}
                 <a class="button button-primary" href="{{ edit_animals_url }}" data-mouse-summary-edit>Edit animals</a>
+                {% elif licence_locked_message %}
+                <span class="muted-text" data-licence-locked>{{ licence_locked_message }}</span>
                 {% endif %}
                 <button type="button" class="button button-share" data-share-url="{{ share_animals_url }}" data-share-animals>{% include "lab/components/share_icon.html" %} Share animal{% if selected_mice|length != 1 %}s{% endif %}</button>
                 <a class="button button-report" href="{{ animal_report_url }}" data-animal-report>Generate report</a>

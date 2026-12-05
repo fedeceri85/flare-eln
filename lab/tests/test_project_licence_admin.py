@@ -21,6 +21,9 @@ class ProjectLicenceAdminTests(TestCase):
         grant_role(cls.researcher, "researcher")
         cls.read_only = User.objects.create_user(username="licence-read-only")
         cls.protocol = Protocol.objects.create(licence_reference="PPL1", protocol_number=3, name="Breeding")
+        # Lab Managers edit protocols only on licences they manage.
+        cls.protocol.licence.manager = cls.manager
+        cls.protocol.licence.save()
         cls.species = Species.objects.create(name="Licence species")
         cls.procedure_type = ProcedureType.objects.create(name="Licence injection")
 

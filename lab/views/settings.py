@@ -4,6 +4,7 @@ from functools import wraps
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,8 +17,16 @@ from ..forms.settings import (
     UserAppearanceForm,
     VisualisationSettingsForm,
 )
-from ..models import GenotypeCategory, RecordingField, RecordingType, SpreadsheetImportTemplate, UserAppearance, WorkspaceSettings
-from ..access import can_manage_lab_settings, can_manage_workspace_settings, is_researcher
+from ..models import (
+    GenotypeCategory,
+    ProjectLicence,
+    RecordingField,
+    RecordingType,
+    SpreadsheetImportTemplate,
+    UserAppearance,
+    WorkspaceSettings,
+)
+from ..access import can_manage_lab_settings, can_manage_workspace_settings, is_administrator, is_researcher
 from ..settings_menu import settings_sections
 
 
@@ -64,9 +73,21 @@ def user_settings(request):
         request.user._state.fields_cache.pop("appearance", None)
         messages.success(request, "Your display colour was updated.")
         return redirect("lab:user_settings")
+    licences = (
+        ProjectLicence.objects
+        .filter(Q(members=request.user) | Q(manager=request.user))
+        .distinct()
+        .order_by("reference")
+    )
     return render(request, "lab/user_settings.html", {
         "form": form,
         "parent_url": reverse("lab:settings_page"),
+        "project_licences": [
+            {"licence": licence, "manages": licence.manager_id == request.user.pk}
+            for licence in licences
+        ],
+        "works_under_every_licence": is_administrator(request.user),
+        "show_licences": is_researcher(request.user),
     })
 
 
