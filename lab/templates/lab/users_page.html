@@ -7,6 +7,7 @@
     <p class="settings-help">Inactive accounts cannot sign in, but their attribution and memberships are retained.</p>
     <div class="actions"><a class="button button-primary" href="{% url 'lab:add_user_access' %}">Add new user</a></div>
 </div>
+<section class="role-descriptions-card" aria-labelledby="role-descriptions-title"><h2 class="settings-section-title" id="role-descriptions-title">What each role can do</h2>{% include 'lab/components/role_descriptions.html' %}</section>
 <div class="table-card user-access-card"><div class="table-scroll"><table class="data-table settings-table user-access-table">
     <thead><tr><th scope="col">Account</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col" class="action-cell"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>{% for row in rows %}<tr>

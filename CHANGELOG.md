@@ -1,6 +1,7 @@
 06/12/2026
 - Settings → Recording types: you no longer enter a slug. Each new recording type gets one automatically from its name, and it stays fixed when the type is renamed, so saved spreadsheet import mappings keep working. Two recording types cannot share a name. The Slug column and the slug hints in the experiment forms are gone.
 - The Edit recording type page is now as narrow as the other Settings pages.
+- Settings → User access and the Add user/Edit user pages now explain briefly what each role (Read-only, Researcher, Lab Manager, Administrator) can do.
 - FLARE-AI can now find animals by who changed them and when, using each animal's History (changes to the animal, its procedures and recordings that include it). Ask, for example, "Which P2y1 animals did Federico modify?" or "Which animals had their genotype changed last week?". People can be named by login name, first, last or full name, or initials; if a name matches several people, FLARE-AI asks which one you mean. Each matching animal shows its most recent matching changes.
 - Fixed: an animal's History tab could fail to show a recording change that added or removed images or PDF documents.
 

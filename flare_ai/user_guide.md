@@ -721,7 +721,8 @@ can still view Services records but cannot add or edit them, and service
 permissions.
 
 Accounts are managed under **Settings → User access**, listed alphabetically by
-name. **Add new user** creates an account; **Edit** changes name, email,
+name. The page and the Add user/Edit user form show a short summary of what
+each role can do. **Add new user** creates an account; **Edit** changes name, email,
 colour, role, capabilities, project licences, active state and optionally
 resets the password. Under **Project licences**, a lab manager can tick or
 untick only licences they manage; the others are shown greyed out and are kept

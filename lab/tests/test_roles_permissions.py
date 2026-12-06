@@ -235,6 +235,13 @@ class UserAccessAdministrationTests(TestCase):
         self.assertEqual(event.actor, self.admin)
         self.assertNotIn("password", str(event.after).lower())
 
+    def test_user_access_pages_describe_each_role(self):
+        for url in (reverse("lab:users_page"), reverse("lab:add_user_access")):
+            response = self.client.get(url)
+            self.assertContains(response, "data-role-descriptions")
+            for role in ("Read-only", "Researcher", "Lab Manager", "Administrator"):
+                self.assertContains(response, f"<dt>{role}</dt>", html=True)
+
     def test_services_permission_defaults_on_for_new_users_and_can_be_removed(self):
         response = self.client.get(reverse("lab:add_user_access"))
         self.assertContains(response, "<legend>Permissions</legend>", html=True)
