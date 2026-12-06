@@ -151,6 +151,32 @@ class ProjectsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.other_active_project.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
 
+    def test_projects_page_filters_members_by_first_and_last_name(self):
+        self.alice.first_name, self.alice.last_name = "Ada", "Lovelace"
+        self.alice.save()
+        for term in ("lovelace", "Ada Love", "ada alice"):
+            response = self.client.get(self.projects_url, {"member": term})
+            self.assertContains(response, self.active_project.name, msg_prefix=term)
+            self.assertNotContains(response, self.other_active_project.name, msg_prefix=term)
+        # Every word must match the same person.
+        response = self.client.get(self.projects_url, {"member": "Ada bob"})
+        self.assertEqual(response.context["record_count"]["count"], 0)
+
+    def test_projects_page_shows_only_my_projects_when_ticked(self):
+        mine = Project.objects.create(name="Owned elsewhere", active=True, owner=self.user)
+        not_mine = Project.objects.create(name="Unrelated study", active=True)
+        not_mine.members.add(self.bob)
+        response = self.client.get(self.projects_url)
+        self.assertContains(response, not_mine.name)
+        self.assertContains(response, "Show only my projects")
+        self.assertFalse(response.context["has_active_filters"])
+        self.assertNotContains(response, "procedure-filters\" open")
+        response = self.client.get(self.projects_url, {"mine": "1"})
+        self.assertContains(response, mine.name)
+        self.assertContains(response, self.active_project.name)
+        self.assertNotContains(response, not_mine.name)
+        self.assertTrue(response.context["has_active_filters"])
+
     def test_add_project_creates_project(self):
         response = self.client.post(
             self.add_project_url,
@@ -408,6 +434,38 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assertNotContains(response, self.other_current_experiment.name)
         self.assertNotContains(response, self.archived_experiment.name)
         self.assertEqual(response.context["record_count"]["count"], 1)
+
+    def test_experiments_page_filters_by_member_type_description_and_start(self):
+        person = get_user_model().objects.create_user(
+            username="cg", first_name="Carla", last_name="Gomez",
+        )
+        self.current_experiment.members.add(person)
+        cases = [
+            ({"member": "carla gomez"}, self.current_experiment),
+            ({"type": self.abr_type.name, "status": "archived"}, self.archived_experiment),
+            ({"description": "pilot noise"}, self.other_current_experiment),
+            ({"started_from": "2026-01-20"}, self.other_current_experiment),
+            ({"started_to": "2026-01-20"}, self.current_experiment),
+        ]
+        for params, expected in cases:
+            response = self.client.get(self.experiments_url, params)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context["record_count"]["count"], 1, params)
+            self.assertContains(response, expected.name, msg_prefix=str(params))
+        response = self.client.get(self.experiments_url, {"started_from": "not-a-date"})
+        self.assertEqual(response.context["record_count"]["count"], 2)
+
+    def test_experiments_page_shows_only_my_experiments_when_ticked(self):
+        self.current_experiment.members.add(self.user)
+        response = self.client.get(self.experiments_url)
+        self.assertFalse(response.context["has_active_filters"])
+        self.assertEqual(response.context["record_count"]["count"], 2)
+        response = self.client.get(self.experiments_url, {"mine": "1"})
+        self.assertEqual(response.context["record_count"]["count"], 1)
+        self.assertContains(response, self.current_experiment.name)
+        self.project.members.add(self.user)
+        response = self.client.get(self.experiments_url, {"mine": "1"})
+        self.assertEqual(response.context["record_count"]["count"], 2)
 
     def test_add_experiment_creates_experiment_for_project(self):
         response = self.client.post(

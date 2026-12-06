@@ -387,7 +387,13 @@ A regulatory project licence is separate from a research Project.
    Its type determines the recording fields, units, defaults and validation.
 
 Projects have **Active**/**Inactive** tabs; Experiments have **Current**/**Archived**.
-Use the appropriate tab for older items. Row **Edit** links open the forms in a
+Use the appropriate tab for older items. **Show filters** opens the filters.
+Projects filter by Name and **Member**; Experiments by Name, **Member**, Type,
+Description and start date (**Started from**/**Started until**). **Member**
+accepts a login name, first name, surname or full name (for example "Ada
+Lovelace") and matches the people shown in the Members column. Tick **Show only
+my projects** or **Show only my experiments** to list only those you own or are
+a member of (for experiments, including through the project). Row **Edit** links open the forms in a
 popup over the table; **Save changes** applies edits, closes the popup and
 refreshes the table. Errors stay in the popup. **Cancel**, **Close** or Esc
 close it (asking first if there are unsaved changes); clicking outside does not. Inactive/Archived are status changes, not record

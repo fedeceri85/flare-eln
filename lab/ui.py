@@ -5,6 +5,7 @@ from django.http import QueryDict
 from django.db.models import Count
 from django.urls import reverse
 from django.template.defaultfilters import linebreaksbr
+from django.utils.dateparse import parse_date
 from django.utils.html import format_html, format_html_join
 
 from .models import (
@@ -18,6 +19,7 @@ from .models import (
 from .user_display import (
     procedure_user_tag_html,
     recording_user_value_html,
+    user_search_q,
     user_tag_html,
     user_tags_html,
 )
@@ -245,10 +247,20 @@ PROJECT_FILTER_SPECS = [
     },
     {
         "name": "member",
-        "label": "Member username",
+        "label": "Member",
         "type": "text",
-        "lookup": "members__username__icontains",
-        "placeholder": "Type member username",
+        "filter": lambda queryset, value: queryset.filter(
+            user_search_q(value, "members", "owner")
+        ),
+        "placeholder": "Name, surname or login name",
+    },
+    {
+        "name": "mine",
+        "label": "Show only my projects",
+        "type": "checkbox",
+        "default": "0",
+        "checkbox_value": "1",
+        "unchecked_value": "0",
     },
 ]
 
@@ -301,6 +313,14 @@ EXPERIMENT_TABLE_COLUMN_SPECS = [
 ]
 
 
+def _date_filter(lookup):
+    """Filter on a date field, ignoring values that are not valid dates."""
+    def apply(queryset, value):
+        parsed = parse_date(value)
+        return queryset.filter(**{lookup: parsed}) if parsed else queryset
+    return apply
+
+
 EXPERIMENT_FILTER_SPECS = [
     {
         "name": "name",
@@ -308,6 +328,53 @@ EXPERIMENT_FILTER_SPECS = [
         "type": "text",
         "lookup": "name__icontains",
         "placeholder": "Type experiment name",
+    },
+    {
+        "name": "member",
+        "label": "Member",
+        "type": "text",
+        # The same people as the Members column: project and experiment
+        # members, the project owner and the experiment's creator.
+        "filter": lambda queryset, value: queryset.filter(
+            user_search_q(
+                value, "members", "project__members", "project__owner", "created_by",
+            )
+        ),
+        "placeholder": "Name, surname or login name",
+    },
+    {
+        "name": "type",
+        "label": "Type",
+        "type": "text",
+        "lookup": "recording_type__name__icontains",
+        "placeholder": "Type recording type",
+    },
+    {
+        "name": "description",
+        "label": "Description",
+        "type": "text",
+        "lookup": "description__icontains",
+        "placeholder": "Type description",
+    },
+    {
+        "name": "started_from",
+        "label": "Started from",
+        "type": "date",
+        "filter": _date_filter("start_date__gte"),
+    },
+    {
+        "name": "started_to",
+        "label": "Started until",
+        "type": "date",
+        "filter": _date_filter("start_date__lte"),
+    },
+    {
+        "name": "mine",
+        "label": "Show only my experiments",
+        "type": "checkbox",
+        "default": "0",
+        "checkbox_value": "1",
+        "unchecked_value": "0",
     },
 ]
 
@@ -565,8 +632,18 @@ def apply_filter_specs(queryset, filter_specs, values):
 
         if lookup and value:
             queryset = queryset.filter(**{lookup: value})
+        elif spec.get("filter") and value:
+            queryset = spec["filter"](queryset, value)
 
     return queryset
+
+
+def has_active_filters(filter_specs, values):
+    """Whether any filter differs from its default (an unticked box is "0")."""
+    return any(
+        values.get(spec["name"], "") not in {"", str(spec.get("default", ""))}
+        for spec in filter_specs
+    )
 
 
 def build_filter_form(filter_specs, values, hidden_fields=None, clear_url=None):

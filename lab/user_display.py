@@ -6,6 +6,7 @@ import re
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Q
 from django.utils.html import format_html, format_html_join
 
 
@@ -33,6 +34,27 @@ def user_display_name(user):
     if not user:
         return ""
     return user.get_full_name().strip() or user.get_username()
+
+
+def user_search_q(text, *paths):
+    """Q matching records where one user on any of ``paths`` matches ``text``.
+
+    Every word must match that user's login name, first name or last name, so
+    "Ada Lovelace" matches first and last name together. Combine the result in
+    a single ``filter()`` call so all words are checked on the same user.
+    """
+    words = text.split()
+    query = Q()
+    for path in paths:
+        person = Q()
+        for word in words:
+            person &= (
+                Q(**{f"{path}__username__icontains": word})
+                | Q(**{f"{path}__first_name__icontains": word})
+                | Q(**{f"{path}__last_name__icontains": word})
+            )
+        query |= person
+    return query
 
 
 def user_initials(user):

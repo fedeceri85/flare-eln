@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import F
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -28,6 +28,7 @@ from ..ui import (
     build_projects_table,
     build_record_count,
     build_service_experiment_cards,
+    has_active_filters,
     experiment_page_sortable_fields,
     project_page_sortable_fields,
     read_filter_values,
@@ -97,6 +98,8 @@ def projects_page(request):
         is_service=False,
     ).prefetch_related("members__appearance")
     projects = apply_filter_specs(projects, PROJECT_FILTER_SPECS, filter_values)
+    if filter_values["mine"] == "1":
+        projects = projects.filter(Q(owner=request.user) | Q(members=request.user))
     projects = projects.distinct()
     projects = order_projects_page_queryset(projects, sort, direction)
 
@@ -140,6 +143,7 @@ def projects_page(request):
                 ],
                 clear_url=projects_page_url(status),
             ),
+            "has_active_filters": has_active_filters(PROJECT_FILTER_SPECS, filter_values),
             "record_count": build_record_count(page_obj, "project"),
             "pagination": build_pagination(page_obj, query_params),
             "can_add_project": can_create_project(request.user),
@@ -264,6 +268,14 @@ def experiments_page(request, project_pk):
         EXPERIMENT_FILTER_SPECS,
         filter_values,
     )
+    if filter_values["mine"] == "1":
+        experiments = experiments.filter(
+            Q(members=request.user)
+            | Q(project__members=request.user)
+            | Q(project__owner=request.user)
+            | Q(created_by=request.user)
+        )
+    experiments = experiments.distinct()
     experiments = order_experiments_page_queryset(experiments, sort, direction)
 
     paginator = Paginator(experiments, 25)
@@ -289,7 +301,7 @@ def experiments_page(request, project_pk):
                     "active": status == "archived",
                 },
             ],
-            "has_active_filters": any(filter_values.values()),
+            "has_active_filters": has_active_filters(EXPERIMENT_FILTER_SPECS, filter_values),
             "table": build_experiments_table(
                 page_obj,
                 sort,

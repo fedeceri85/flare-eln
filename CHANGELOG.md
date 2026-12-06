@@ -1,4 +1,6 @@
 06/12/2026
+- Projects: the Member filter now finds people by first name, surname or full name as well as login name. A new **Show only my projects** box (unticked by default) lists only projects you own or are a member of. The filters now sit behind **Show filters**/**Hide filters**, as on other pages.
+- Experiments: new filters for Member (by name or login name), Type, Description and start date (**Started from**/**Started until**), and a **Show only my experiments** box.
 - Projects, Experiments and Recordings pages are now easier to tell apart. Each level has its own colour and icon (Projects violet with a folder, Experiments teal with a flask, Recordings amber with a trace), shown on the page heading, the action bar and the table. An experiment list is now headed by its project's name, and a recording list by its experiment's name, with a small label above ("Project", or "Experiment · in <project>") saying where you are. Browser tabs show the same names.
 - The same colours and icons are used on the add, edit and delete pages for projects, experiments and recordings (including importing recordings, selecting animals and recording attachments), and in the breadcrumb trail next to the Projects, project and experiment links.
 - The home page cards now have icons; the Projects card uses the Projects violet.
