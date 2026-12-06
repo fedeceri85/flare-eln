@@ -50,12 +50,20 @@ class GenotypeCategoryForm(forms.ModelForm):
 class RecordingTypeForm(forms.ModelForm):
     class Meta:
         model = RecordingType
-        fields = ["name", "plural_name", "slug", "description", "active", "show_animal_age", "hide_data_paths_in_table", "hide_notes_in_table", "hide_crossing_in_table", "hide_genotype_in_table"]
+        # The slug is generated from the name when the type is created (see RecordingType.save).
+        fields = ["name", "plural_name", "description", "active", "show_animal_age", "hide_data_paths_in_table", "hide_notes_in_table", "hide_crossing_in_table", "hide_genotype_in_table"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        duplicate = RecordingType.objects.filter(name__iexact=name).exclude(pk=self.instance.pk)
+        if duplicate.exists():
+            raise forms.ValidationError("Another recording type already has this name.")
+        return name
 
     @property
     def visible_field_sections(self):
-        return [{"fields": [self[name] for name in ("name", "plural_name", "slug", "description", "active", "show_animal_age")]}]
+        return [{"fields": [self[name] for name in ("name", "plural_name", "description", "active", "show_animal_age")]}]
 
     @property
     def inherited_recording_fields(self):

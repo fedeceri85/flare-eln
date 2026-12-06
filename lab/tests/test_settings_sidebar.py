@@ -91,5 +91,5 @@ class SettingsSidebarTests(TestCase):
         self.assertContains(narrow, "settings-shell settings-shell--narrow")
         wide = self.client.get(reverse("lab:licence_table", args=["species"]))
         self.assertContains(wide, "settings-shell settings-shell--wide")
-        fluid = self.client.get(reverse("lab:edit_recording_type", args=[self.kind.pk]))
-        self.assertContains(fluid, "settings-shell settings-shell--fluid")
+        recording_type = self.client.get(reverse("lab:edit_recording_type", args=[self.kind.pk]))
+        self.assertContains(recording_type, "settings-shell settings-shell--narrow")

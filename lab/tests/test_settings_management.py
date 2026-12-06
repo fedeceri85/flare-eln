@@ -116,9 +116,11 @@ class SettingsManagementTests(TestCase):
 
     def test_create_and_edit_recording_type_with_fields(self):
         response = self.client.post(self.url("add_recording_type"), {
-            "name": "New kind", "plural_name": "New kinds", "slug": "new-kind", "description": "Description", "active": "on",
+            "name": "New kind", "plural_name": "New kinds", "description": "Description", "active": "on",
         })
-        kind = RecordingType.objects.get(slug="new-kind")
+        kind = RecordingType.objects.get(name="New kind")
+        self.assertEqual(kind.slug, "new-kind")
+        self.assertNotContains(self.client.get(self.url("edit_recording_type", kind.pk)), 'name="slug"')
         self.assertRedirects(response, self.url("edit_recording_type", kind.pk))
         response = self.client.post(self.url("add_recording_field", kind.pk), self.field_data(required="on"))
         self.assertRedirects(response, self.url("edit_recording_type", kind.pk))
@@ -126,11 +128,21 @@ class SettingsManagementTests(TestCase):
         self.assertEqual((field.key, field.default_value, field.required, field.filterable), ("metric", 0, True, True))
         self.assertContains(self.client.get(self.url("edit_recording_type", kind.pk)), self.url("edit_recording_field", kind.pk, field.pk))
         response = self.client.post(self.url("edit_recording_type", kind.pk), {
-            "name": "Retired kind", "plural_name": "Retired kinds", "slug": "new-kind", "description": "Updated",
+            "name": "Retired kind", "plural_name": "Retired kinds", "slug": "ignored", "description": "Updated",
         })
         self.assertEqual(response.status_code, 302)
         kind.refresh_from_db()
-        self.assertEqual((kind.name, kind.active), ("Retired kind", False))
+        # Renaming keeps the slug that saved import mappings refer to.
+        self.assertEqual((kind.name, kind.active, kind.slug), ("Retired kind", False, "new-kind"))
+
+    def test_recording_type_slugs_are_generated_unique_and_never_blank(self):
+        self.assertEqual(RecordingType.objects.create(name="ABR recording").slug, "abr-recording")
+        self.assertEqual(RecordingType.objects.create(name="ABR: recording!").slug, "abr-recording-2")
+        self.assertEqual(RecordingType.objects.create(name="Café calcium imaging").slug, "cafe-calcium-imaging")
+        self.assertEqual(RecordingType.objects.create(name="!!!").slug, "recording-type")
+        long_slug = RecordingType.objects.create(name="x" * 80).slug
+        self.assertLessEqual(len(long_slug), 50)
+        self.assertEqual(RecordingType.objects.create(name="x" * 80).slug, long_slug + "-2")
 
     def test_field_validation_rejects_duplicate_key_and_invalid_default(self):
         response = self.client.post(self.url("add_recording_field", self.kind.pk), self.field_data())
@@ -139,9 +151,8 @@ class SettingsManagementTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
         self.assertFalse(self.kind.fields.filter(key="other").exists())
-        response = self.client.post(self.url("add_recording_type"), {"name": "Duplicate", "slug": self.kind.slug, "active": "on"})
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["form"].errors)
+        response = self.client.post(self.url("add_recording_type"), {"name": self.kind.name.upper(), "active": "on"})
+        self.assertContains(response, "Another recording type already has this name.")
 
     def linked_recording(self):
         project = Project.objects.create(name="Settings test")
