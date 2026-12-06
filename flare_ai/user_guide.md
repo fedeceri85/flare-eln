@@ -30,7 +30,7 @@ Breadcrumbs and **Back to …** return to the surrounding page.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
 
-Each level has its own colour and icon: Projects are blue with a folder,
+Each level has its own colour and icon: Projects are violet with a folder,
 Experiments teal with a flask and Recordings amber with a trace. A project's
 experiment list is headed by the project's name under the label **Project**;
 an experiment's recording list is headed by the experiment's name under
@@ -328,7 +328,9 @@ lab/templates/lab/components/parent_editor.html; lab/templates/lab/animal_summar
 ### Add and edit animal procedures
 
 Open [Procedures](/procedures/), choose the licence and protocol tabs, and find
-the animals. The matrix shows their procedures by type: each cell shows who
+the animals. With a protocol selected, the page is headed by the protocol's name,
+with "Procedures · Licence <reference>" above it. Procedures and the other
+animal pages use the default blue and a mouse icon. The matrix shows their procedures by type: each cell shows who
 performed the latest procedure of that type ("Done" if nobody was recorded) and
 "N procedures" when there are several; click a cell to open the animal's
 Procedures tab. An animal whose severity experienced exceeds its protocol's

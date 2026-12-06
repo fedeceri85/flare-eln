@@ -178,9 +178,19 @@ class NavigationTests(TestCase):
             response, f'<a href="{reverse("lab:services_page")}">Hearing study</a>', html=True,
         )
 
+    def test_procedure_page_is_headed_by_the_selected_protocol(self):
+        response, _ = self.page("procedure_page")
+        self.assertContains(response, "level-page level-animals")
+        protocol = response.context["selected_protocol"]
+        if protocol:
+            self.assertContains(response, f"<h1>{protocol.name}</h1>", html=True)
+        response, _ = self.page("mice_page")
+        self.assertContains(response, "level-page level-animals")
+
     def test_home_cards_show_icons(self):
         response, _ = self.page("home")
         self.assertContains(response, "card card-with-icon", count=len(response.context["cards"]))
+        self.assertContains(response, "card card-with-icon level-project", count=1)
 
     def test_mouse_links_and_return_actions_preserve_list_state(self):
         url = reverse("lab:mice_page") + "?page=2&sort=mouse_id&direction=asc&per_page=25"

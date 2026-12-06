@@ -3,7 +3,9 @@
 
 {% block title %}Add animals{% endblock %}
 {% block page_title %}Add animals{% endblock %}
-{% block main_class %}container container-wide{% endblock %}
+{% block main_class %}container container-wide level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animals{% endblock %}
 
 {% block page_subtitle %}
     {% if selected_protocol %}

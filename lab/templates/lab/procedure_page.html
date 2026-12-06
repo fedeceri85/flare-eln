@@ -1,26 +1,13 @@
 {% extends "lab/base.html" %}
 
-{% block title %}Procedures{% endblock %}
-{% block page_title %}Procedures{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block title %}{% if selected_protocol %}{{ selected_protocol.name }} · {% endif %}Procedures{% endblock %}
+{% block page_title %}{% if selected_protocol %}{{ selected_protocol.name }}{% else %}Procedures{% endif %}{% endblock %}
+{% block main_class %}container container-fluid level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Procedures{% if selected_licence_reference %} · Licence {{ selected_licence_reference }}{% elif selected_protocol %} · {{ selected_protocol.licence_label }}{% endif %}{% endblock %}
 
 {% block page_subtitle %}
-    {% if selected_licence_reference %}
-        <p>
-            Animals registered under
-            licence
-            <strong>{{ selected_licence_reference }}</strong>
-            {% if selected_protocol %}
-                and
-                <strong>{{ selected_protocol.name }}</strong>
-            {% endif %}
-        </p>
-    {% elif selected_protocol %}
-        <p>
-            Animals registered under
-            <strong>{{ selected_protocol.name }}</strong>
-        </p>
-    {% endif %}
+    {% if selected_protocol %}<p>Animals registered under this protocol</p>{% endif %}
 {% endblock %}
 
 {% block content %}

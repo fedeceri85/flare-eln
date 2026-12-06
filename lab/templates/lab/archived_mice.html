@@ -2,7 +2,9 @@
 
 {% block title %}Archived animals{% endblock %}
 {% block page_title %}Archived animals{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block main_class %}container container-fluid level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animal records{% endblock %}
 
 {% block page_subtitle %}<p>Deleted animal records retained for history and restoration.</p>{% endblock %}
 

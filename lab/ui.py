@@ -677,6 +677,7 @@ def build_home_cards(user=None):
         {
             "title": "Projects",
             "icon": "project",
+            "accent": "project",
             "description": (
                 "Browse projects, experiments and associated recordings."
             ),

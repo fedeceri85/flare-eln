@@ -3,7 +3,9 @@
 
 {% block title %}Animal summary{% endblock %}
 {% block page_title %}Animal summary{% endblock %}
-{% block main_class %}container container-wide{% endblock %}
+{% block main_class %}container container-wide level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animals{% endblock %}
 {% block page_subtitle %}
     <p>{% if recording %}{{ project.name }} — {{ experiment.name }} · {{ recording.recording_date|date:"d/m/Y"|default:"Undated recording" }} · {% elif selected_protocol %}{{ selected_protocol.licence_label }} — {{ selected_protocol.name }} · {% endif %}{{ selected_mice|length }} animal{{ selected_mice|length|pluralize }}</p>
 {% endblock %}

@@ -208,7 +208,7 @@ def build_navigation(context):
         crumb(
             section_label,
             reverse(f"lab:{section_view}"),
-            "project" if section == "projects" else "",
+            {"projects": "project", "procedures": "animals", "mice": "animals"}.get(section, ""),
         )
         if section == "procedures":
             from .views.common import procedure_protocol_url, protocol_route_licence

@@ -2,7 +2,9 @@
 
 {% block title %}Restore animal {{ mouse.mouse_id }}{% endblock %}
 {% block page_title %}Restore animal{% endblock %}
-{% block main_class %}container container-narrow{% endblock %}
+{% block main_class %}container container-narrow level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animal · {{ mouse.mouse_id }}{% endblock %}
 {% block page_subtitle %}<p>Restore {{ mouse.mouse_id }} to normal use without changing its biological status.</p>{% endblock %}
 
 {% block content %}

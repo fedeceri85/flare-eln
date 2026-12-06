@@ -1,13 +1,13 @@
 <div class="cards">
     {% for card in cards %}
         {% if card.url and not card.disabled %}
-            <a class="card{% if card.icon %} card-with-icon{% endif %}" href="{{ card.url }}">
+            <a class="card{% if card.icon %} card-with-icon{% endif %}{% if card.accent %} level-{{ card.accent }}{% endif %}" href="{{ card.url }}">
                 {% if card.icon %}{% include "lab/components/icon.html" with name=card.icon %}{% endif %}
                 <h2>{{ card.title }}</h2>
                 <p>{{ card.description }}</p>
             </a>
         {% else %}
-            <div class="card card-disabled{% if card.icon %} card-with-icon{% endif %}">
+            <div class="card card-disabled{% if card.icon %} card-with-icon{% endif %}{% if card.accent %} level-{{ card.accent }}{% endif %}">
                 {% if card.icon %}{% include "lab/components/icon.html" with name=card.icon %}{% endif %}
                 <h2>{{ card.title }}</h2>
                 <p>{{ card.description }}</p>

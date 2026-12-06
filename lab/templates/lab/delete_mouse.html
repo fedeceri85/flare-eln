@@ -2,7 +2,9 @@
 
 {% block title %}Delete animal {{ mouse.mouse_id }}{% endblock %}
 {% block page_title %}Delete animal{% endblock %}
-{% block main_class %}container container-narrow{% endblock %}
+{% block main_class %}container container-narrow level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animal · {{ mouse.mouse_id }}{% endblock %}
 
 {% block page_subtitle %}
     <p>This removes the animal from normal use while retaining its scientific record.</p>

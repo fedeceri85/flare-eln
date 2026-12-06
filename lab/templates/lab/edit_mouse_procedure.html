@@ -2,7 +2,9 @@
 
 {% block title %}Edit procedure for {{ mouse.mouse_id }}{% endblock %}
 {% block page_title %}Edit procedure{% endblock %}
-{% block main_class %}container container-narrow{% endblock %}
+{% block main_class %}container container-narrow level-page level-animals{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="animals" %}{% endblock %}
+{% block page_eyebrow %}Animal · {{ mouse.mouse_id }}{% endblock %}
 
 {% block page_subtitle %}
     <p>{{ mouse.mouse_id }} - {{ procedure.procedure_type }}</p>

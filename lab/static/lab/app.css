@@ -959,11 +959,13 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .page-eyebrow { margin: 0 0 2px; font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .page-eyebrow:empty { display: none; }
 
-/* Record levels: Projects (blue), Experiments (teal), Recordings (amber).
+/* Record levels: Projects (violet), Experiments (teal), Recordings (amber),
+   and the animal pages (the default blue).
    The accent colours the heading icon, eyebrow, action bar and table so each
    level is recognisable; the eyebrow text names the level, so colour is never
    the only cue. */
-.level-project { --level: #205eaa; --level-soft: #eaf2fc; }
+.level-project { --level: #5b3fb5; --level-soft: #f0ecfb; }
+.level-animals { --level: #205eaa; --level-soft: #eaf2fc; }
 .level-experiment { --level: #0f766e; --level-soft: #e3f4f1; }
 .level-recording { --level: #a1530a; --level-soft: #fcf0e1; }
 .level-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: var(--level, var(--blue)); background: var(--level-soft, var(--blue-soft)); }
