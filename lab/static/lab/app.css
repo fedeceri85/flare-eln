@@ -978,6 +978,32 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .breadcrumbs .level-icon { width: auto; height: auto; background: none; border-radius: 0; align-self: center; }
 .breadcrumbs .level-icon svg { width: 14px; height: 14px; }
 .card-with-icon .level-icon { margin-bottom: 14px; }
+/* Procedures: licence switcher (segmented) above protocol tabs (underlined). */
+.page-action-bar .procedure-nav--licences { flex: 1; min-width: 0; gap: 6px; }
+.procedure-nav-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.procedure-nav-label { flex: none; width: 58px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.licence-switch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.licence-option { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; color: #334e68; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.licence-option + .licence-option { border-left: 1px solid var(--border); }
+.licence-option:hover { background: #f5f8fc; }
+.licence-option.active { color: #fff; background: var(--level, var(--blue)); }
+.licence-option.is-closed:not(.active) { color: #8796a5; background: #f6f7f9; }
+.licence-status { padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: #7a4b00; background: #fdf0d5; }
+.licence-option.active .licence-status { color: inherit; background: #ffffff33; }
+.licence-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #2f9e6e; flex: none; }
+.licence-option.active .licence-dot { background: #fff; }
+.tab-scroll { position: relative; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.tab-scroll.is-overflowing:not(.is-at-end) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.tab-scroll.is-overflowing.is-scrolled:not(.is-at-end) { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.tab-scroll.is-overflowing.is-scrolled.is-at-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+.protocol-underline-tabs { display: flex; gap: 0; width: max-content; border-bottom: 1px solid var(--border); }
+.protocol-utab { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 6px 14px 7px; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; color: #334e68; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.protocol-utab + .protocol-utab::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; border-left: 1px solid #c5d3e2; }
+.protocol-utab:hover { color: var(--ink); border-bottom-color: #c5d3e2; }
+.protocol-utab.active { color: var(--level, var(--blue)); background: var(--level-soft, var(--blue-soft)); border-bottom-color: var(--level, var(--blue)); font-weight: 650; }
+/* No separator lines against the tinted selected tab. */
+.protocol-utab.active::before, .protocol-utab.active + .protocol-utab::before { display: none; }
+@media (max-width: 720px) { .procedure-nav-row { flex-wrap: wrap; } .procedure-nav-label { width: auto; } }
 .level-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; color: var(--level); background: var(--level-soft); font-size: 12px; font-weight: 600; }
 .page-action-bar { position: sticky; top: var(--header-height); z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 16px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 3px 10px #17395c08; }
 .action-scope { font-size: 12px; font-weight: 650; color: var(--muted); }

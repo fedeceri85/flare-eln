@@ -12,32 +12,43 @@
 
 {% block content %}
     <div class="toolbar page-action-bar" role="region" aria-label="Procedure navigation and actions" data-page-actions>
-        <div class="procedure-nav">
-            {% if licence_references %}
-                <nav class="protocol-tabs" aria-label="Licences">
-                    {% for licence_reference in licence_references %}
-                        <a
-                            href="{% url 'lab:procedure_page_licence' licence_reference %}"
-                            class="protocol-tab{% if selected_licence_reference == licence_reference %} active{% endif %}"
-                        >
-                            {{ licence_reference }}
-                        </a>
-                    {% endfor %}
-                </nav>
+        <div class="procedure-nav procedure-nav--licences">
+            {% if licence_tabs %}
+                <div class="procedure-nav-row">
+                    <span class="procedure-nav-label" id="licence-nav-label">Licence</span>
+                    <nav class="licence-switch" aria-labelledby="licence-nav-label">
+                        {% for licence in licence_tabs %}
+                            <a
+                                href="{{ licence.url }}"
+                                class="licence-option{% if licence.active %} active{% endif %}{% if licence.status %} is-closed{% endif %}"
+                                {% if licence.active %}aria-current="page"{% endif %}
+                                {% if licence.title %}title="{{ licence.title }}"{% endif %}
+                            >
+                                {% if show_workable_licences and licence.workable %}<span class="licence-dot" aria-hidden="true"></span><span class="visually-hidden">You can add and edit animals: </span>{% endif %}
+                                {{ licence.reference }}
+                                {% if licence.status %}<span class="licence-status">{{ licence.status }}</span>{% endif %}
+                            </a>
+                        {% endfor %}
+                    </nav>
+                </div>
             {% endif %}
 
-            {% if selected_licence_reference %}
-                <nav class="protocol-tabs" aria-label="Protocols">
-                    {% for protocol in protocols %}
-                        <a
-                            href="{% url 'lab:procedure_page_licence_protocol' selected_licence_reference protocol.protocol_number %}"
-                            {% if protocol.is_licence_independent %}title="Applies to every licence"{% endif %}
-                            class="protocol-tab{% if selected_protocol.pk == protocol.pk %} active{% endif %}"
-                        >
-                             {{ protocol.name }}
-                        </a>
-                    {% endfor %}
-                </nav>
+            {% if protocol_tabs %}
+                <div class="procedure-nav-row">
+                    <span class="procedure-nav-label" id="protocol-nav-label">Protocol</span>
+                    <div class="tab-scroll" data-tab-scroll>
+                        <nav class="protocol-underline-tabs" aria-labelledby="protocol-nav-label">
+                            {% for protocol in protocol_tabs %}
+                                <a
+                                    href="{{ protocol.url }}"
+                                    class="protocol-utab{% if protocol.active %} active{% endif %}"
+                                    {% if protocol.active %}aria-current="page"{% endif %}
+                                    {% if protocol.any_licence %}title="Applies to every licence"{% endif %}
+                                >{{ protocol.name }}</a>
+                            {% endfor %}
+                        </nav>
+                    </div>
+                </div>
             {% endif %}
         </div>
 

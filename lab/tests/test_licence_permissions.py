@@ -96,6 +96,32 @@ class LicencePermissionTests(StrictLicenceMembership, TestCase):
         self.assertFalse(other.context["can_add_animals"])
         self.assertContains(other, "PERM-M2")
 
+    def test_procedure_tabs_show_workable_licences_and_status(self):
+        ProjectLicence.objects.filter(pk=self.ppl2.pk).update(
+            expiry_date=timezone.localdate() - timedelta(days=1),
+        )
+        self.login(self.r1)
+        response = self.client.get(reverse("lab:procedure_page_licence_protocol", args=["PERM-1", 1]))
+        licences = {tab["reference"]: tab for tab in response.context["licence_tabs"]}
+        self.assertTrue(licences["PERM-1"]["workable"])
+        self.assertTrue(licences["PERM-1"]["active"])
+        self.assertFalse(licences["PERM-2"]["workable"])
+        self.assertEqual(licences["PERM-2"]["status"], "Expired")
+        self.assertEqual(licences["PERM-1"]["status"], "")
+        self.assertTrue(response.context["show_workable_licences"])
+        self.assertContains(response, "You can add and edit animals")
+        protocols = {tab["name"]: tab for tab in response.context["protocol_tabs"]}
+        self.assertTrue(protocols["Perm surgery 1"]["active"])
+        self.assertTrue(protocols["Perm breeding"]["any_licence"])
+        self.assertFalse(protocols["Perm surgery 1"]["any_licence"])
+        self.assertContains(response, 'title="Applies to every licence"')
+
+    def test_administrators_do_not_see_the_workable_marker(self):
+        self.login(self.admin)
+        response = self.client.get(reverse("lab:procedure_page_licence_protocol", args=["PERM-1", 1]))
+        self.assertFalse(response.context["show_workable_licences"])
+        self.assertNotContains(response, "licence-dot")
+
     def test_user_without_licences_cannot_add_animals(self):
         newcomer = make_user("newcomer", "researcher")
         self.login(newcomer)

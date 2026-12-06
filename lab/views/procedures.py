@@ -12,13 +12,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from ..access import can_work_on_protocol
+from ..access import can_work_on_protocol, can_work_under_licence, is_administrator
 from ..forms import ProcedureCancellationForm, ProcedureEditForm
 from ..history import track_procedure_changes
 from ..models import (
     Mouse,
     Procedure,
     ProcedureType,
+    ProjectLicence,
     Protocol,
     WorkspaceSettings,
 )
@@ -51,6 +52,41 @@ from .common import (
     severity_exceeded_filter_enabled,
     show_current_year_enabled,
 )
+
+
+def build_licence_tabs(user, selected_reference):
+    """Licence switcher entries: status and whether the user can work there."""
+    today = timezone.localdate()
+    licences = ProjectLicence.objects.filter(protocols__isnull=False).distinct().order_by("reference")
+    tabs = []
+    for licence in licences:
+        if not licence.active:
+            status = "Inactive"
+        elif licence.expiry_date and licence.expiry_date < today:
+            status = "Expired"
+        else:
+            status = ""
+        tabs.append({
+            "reference": licence.reference,
+            "title": licence.title,
+            "url": procedure_licence_url(licence.reference),
+            "active": licence.reference == selected_reference,
+            "status": status,
+            "workable": can_work_under_licence(user, licence),
+        })
+    return tabs
+
+
+def build_protocol_tabs(protocols, selected_protocol, licence_reference):
+    return [
+        {
+            "name": protocol.name,
+            "any_licence": protocol.is_licence_independent,
+            "url": procedure_protocol_url(protocol, licence_reference),
+            "active": selected_protocol is not None and protocol.pk == selected_protocol.pk,
+        }
+        for protocol in protocols
+    ]
 
 
 def procedure_page(request, licence_reference=None, protocol_number=None):
@@ -150,6 +186,10 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
 
     context = {
         "licence_references": all_licence_references,
+        "licence_tabs": build_licence_tabs(request.user, licence_reference),
+        "protocol_tabs": build_protocol_tabs(protocols, selected_protocol, licence_reference),
+        # Every licence is workable for Administrators, so the marker adds nothing.
+        "show_workable_licences": not is_administrator(request.user),
         "selected_licence_reference": licence_reference,
         "protocols": protocols,
         "selected_protocol": selected_protocol,

@@ -185,3 +185,25 @@ document.addEventListener("click", function (event) {
     toggle.setAttribute("aria-expanded", String(willExpand));
     rows.forEach(function (row) { row.hidden = !willExpand; });
 });
+
+// Horizontally scrolling tab rows (Procedures protocols): fade the clipped
+// edges and keep the selected tab in view.
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-tab-scroll]").forEach(function (region) {
+        function update() {
+            const overflow = region.scrollWidth - region.clientWidth > 1;
+            region.classList.toggle("is-overflowing", overflow);
+            region.classList.toggle("is-scrolled", overflow && region.scrollLeft > 1);
+            region.classList.toggle("is-at-end", !overflow || region.scrollLeft >= region.scrollWidth - region.clientWidth - 1);
+        }
+        const active = region.querySelector("[aria-current]");
+        if (active) {
+            const left = active.offsetLeft - region.clientWidth / 2 + active.offsetWidth / 2;
+            region.scrollLeft = Math.max(0, left);
+        }
+        region.addEventListener("scroll", update, { passive: true });
+        if (window.ResizeObserver) new ResizeObserver(update).observe(region);
+        else window.addEventListener("resize", update);
+        update();
+    });
+});

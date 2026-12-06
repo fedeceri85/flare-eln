@@ -330,7 +330,13 @@ lab/templates/lab/components/parent_editor.html; lab/templates/lab/animal_summar
 Open [Procedures](/procedures/), choose the licence and protocol tabs, and find
 the animals. With a protocol selected, the page is headed by the protocol's name,
 with "Procedures · Licence <reference>" above it. Procedures and the other
-animal pages use the default blue and a mouse icon. The matrix shows their procedures by type: each cell shows who
+animal pages use the default blue and a mouse icon.
+The **Licence** row switches licence; a green dot marks licences where you can
+add and edit animals (not shown to Administrators, who can work under every
+licence), and inactive or expired licences are greyed with a tag. The
+**Protocol** row lists the licence's protocols, separated by thin vertical
+lines; hovering a protocol that applies to every licence says so. A long
+protocol row scrolls sideways. The matrix shows their procedures by type: each cell shows who
 performed the latest procedure of that type ("Done" if nobody was recorded) and
 "N procedures" when there are several; click a cell to open the animal's
 Procedures tab. An animal whose severity experienced exceeds its protocol's

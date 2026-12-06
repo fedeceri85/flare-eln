@@ -205,6 +205,17 @@ def user_licence_ids(user):
     return _licence_access(user)["all"]
 
 
+def can_work_under_licence(user, licence):
+    """Add or change animals on ``licence``'s protocols: Administrators always;
+    Researchers and Lab Managers on current licences they are registered on or
+    manage (an inactive or expired licence only for its manager)."""
+    if is_administrator(user):
+        return True
+    if not is_researcher(user):
+        return False
+    return licence.pk in _licence_access(user)["current"]
+
+
 def can_work_on_protocol(user, protocol):
     """Add or change animals on ``protocol``: add animals, procedures, detail
     edits, moves, archiving, and linking them to recordings."""
