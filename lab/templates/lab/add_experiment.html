@@ -2,7 +2,9 @@
 
 {% block title %}Add experiment{% endblock %}
 {% block page_title %}Add experiment{% endblock %}
-{% block main_class %}container container-narrow{% endblock %}
+{% block main_class %}container container-narrow level-page level-experiment{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="experiment" %}{% endblock %}
+{% block page_eyebrow %}Experiment{% endblock %}
 
 {% block page_subtitle %}
     <p>{{ project.name }}</p>

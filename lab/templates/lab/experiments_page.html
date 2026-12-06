@@ -1,11 +1,13 @@
 {% extends "lab/base.html" %}
 
-{% block title %}Experiments{% endblock %}
-{% block page_title %}Experiments{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block title %}{{ project.name }} · Experiments{% endblock %}
+{% block page_title %}{{ project.name }}{% endblock %}
+{% block main_class %}container container-fluid level-page level-experiment{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="experiment" %}{% endblock %}
+{% block page_eyebrow %}Project{% endblock %}
 
 {% block page_subtitle %}
-    <p>{{ project.name }}</p>
+    <p>Experiments in this project</p>
 {% endblock %}
 
 {% block content %}

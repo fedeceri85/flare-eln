@@ -1,7 +1,9 @@
 {% extends "lab/base.html" %}
 {% block title %}Delete selected recordings{% endblock %}
 {% block page_title %}Delete selected recordings{% endblock %}
-{% block main_class %}container container-wide{% endblock %}
+{% block main_class %}container container-wide level-page level-recording{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="recording" %}{% endblock %}
+{% block page_eyebrow %}Recordings{% endblock %}
 {% block page_subtitle %}<p>{{ recordings|length }} recording{{ recordings|length|pluralize }} will be permanently deleted.</p>{% endblock %}
 {% block content %}
 <div class="recordings-page record-list-page">

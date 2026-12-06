@@ -1,7 +1,9 @@
 {% extends 'lab/base.html' %}{% load static user_display %}
 {% block title %}Import recordings{% endblock %}
 {% block page_title %}Import from spreadsheet{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block main_class %}container container-fluid level-page level-recording{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="recording" %}{% endblock %}
+{% block page_eyebrow %}Recordings{% endblock %}
 {% block page_subtitle %}<p>{{ project.name }} · {{ experiment.name }} · {{ experiment.recording_type }}</p>{% endblock %}
 {% block content %}
 <div class="spreadsheet-import" data-import-step="{{ step|default:'upload' }}">

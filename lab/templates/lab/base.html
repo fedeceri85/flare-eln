@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FLARE-ELN{% endblock %} · FLARE-ELN</title>
-    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=role-descriptions-1">
+    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=record-levels-2">
     {% if flare_ai_enabled %}<link rel="stylesheet" href="{% static 'flare_ai/chat.css' %}?v=7">{% endif %}
     <script src="{% static 'lab/app.js' %}?v=sticky-headers-3" defer></script>
     <script src="{% static 'lab/table_text.js' %}?v=compact-table-text-1" defer></script>
@@ -56,7 +56,7 @@
         <nav class="breadcrumbs" aria-label="Breadcrumb">
             <ol>
                 {% for crumb in navigation.breadcrumbs %}
-                    <li>{% if crumb.url %}<a href="{{ crumb.url }}">{{ crumb.label }}</a>{% else %}<span aria-current="page">{{ crumb.label }}</span>{% endif %}</li>
+                    <li{% if crumb.level %} class="crumb-level level-{{ crumb.level }}"{% endif %}>{% if crumb.level %}{% include 'lab/components/icon.html' with name=crumb.level %}{% endif %}{% if crumb.url %}<a href="{{ crumb.url }}">{{ crumb.label }}</a>{% else %}<span aria-current="page">{{ crumb.label }}</span>{% endif %}</li>
                 {% endfor %}
             </ol>
         </nav>
@@ -65,9 +65,13 @@
         {% endif %}
     {% endif %}
     <div class="page-heading">
-        <div>
-            <h1>{% block page_title %}FLARE-ELN{% endblock %}</h1>
-            <div class="page-subtitle">{% block page_subtitle %}{% endblock %}</div>
+        <div class="page-heading-main">
+            {% block page_icon %}{% endblock %}
+            <div>
+                <p class="page-eyebrow">{% block page_eyebrow %}{% endblock %}</p>
+                <h1>{% block page_title %}FLARE-ELN{% endblock %}</h1>
+                <div class="page-subtitle">{% block page_subtitle %}{% endblock %}</div>
+            </div>
         </div>
         <div class="page-heading-extra">{% block header_extra %}{% endblock %}</div>
     </div>

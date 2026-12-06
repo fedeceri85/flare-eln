@@ -2,14 +2,16 @@
 
 {% block title %}Projects{% endblock %}
 {% block page_title %}Projects{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block main_class %}container container-fluid level-page level-project{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="project" %}{% endblock %}
+{% block page_eyebrow %}All projects{% endblock %}
 
 {% block page_subtitle %}
     <p>Research project records and ownership.</p>
 {% endblock %}
 
 {% block content %}
-    <div class="toolbar">
+    <div class="toolbar page-action-bar" role="region" aria-label="Project navigation and actions" data-page-actions>
         <div class="procedure-nav">
             <nav class="protocol-tabs" aria-label="Project status">
                 {% for tab in project_tabs %}

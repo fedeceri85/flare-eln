@@ -2,6 +2,9 @@
 {% load static %}
 {% block title %}Recording attachments{% endblock %}
 {% block page_title %}Recording attachments{% endblock %}
+{% block main_class %}container level-page level-recording{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="recording" %}{% endblock %}
+{% block page_eyebrow %}Recording{% endblock %}
 {% block page_subtitle %}<p>{{ experiment.name }} · {{ recording.recording_date|date:"d/m/Y" }}</p>{% endblock %}
 {% block content %}
     {% if errors %}<div class="message message-error" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}

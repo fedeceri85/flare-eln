@@ -149,6 +149,38 @@ class NavigationTests(TestCase):
         self.assertIn("Hearing study", labels)
         self.assertIn("Auditory responses", labels)
         self.assertEqual(labels[-1], "Add recording")
+        levels = {item["label"]: item["level"] for item in nav["breadcrumbs"]}
+        self.assertEqual(levels["Hearing study"], "experiment")
+        self.assertEqual(levels["Auditory responses"], "recording")
+
+    def test_record_pages_show_their_level_and_parent(self):
+        response, _ = self.page("projects_page")
+        self.assertContains(response, "level-page level-project")
+        response, _ = self.page("experiments_page", (self.project.pk,))
+        self.assertContains(response, "level-page level-experiment")
+        self.assertContains(response, "<h1>Hearing study</h1>", html=True)
+        self.assertContains(response, "<title>Hearing study · Experiments · FLARE-ELN</title>", html=True)
+        response, _ = self.page("recordings_page", (self.project.pk, self.experiment.pk))
+        self.assertContains(response, "level-page level-recording")
+        self.assertContains(response, "<h1>Auditory responses</h1>", html=True)
+        self.assertContains(
+            response, f'<a href="{reverse("lab:experiments_page", args=[self.project.pk])}">Hearing study</a>',
+            html=True,
+        )
+        response, _ = self.page("edit_experiment", (self.project.pk, self.experiment.pk))
+        self.assertContains(response, "level-page level-experiment")
+
+    def test_service_recordings_heading_links_to_services(self):
+        self.project.is_service = True
+        self.project.save(update_fields=["is_service"])
+        response, _ = self.page("recordings_page", (self.project.pk, self.experiment.pk))
+        self.assertContains(
+            response, f'<a href="{reverse("lab:services_page")}">Hearing study</a>', html=True,
+        )
+
+    def test_home_cards_show_icons(self):
+        response, _ = self.page("home")
+        self.assertContains(response, "card card-with-icon", count=len(response.context["cards"]))
 
     def test_mouse_links_and_return_actions_preserve_list_state(self):
         url = reverse("lab:mice_page") + "?page=2&sort=mouse_id&direction=asc&per_page=25"

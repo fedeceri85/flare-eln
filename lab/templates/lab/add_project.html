@@ -2,7 +2,9 @@
 
 {% block title %}Add project{% endblock %}
 {% block page_title %}Add project{% endblock %}
-{% block main_class %}container container-narrow{% endblock %}
+{% block main_class %}container container-narrow level-page level-project{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="project" %}{% endblock %}
+{% block page_eyebrow %}Project{% endblock %}
 
 {% block content %}
     <form id="primary-form" method="post" class="form-card">

@@ -670,11 +670,13 @@ def build_home_cards(user=None):
     cards = [
         {
             "title": "Experimental animals and procedures",
+            "icon": "animals",
             "description": "View animals by licence and protocol and manage animal procedures.",
             "url": reverse("lab:procedure_page"),
         },
         {
             "title": "Projects",
+            "icon": "project",
             "description": (
                 "Browse projects, experiments and associated recordings."
             ),
@@ -682,11 +684,13 @@ def build_home_cards(user=None):
         },
         {
             "title": "Services",
+            "icon": "services",
             "description": "Experiments and data for the whole lab.",
             "url": reverse("lab:services_page"),
         },
         {
             "title": "Reports",
+            "icon": "reports",
             "description": "Generate reports on animals, procedures and recordings.",
             "url": reverse("lab:reports_page"),
         },
@@ -697,6 +701,7 @@ def build_home_cards(user=None):
         cards.append(
             {
                 "title": "Lines & Crossings",
+                "icon": "lines",
                 "description": (
                     f"{'Manage' if may_manage_catalogue else 'Browse'} species, "
                     "lines and approved genetic crossings."
@@ -707,6 +712,7 @@ def build_home_cards(user=None):
         if is_researcher(user):
             cards.append({
                 "title": "Settings",
+                "icon": "settings",
                 "description": "Manage spreadsheet import templates and workspace settings.",
                 "url": reverse("lab:settings_page"),
             })

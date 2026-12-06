@@ -158,14 +158,14 @@ def build_navigation(context):
         for key, label, view in SECTIONS
         if key != "mice"
     ]
-    breadcrumbs = [{"label": "Home", "url": reverse("lab:home")}]
+    breadcrumbs = [{"label": "Home", "url": reverse("lab:home"), "level": ""}]
 
-    def crumb(label, url=""):
+    def crumb(label, url="", level=""):
         if not breadcrumbs or breadcrumbs[-1]["url"] != url or not url:
-            breadcrumbs.append({"label": str(label), "url": url})
+            breadcrumbs.append({"label": str(label), "url": url, "level": level})
 
     if name == "login":
-        breadcrumbs = [{"label": "Log in", "url": ""}]
+        breadcrumbs = [{"label": "Log in", "url": "", "level": ""}]
         links = []
     elif section == "account":
         crumb("User settings", reverse("lab:user_settings"))
@@ -205,7 +205,11 @@ def build_navigation(context):
             crumb(title)
     elif name != "home":
         _, section_label, section_view = next(item for item in SECTIONS if item[0] == section)
-        crumb(section_label, reverse(f"lab:{section_view}"))
+        crumb(
+            section_label,
+            reverse(f"lab:{section_view}"),
+            "project" if section == "projects" else "",
+        )
         if section == "procedures":
             from .views.common import procedure_protocol_url, protocol_route_licence
 
@@ -217,9 +221,13 @@ def build_navigation(context):
             if protocol:
                 crumb(protocol.name, procedure_protocol_url(protocol, licence))
         if project and not project.is_service:
-            crumb(project.name, reverse("lab:experiments_page", args=[project.pk]))
+            crumb(project.name, reverse("lab:experiments_page", args=[project.pk]), "experiment")
         if experiment:
-            crumb(experiment.name, reverse("lab:recordings_page", args=[project.pk, experiment.pk]))
+            crumb(
+                experiment.name,
+                reverse("lab:recordings_page", args=[project.pk, experiment.pk]),
+                "recording",
+            )
         if action in {"add_recording", "edit_recording", "delete_recording", "delete_selected_recordings", "select_recording_mouse", "import_recordings", "import_recordings_draft"}:
             crumb("Recordings", reverse("lab:recordings_page", args=[project.pk, experiment.pk]))
         if mouse:

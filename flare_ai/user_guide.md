@@ -29,6 +29,14 @@ Breadcrumbs and **Back to …** return to the surrounding page.
   The Home card **Experimental animals and procedures** opens this area.
 - [Projects](/projects/) organises research as Project → Experiment → Recording.
   A regulatory project licence is separate from a research Project.
+
+Each level has its own colour and icon: Projects are blue with a folder,
+Experiments teal with a flask and Recordings amber with a trace. A project's
+experiment list is headed by the project's name under the label **Project**;
+an experiment's recording list is headed by the experiment's name under
+**Experiment · in <project>**, which links back to the project's experiments (or to Services for a service
+experiment). The add, edit and delete pages and the breadcrumb trail use the
+same colours and icons.
 - [Services](/services/) contains lab-wide service experiments, such as
   genotyping when configured. A service card opens its recordings. Everyone,
   including Read-only users, can view Services. Adding and editing service

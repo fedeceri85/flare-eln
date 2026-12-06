@@ -1,18 +1,14 @@
 {% extends "lab/base.html" %}
 {% load static %}
 
-{% block title %}Recordings{% endblock %}
-{% block page_title %}Recordings{% endblock %}
-{% block main_class %}container container-fluid{% endblock %}
+{% block title %}{{ experiment.name }} · Recordings{% endblock %}
+{% block page_title %}{{ experiment.name }}{% endblock %}
+{% block main_class %}container container-fluid level-page level-recording{% endblock %}
+{% block page_icon %}{% include "lab/components/icon.html" with name="recording" %}{% endblock %}
+{% block page_eyebrow %}Experiment · in <a href="{{ experiments_url }}">{{ project.name }}</a>{% endblock %}
 
 {% block page_subtitle %}
-    <p>
-        {{ project.name }} -
-        {{ experiment.name }}
-        {% if experiment.recording_type %}
-            | {{ experiment.recording_type }}
-        {% endif %}
-    </p>
+    <p>Recordings{% if experiment.recording_type %} · <span class="level-chip">{{ experiment.recording_type }}</span>{% endif %}</p>
 {% endblock %}
 
 {% block content %}

@@ -1,4 +1,7 @@
 06/12/2026
+- Projects, Experiments and Recordings pages are now easier to tell apart. Each level has its own colour and icon (Projects blue with a folder, Experiments teal with a flask, Recordings amber with a trace), shown on the page heading, the action bar and the table. An experiment list is now headed by its project's name, and a recording list by its experiment's name, with a small label above ("Project", or "Experiment · in <project>") saying where you are. Browser tabs show the same names.
+- The same colours and icons are used on the add, edit and delete pages for projects, experiments and recordings (including importing recordings, selecting animals and recording attachments), and in the breadcrumb trail next to the Projects, project and experiment links.
+- The home page cards now have icons.
 - Settings → Recording types: you no longer enter a slug. Each new recording type gets one automatically from its name, and it stays fixed when the type is renamed, so saved spreadsheet import mappings keep working. Two recording types cannot share a name. The Slug column and the slug hints in the experiment forms are gone.
 - The Edit recording type page is now as narrow as the other Settings pages.
 - Settings → User access and the Add user/Edit user pages now explain briefly what each role (Read-only, Researcher, Lab Manager, Administrator) can do.
