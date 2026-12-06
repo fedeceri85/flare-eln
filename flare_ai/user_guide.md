@@ -845,6 +845,31 @@ several remain, it describes each by protocol number, name and licence
 manager. If the protocol is on a licence the user is not registered on, it
 says which licence and manager to contact.
 
+### Ask who changed records
+
+FLARE-AI can search each animal's **History**, as shown on the animal summary's
+**History** tab: changes to the animal itself, its procedures, and recordings
+that include it. Ask, for example, "Which P2y1 animals did Federico modify?",
+"Which animals had their genotype changed last week?" or "Who cancelled
+procedures on GC6-0431?". This is different from **Added by**, which only says
+who created the animal.
+
+- People can be named by login name, first name, last name, full name or the
+  initials shown in name tags. Accounts without a first and last name can only
+  be found by their login name.
+- If a name matches more than one person, FLARE-AI lists them and asks which one
+  you mean.
+- You can narrow the search by date, by the kind of change (created, updated,
+  cancelled, archived, restored, deleted), by what was changed (the animal,
+  its procedures or recordings) and by field, such as genotype, status or
+  notes.
+- For each animal it shows its most recent matching changes: when, what changed
+  from what to what, and by whom. Open the animal's **History** tab for the
+  complete list.
+- Changes with no recorded person (shown as **Unknown** in History) cannot be
+  found by person. Project, experiment and user-access changes are never
+  searched.
+
 ### Attach a file to a question
 Next to the message box there is an **Attach** button. Use it to add one file to
 your question. FLARE-AI accepts CSV, XLSX, TXT and Markdown files, and images

@@ -166,6 +166,32 @@ class MouseSearchInput(BaseModel):
     licence_reference: SearchText | None = None
     added_by: SearchText | None = Field(default=None, description="Partial creator username, usually initials.")
     added_by_id: int | None = Field(default=None, gt=0)
+    changed_by: SearchText | None = Field(
+        default=None,
+        description=(
+            "Person who changed the animal, its procedures or recordings including it, as recorded in "
+            "History: login name, first, last or full name, or initials. Not the same as added_by."
+        ),
+    )
+    changed_by_id: int | None = Field(
+        default=None, gt=0, description="User ID from an ambiguous_person result, to pin one person."
+    )
+    changed_from: date | None = Field(default=None, description="Earliest date of a recorded change, inclusive.")
+    changed_to: date | None = Field(default=None, description="Latest date of a recorded change, inclusive.")
+    change_record: Literal["animal", "procedure", "recording"] | None = Field(
+        default=None,
+        description=(
+            "Only changes to the animal record itself, to its procedures, or to recordings that include "
+            "it. Omit to search all three, like the History tab."
+        ),
+    )
+    change_action: Literal["create", "update", "delete", "cancel", "archive", "restore"] | None = Field(
+        default=None, description="Only this kind of recorded change."
+    )
+    changed_field: SearchText | None = Field(
+        default=None,
+        description="Only changes touching a field whose name or label contains this text, e.g. genotype, status, notes.",
+    )
     mother_id: SearchText | None = Field(default=None, description="Exact linked mother's Animal ID, ignoring case.")
     father_id: SearchText | None = Field(default=None, description="Exact linked father's Animal ID, ignoring case.")
     mother_external_id: SearchText | None = Field(default=None, description="Exact originally recorded mother ID, ignoring case; may be unlinked.")
@@ -199,8 +225,11 @@ class MouseSearchInput(BaseModel):
             ("date_added", "added_from", "added_to"),
             ("protocol_start_date", "protocol_start_from", "protocol_start_to"),
             ("cull_date", "culled_from", "culled_to"),
+            (None, "changed_from", "changed_to"),
         ):
-            exact, lower, upper = (getattr(self, name) for name in (exact_name, lower_name, upper_name))
+            exact, lower, upper = (
+                getattr(self, name) if name else None for name in (exact_name, lower_name, upper_name)
+            )
             if lower is not None and upper is not None and lower > upper:
                 raise ValueError(f"{lower_name} must be on or before {upper_name}.")
             if exact is not None and ((lower is not None and exact < lower) or (upper is not None and exact > upper)):

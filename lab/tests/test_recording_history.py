@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .test_recording_images import upload
+from ..history import build_animal_history_tables
 from ..models import (
     Experiment,
     HistoryEvent,
@@ -158,6 +159,12 @@ class RecordingHistoryTests(TestCase):
         removed = HistoryEvent.objects.filter(record_type="recording", action="update").latest("occurred_at")
         self.assertEqual(removed.changes["images"]["from"][0]["name"], "trace.png")
         self.assertEqual(removed.changes["images"]["to"], [])
+
+        # The animal's History tab can label attachment changes (images is a
+        # reverse relation without a verbose_name).
+        [table] = build_animal_history_tables([self.mouse_1])
+        labels = {change["label"] for event in table["events"] for change in event["changes"]}
+        self.assertIn("Images", labels)
 
     def test_physical_delete_retains_event_in_animal_history(self):
         recording = self.create_through_view(mice=[self.mouse_1])

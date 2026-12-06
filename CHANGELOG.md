@@ -1,3 +1,7 @@
+06/12/2026
+- FLARE-AI can now find animals by who changed them and when, using each animal's History (changes to the animal, its procedures and recordings that include it). Ask, for example, "Which P2y1 animals did Federico modify?" or "Which animals had their genotype changed last week?". People can be named by login name, first, last or full name, or initials; if a name matches several people, FLARE-AI asks which one you mean. Each matching animal shows its most recent matching changes.
+- Fixed: an animal's History tab could fail to show a recording change that added or removed images or PDF documents.
+
 05/12/2026
 - Procedures table: the Status and Severity columns are wider, so values such as "Moderate" and "Deceased" no longer break mid-word.
 - The FLARE-AI button no longer covers the First/Previous/Next/Last buttons at the bottom of tables: every page now leaves room for it at the end, so you can always scroll the last controls clear of it.

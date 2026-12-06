@@ -23,7 +23,7 @@ from .models import (
     Recording,
     SharedAnimalIdentity,
 )
-from .user_display import recording_user_value_plain
+from .user_display import recording_user_value_plain, user_display_name
 
 
 _active_animal_tracker = ContextVar("active_animal_history_tracker", default=None)
@@ -205,10 +205,11 @@ def history_field_label(field_name, record_type="animal"):
         if record_type == "recording"
         else HISTORY_FIELD_LABELS
     )
-    return labels.get(
-        field_name,
-        str(field.verbose_name).capitalize() if field else field_name.replace("_", " ").capitalize(),
-    )
+    if field_name in labels:
+        return labels[field_name]
+    # Reverse relations (recording images and documents) have no verbose_name.
+    verbose_name = getattr(field, "verbose_name", None)
+    return str(verbose_name).capitalize() if verbose_name else field_name.replace("_", " ").capitalize()
 
 
 def history_value(field_name, value, record_type="animal"):
@@ -239,8 +240,11 @@ def history_value(field_name, value, record_type="animal"):
     return str(value)
 
 
-def build_animal_history_tables(mice):
-    """Build one complete, display-ready event table per selected animal."""
+def build_animal_history_tables(mice, event_filter=None):
+    """Build one complete, display-ready event table per selected animal.
+
+    event_filter, a Q on HistoryEvent, keeps only matching events (the AI's
+    animal search uses it to show why an animal matched)."""
     mice = list(mice)
     identities = {
         identity.mouse_id: identity
@@ -275,6 +279,8 @@ def build_animal_history_tables(mice):
         | Q(record_type="procedure", record_id__in=procedure_mice)
         | Q(record_type="recording", animal_identities__in=identities.values())
     ).distinct()
+    if event_filter is not None:
+        events = events.filter(event_filter)
     animal_mice = {
         str(identity.pk): identity.mouse_id
         for identity in identities.values()
@@ -337,6 +343,7 @@ def build_animal_history_tables(mice):
             ),
             "action": HISTORY_ACTION_LABELS.get(event.action, event.action.replace("-", " ").title()),
             "actor": event.actor_name or (event.actor.get_username() if event.actor_id else "Unknown"),
+            "actor_display": user_display_name(event.actor) if event.actor_id else (event.actor_name or "Unknown"),
             "source": HISTORY_SOURCE_LABELS.get(event.source, event.source.replace("-", " ").title()),
             "changes": change_rows,
             "summary": summary,

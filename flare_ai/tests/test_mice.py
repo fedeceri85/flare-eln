@@ -9,6 +9,7 @@ from django.urls import reverse
 from pydantic import ValidationError
 
 from flare_ai.schemas import MouseSearchInput
+from flare_ai.tools.change_history import HISTORY_FILTER_FIELDS
 from flare_ai.tools.mice import FILTER_LOOKUPS, filter_mice, search_mice
 from lab.models import GenotypeCategory, Mouse, MouseGenotype, Protocol
 from lab.tests._support import create_test_crossing
@@ -50,7 +51,7 @@ class MouseSearchInputTests(SimpleTestCase):
     def test_every_input_has_an_implemented_filter(self):
         special = {"crossing", "crossing_type", "genotypes", "added_by",
                    "severity_exceeded", "custom_metadata", "missing", "present",
-                   "sort_by", "sort_direction"}
+                   "sort_by", "sort_direction"} | set(HISTORY_FILTER_FIELDS)
         self.assertEqual(set(MouseSearchInput.model_fields), set(FILTER_LOOKUPS) | special)
 
 

@@ -7,6 +7,10 @@ from django.db.models.fields.json import KeyTransform
 from django.urls import reverse
 
 from flare_ai.schemas import MouseSearchInput
+from flare_ai.tools.change_history import (
+    animals_with_events, history_event_filter, matching_changes, person_summary,
+    resolve_changed_by, uses_history_filters,
+)
 from lab.models import Crossing, GenotypeCategory, Mouse, MouseGenotype, SEVERITY_RANK
 
 # Only server-defined lookup paths reach the ORM; the model supplies values.
@@ -66,8 +70,15 @@ def missing_value(field_name):
     return condition
 
 
-def filter_mice(filters: MouseSearchInput):
+def filter_mice(filters: MouseSearchInput, history_filter=None):
+    """history_filter is the HistoryEvent condition for the changed_* filters;
+    it is built from filters when omitted."""
     mice = Mouse.objects.all()
+    if history_filter is None and uses_history_filters(filters):
+        people, _problem = resolve_changed_by(filters)
+        history_filter = history_event_filter(filters, people)
+    if history_filter is not None:
+        mice = animals_with_events(mice, history_filter)
     for name, lookup in FILTER_LOOKUPS.items():
         value = getattr(filters, name)
         if value is not None:
@@ -161,9 +172,23 @@ def search_mice(filters: MouseSearchInput) -> dict:
     identifier, marking type, colour, notes and the record URL.
     When search_mice returns a summary_url, offer it as a Markdown link named
     "View animal summary". Use the exact returned URL without modifying it.
+
+    The changed_* filters search each animal's recorded History: changes to the
+    animal itself, its procedures and recordings that include it. added_by is
+    only who created the animal. With these filters each result also lists its
+    most recent matching changes (when, what, by whom, before and after) and
+    their count, and changed_by_people names the matched person. If the result
+    has status "ambiguous_person", ask the user which listed person they mean
+    and search again with changed_by_id; never pick one yourself. Changes with
+    no recorded person cannot match changed_by.
     This tool never changes records.
 
     """
+
+    people, problem = resolve_changed_by(filters)
+    if problem is not None:
+        return problem
+    history_filter = history_event_filter(filters, people) if uses_history_filters(filters) else None
 
     sort_field = SORT_FIELDS[filters.sort_by]
 
@@ -173,7 +198,7 @@ def search_mice(filters: MouseSearchInput) -> dict:
         ordering = F(sort_field).asc(nulls_last=True)
 
 
-    matches = filter_mice(filters).select_related(
+    matches = filter_mice(filters, history_filter).select_related(
         "crossing_definition", "protocol__licence"
     ).prefetch_related(
         "genotype_calls__mouse_line", "procedures__procedure_type"
@@ -192,6 +217,7 @@ def search_mice(filters: MouseSearchInput) -> dict:
         )
         
     labels = dict(GenotypeCategory.objects.values_list("code", "label")) if mice else {}
+    changes = matching_changes(mice[:20], history_filter) if history_filter is not None and mice else {}
 
     rows = []
     for mouse in mice[:20]:
@@ -237,10 +263,19 @@ def search_mice(filters: MouseSearchInput) -> dict:
             "marking_type": mouse.marking_type,
             "colour": mouse.colour,
             "notes": mouse.notes,
+            **changes.get(mouse.pk, {}),
         })
 
-    return {
+    result = {
         "mice": rows,
         "has_more": len(mice) > 20,
         "summary_url": summary_url,
     }
+    if filters.changed_by is not None or filters.changed_by_id is not None:
+        result["changed_by_people"] = [person_summary(user) for user in people]
+        if not people:
+            result["message"] = (
+                f"No current account matches {filters.changed_by!r}; only changes saved under a "
+                "matching login name of a deleted account were searched."
+            )
+    return result
