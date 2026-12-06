@@ -763,7 +763,10 @@ full role and membership model.
   Label, Code, Position, Active → **Save changes**. Existing codes are locked.
   Uncheck Active to retire a category while retaining historical results.
 - **Recording types** (Researcher or higher): **Add recording type**, enter Name, Plural name,
-  Slug, Description, Active → **Save changes**. **Edit type and fields** opens
+  Description, Active → **Save changes**. Names must be unique. FLARE-ELN gives
+  each type a fixed internal identifier (slug) based on its name when it is
+  created; renaming the type later does not change it, so saved spreadsheet
+  import mappings keep working. **Edit type and fields** opens
   an existing type. **Add recording field** configures Key, Label, Data type,
   Required, Choices, Units, Default value, Active, Display in table, Filterable
   and Order → **Save changes**. Choices use a JSON list such as `["Low", "High"]`.

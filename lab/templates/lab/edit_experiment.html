@@ -25,9 +25,7 @@
         {% if form.recording_type_options %}
             <datalist id="recording-type-options">
                 {% for recording_type in form.recording_type_options %}
-                    <option value="{{ recording_type.name }}">
-                        {{ recording_type.slug }}
-                    </option>
+                    <option value="{{ recording_type.name }}"></option>
                 {% endfor %}
             </datalist>
         {% endif %}

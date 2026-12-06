@@ -7,6 +7,7 @@ from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower, Trim
 from django.utils import timezone
+from django.utils.text import slugify
 
 from .user_display import random_user_colour, user_display_name
 
@@ -1121,6 +1122,8 @@ class RecordingType(models.Model):
     recording_type_id = models.AutoField(primary_key=True)
     name = models.CharField(max_length=200)
     plural_name = models.CharField(max_length=200, blank=True)
+    # Internal identifier, generated from the name when the type is created and
+    # never changed afterwards: saved spreadsheet-import mappings refer to it.
     slug = models.SlugField(unique=True)
     description = models.TextField(blank=True)
     active = models.BooleanField(default=True)
@@ -1142,6 +1145,21 @@ class RecordingType(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = self.unique_slug_for(self.name)
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def unique_slug_for(cls, name):
+        """A free slug based on name: "ABR recording" -> "abr-recording", then "-2", "-3"..."""
+        max_length = cls._meta.get_field("slug").max_length
+        base = slugify(name)[: max_length - 4].strip("-") or "recording-type"
+        slug, number = base, 2
+        while cls.objects.filter(slug=slug).exists():
+            slug, number = f"{base}-{number}", number + 1
+        return slug
 
     @property
     def display_plural_name(self):
