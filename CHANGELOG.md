@@ -1,4 +1,5 @@
 06/12/2026
+- Fixed: the "Added by" header in recordings tables no longer breaks mid-word ("Adde d by").
 - Procedures: the licence and protocol tabs have been redesigned. Licences are a labelled switch; a green dot marks the licences where you can add and edit animals, and inactive or expired licences are greyed out with a tag. Protocols are underlined tabs separated by thin vertical lines. When there are many protocols the row scrolls sideways instead of wrapping onto several lines.
 - Projects: the Member filter now finds people by first name, surname or full name as well as login name. A new **Show only my projects** box (unticked by default) lists only projects you own or are a member of. The filters now sit behind **Show filters**/**Hide filters**, as on other pages.
 - Experiments: new filters for Member (by name or login name), Type, Description and start date (**Started from**/**Started until**), and a **Show only my experiments** box.

@@ -4,12 +4,13 @@ Needs Playwright (`pip install playwright`) and Google Chrome. Steps:
 
     DB_NAME=flare_demo python manage.py migrate --noinput
     DB_NAME=flare_demo python scripts/demo/seed_demo_data.py
-    DB_NAME=flare_demo FLARE_AI_ENABLED=1 python manage.py runserver 127.0.0.1:8765
+    DB_NAME=flare_demo FLARE_AI_ENABLED=1 FLARE_VERSION=vX.Y.Z python manage.py runserver 127.0.0.1:8765
     python scripts/demo/take_screenshots.py            # in another terminal
 
-Images are written to docs/images/. The AI chat screenshot shows a prepared
-conversation stored in the browser, so no AI provider is needed. Its answer
-matches the seeded demo data.
+Set FLARE_VERSION to the release the screenshots are for; without it the
+header shows "dev" next to the logo. Images are written to docs/images/. The
+AI chat screenshot shows a prepared conversation stored in the browser, so no
+AI provider is needed. Its answer matches the seeded demo data.
 """
 
 import argparse
