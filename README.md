@@ -1,5 +1,9 @@
 # FLARE-ELN
 
+[![Latest release](https://img.shields.io/github/v/release/fedeceri85/flare-eln)](https://github.com/fedeceri85/flare-eln/releases/latest)
+[![Release image](https://img.shields.io/github/actions/workflow/status/fedeceri85/flare-eln/publish-image.yml?label=release%20image)](https://github.com/fedeceri85/flare-eln/actions/workflows/publish-image.yml)
+[![Licence](https://img.shields.io/github/license/fedeceri85/flare-eln)](LICENSE)
+
 **FAIR Lab Animal Records & Experiments**: an electronic lab notebook (ELN)
 
 FLARE-ELN is an electronic lab notebook for laboratory animal records, regulated procedure tracking and experimental recordings. It follows FAIR data-management principles (**F**indable, **A**ccessible, **I**nteroperable, **R**eusable) and supports the record-keeping that UK Home Office regulation of animal research requires.
