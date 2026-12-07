@@ -501,7 +501,7 @@ class ChatEndpointTests(TestCase):
     def test_upload_is_closed_after_provider_failure(self):
         self.grant_access()
         failing = FailingAgent()
-        with patch("flare_ai.views.get_agent", return_value=failing):
+        with patch("flare_ai.views.get_agent", return_value=failing), self.assertLogs("flare_ai.views", "ERROR"):
             response = self.post_multipart()
             body = b"".join(response.streaming_content).decode()
         events = [json.loads(line) for line in body.splitlines()]

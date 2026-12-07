@@ -239,3 +239,35 @@ LOGOUT_REDIRECT_URL = '/login/'
 
 # Up to 500 litter rows, each with markings, sex and five genotype calls.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
+
+# Log to the console so `docker-compose logs web` shows errors. Without this,
+# Django only prints when DEBUG is on and otherwise emails ADMINS (none are
+# set), so a server error (500) left no traceback anywhere.
+# DJANGO_LOG_LEVEL=WARNING also logs refused and missing pages (403/404).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "[{asctime}] {levelname} {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": os.environ.get("DJANGO_LOG_LEVEL", "ERROR").upper(),
+            "propagate": False,
+        },
+    },
+}

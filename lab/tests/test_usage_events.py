@@ -113,7 +113,8 @@ class UsageEventTests(AuthenticatedTestCase):
         self.client.post(self.recording_url, {"download": "1", "format": "pdf", "scope": "selected"})
         self.assertFalse(UsageEvent.objects.exists())
         with patch("lab.views.animal_reports.render_pdf", side_effect=RuntimeError("render failed")):
-            with self.assertRaises(RuntimeError):
+            # The server error is logged (to the console in production); capture it here.
+            with self.assertRaises(RuntimeError), self.assertLogs("django.request", "ERROR"):
                 self.client.post(self.animal_url, {"selected_mouse": self.mouse.pk, "format": "pdf"})
         self.assertFalse(UsageEvent.objects.filter(event_type=UsageEvent.REPORT_EXPORTED).exists())
 

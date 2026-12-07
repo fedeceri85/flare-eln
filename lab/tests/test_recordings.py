@@ -1348,7 +1348,7 @@ class RecordingsPageTests(AuthenticatedTestCase):
                 raise RuntimeError("Deletion failed")
             return original(recording, *args, **kwargs)
         with patch.object(Recording, "delete", autospec=True, side_effect=fail_second):
-            with self.assertRaisesMessage(RuntimeError, "Deletion failed"):
+            with self.assertRaisesMessage(RuntimeError, "Deletion failed"), self.assertLogs("django.request", "ERROR"):
                 self.client.post(self.delete_selected_url, {
                     "selected_recording": [self.newer_recording.pk, self.older_recording.pk], "confirm_delete": "yes",
                 })

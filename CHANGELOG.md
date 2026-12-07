@@ -1,3 +1,7 @@
+07/12/2026
+- Fixed: an animal's summary showed a server error (500) when one of its recordings had images or PDF documents added or removed. Opening the animal from the popup, a new tab or the full page all failed.
+- Server errors are now written to the server log with their full traceback, so `docker-compose logs web` shows what went wrong. Set `DJANGO_LOG_LEVEL=WARNING` to also log refused and missing pages.
+
 06/12/2026
 - Fixed: the "Added by" header in recordings tables no longer breaks mid-word ("Adde d by").
 - Procedures: the licence and protocol tabs have been redesigned. Licences are a labelled switch; a green dot marks the licences where you can add and edit animals, and inactive or expired licences are greyed out with a tag. Protocols are underlined tabs separated by thin vertical lines. When there are many protocols the row scrolls sideways instead of wrapping onto several lines.
@@ -11,7 +15,6 @@
 - The Edit recording type page is now as narrow as the other Settings pages.
 - Settings → User access and the Add user/Edit user pages now explain briefly what each role (Read-only, Researcher, Lab Manager, Administrator) can do.
 - FLARE-AI can now find animals by who changed them and when, using each animal's History (changes to the animal, its procedures and recordings that include it). Ask, for example, "Which P2y1 animals did Federico modify?" or "Which animals had their genotype changed last week?". People can be named by login name, first, last or full name, or initials; if a name matches several people, FLARE-AI asks which one you mean. Each matching animal shows its most recent matching changes.
-- Fixed: an animal's History tab could fail to show a recording change that added or removed images or PDF documents.
 
 05/12/2026
 - Procedures table: the Status and Severity columns are wider, so values such as "Moderate" and "Deceased" no longer break mid-word.
