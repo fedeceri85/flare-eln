@@ -89,6 +89,9 @@ SESSION_SAVE_EVERY_REQUEST = False
 FLARE_AI_AVAILABLE = importlib.util.find_spec("flare_ai") is not None
 FLARE_AI_ENABLED = FLARE_AI_AVAILABLE and env_bool("FLARE_AI_ENABLED", False)
 FLARE_AI_GROUP_NAME = env_first("FLARE_AI_GROUP_NAME", default="FLARE AI users")
+# Hidden share-code voting game at /fun/. The app is always installed so its
+# tables exist; the flag only decides whether its pages are served.
+FLARE_FUN_ENABLED = env_bool("FLARE_FUN_ENABLED", False)
 
 # Uploaded viewing copies are private and served by authenticated application views.
 RECORDING_MEDIA_ROOT = Path(env_first("FLARE_MEDIA_ROOT", default=str(BASE_DIR / "media")))
@@ -121,6 +124,7 @@ INSTALLED_APPS = [
 ]
 if FLARE_AI_AVAILABLE:
     INSTALLED_APPS.append("flare_ai.apps.FlareAIConfig")
+INSTALLED_APPS.append("flare_fun.apps.FlareFunConfig")
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

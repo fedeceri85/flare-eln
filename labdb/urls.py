@@ -26,3 +26,6 @@ urlpatterns = [
 
 if settings.FLARE_AI_ENABLED:
     urlpatterns.insert(1, path("ai/", include("flare_ai.urls")))
+
+if settings.FLARE_FUN_ENABLED:
+    urlpatterns.insert(1, path("fun/", include("flare_fun.urls")))

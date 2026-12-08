@@ -1,0 +1,23 @@
+.fun-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.fun-card h2 { margin-top: 0; font-size: 1.1rem; }
+.fun-votes-left { font-size: 1.2rem; margin: 0 0 .25rem; }
+.fun-hint { color: var(--muted, #667085); font-size: .9rem; margin: 0; }
+.fun-phrase { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+.fun-top { margin: 0; padding-left: 1.4rem; }
+.fun-top li { margin: .2rem 0; }
+.fun-count { color: var(--muted, #667085); font-size: .9rem; margin-left: .4rem; }
+.fun-voted td { background: rgba(255, 196, 0, .14); }
+.fun-table form { margin: 0; }
+.fun-periods { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.fun-winner { text-align: center; margin-bottom: 1rem; }
+.fun-winner-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: .6rem; margin: .25rem 0; }
+.fun-winner-phrase { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 2rem; font-weight: 700; margin: .25rem 0; }
+.fun-winner-line .fun-winner-phrase { margin: 0; }
+.fun-winner-by { color: var(--muted, #667085); }
+.fun-winner-phrase::before { content: "🏆 "; }
+.fun-blurred { filter: blur(6px); user-select: none; pointer-events: none; }
+.fun-blurred .fun-phrase, .fun-blurred.fun-phrase { color: var(--muted, #667085); }
+.fun-table-hint { margin-bottom: .5rem; }
+.fun-blurred.fun-winner-phrase::before { content: ""; }
+.fun-submit { margin-top: .75rem; }
+.fun-table label { cursor: pointer; }

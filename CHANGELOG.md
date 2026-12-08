@@ -7,6 +7,8 @@
 - New **Needs attention** card on the home page. It counts animals with lab book problems and turns red while there are any. Its page lists each problem with the animals grouped by date of birth and crossing, as in the recordings table: **Summary** opens the whole group's summary so you can edit them, and the ▶ *N animals* toggle expands the group to list each animal with a link to its own summary. A **People** column shows, as initials tags, everyone linked to the animals: who added them, who performed their procedures (cancelled ones excluded) and who owns recordings that include them, so you know whom to ask. The checks so far: alive animals older than P21 whose ID is still temporary; alive animals older than 180 days on a protocol that allows regulated procedures; and deceased animals with no cull date. Archived animals are not checked.
 - **Needs attention** is also in the top navigation, between Reports and Lines & Crossings.
 - New Needs attention check, **Procedures without a severity**: animals, alive or deceased, that have at least one procedure (cancelled ones excluded) but no severity experienced set.
+08/12/2026
+- Added an optional `FLARE_FUN_ENABLED` setting, off by default. Leaving it unset changes nothing.
 
 07/12/2026
 - Fixed: an animal's summary showed a server error (500) when one of its recordings had images or PDF documents added or removed. Opening the animal from the popup, a new tab or the full page all failed.

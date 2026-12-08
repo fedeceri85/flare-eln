@@ -110,6 +110,19 @@ class NavigationTests(TestCase):
                 self.assertEqual(len([node for node in main_links if node.text.strip() == "Home"]), 1)
                 self.assertEqual(len(html.find("span", **{"aria-current": "page"})), 1)
 
+    def test_pages_from_other_apps_stand_alone_under_home(self):
+        from django.urls import ResolverMatch
+        request = RequestFactory().get("/elsewhere/")
+        request.user = self.user
+        request.resolver_match = ResolverMatch(
+            lambda request: None, (), {}, url_name="index", app_names=["elsewhere"], namespaces=["elsewhere"],
+        )
+        nav = build_navigation({"request": request, "page_title": "Somewhere else"})
+        self.assertEqual([crumb["label"] for crumb in nav["breadcrumbs"]], ["Home", "Somewhere else"])
+        self.assertEqual(nav["section"], "other")
+        self.assertEqual(nav["back_url"], "")
+        self.assertFalse(any(link["active"] for link in nav["links"]))
+
     def test_account_name_tag_shows_role_below_name(self):
         def role_text():
             _, html = self.page("home")

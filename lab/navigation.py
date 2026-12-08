@@ -109,6 +109,7 @@ def build_navigation(context):
     if not request:
         return {}
     name = request.resolver_match.url_name if request.resolver_match else ""
+    namespace = request.resolver_match.namespace if request.resolver_match else ""
     action = action_route(name)
     project = context.get("project")
     experiment = context.get("experiment")
@@ -156,6 +157,11 @@ def build_navigation(context):
         section = "projects"
     elif action == "procedure_page" or (mouse and from_procedures) or (protocol and action in {"add_mouse", "add_litter", "edit_selected_mice", "view_selected_mice", "delete_selected_mice"}):
         section = "procedures"
+    elif namespace not in {"", "lab"}:
+        # A page from another app that is not placed above: it stands on its
+        # own under Home instead of being filed under Animals.
+        section = "other"
+        title = context.get("page_title") or title
     else:
         section = "mice"
 
@@ -209,6 +215,8 @@ def build_navigation(context):
             crumb("Import templates", reverse("lab:import_templates"))
         if name in {"rename_import_template", "delete_import_template"}:
             crumb(title)
+    elif section == "other":
+        crumb(title)
     elif name != "home":
         _, section_label, section_view = next(item for item in SECTIONS if item[0] == section)
         crumb(
