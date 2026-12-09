@@ -59,10 +59,14 @@ git diff --name-only --diff-filter=A v0.11.1..HEAD -- '*/migrations/0*.py'
 
 `CHANGELOG.md` stays the user-facing record. The other three sections are for whoever runs the server.
 
+## The changelog
+
+`CHANGELOG.md` is grouped by release, newest first. While working, add each user-visible change under `## Unreleased` at the top. At release time, rename that heading to the version and date, for example `## 0.12.0 (2026-12-10)`, and start a new empty `## Unreleased` above it. The renamed section is the release's *What's new*.
+
 ## Making a release
 
-1. On `dev_branch`: check the CHANGELOG entries, and that the **Tests** workflow passed on the latest push.
-2. Choose the version number from the table above.
+1. Choose the version number from the table above, from what is under `## Unreleased` and the checks in *Release notes*.
+2. On `dev_branch`: check that the **Tests** workflow passed on the latest push, then in `CHANGELOG.md` rename `## Unreleased` to `## X.Y.Z (date)`, add a new empty `## Unreleased` above it, and commit.
 3. Fast-forward `main` and tag it:
    ```bash
    git switch main
