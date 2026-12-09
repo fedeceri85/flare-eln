@@ -34,14 +34,15 @@ class LabChecksTests(AuthenticatedTestCase):
     def ids(self, key):
         return {mouse_id for group in self.section(key)["groups"] for mouse_id in group["mouse_ids"]}
 
-    def test_temporary_or_unknown_id_after_p21(self):
+    def test_temporary_id_after_p21(self):
         self.mouse("TEMP-P22", 22, id_status=Mouse.ID_TEMPORARY)
         self.mouse("UNKNOWN-P22", 22, id_status=Mouse.ID_UNKNOWN)
         self.mouse("TEMP-P21", 21, id_status=Mouse.ID_TEMPORARY)
         self.mouse("ASSIGNED-P30", 30)
         self.mouse("TEMP-DEAD", 30, id_status=Mouse.ID_TEMPORARY, status="Deceased", cull_date=TODAY)
         self.mouse("TEMP-NO-DOB", id_status=Mouse.ID_TEMPORARY)
-        self.assertEqual(self.ids("temporary-id"), {"TEMP-P22", "UNKNOWN-P22"})
+        # Unknown means the animal predates ID statuses; it cannot be fixed, so it is not listed.
+        self.assertEqual(self.ids("temporary-id"), {"TEMP-P22"})
 
     def test_not_culled_after_180_days_on_regulated_protocols(self):
         self.mouse("OLD-REGULATED", 181, self.regulated)

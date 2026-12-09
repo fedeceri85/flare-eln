@@ -22,7 +22,9 @@ MAX_REGULATED_AGE_DAYS = 180
 def temporary_id_after_weaning(today):
     return Mouse.objects.filter(
         status="Alive",
-        id_status__in=[Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN],
+        # "Unknown" marks animals that predate ID statuses; their IDs may well be
+        # final and nothing short of a rename changes the status, so skip them.
+        id_status=Mouse.ID_TEMPORARY,
         date_of_birth__lt=today - timedelta(days=WEANING_AGE_DAYS),
     )
 
@@ -42,10 +44,10 @@ def deceased_without_cull_date(today):
 CHECKS = [
     {
         "key": "temporary-id",
-        "title": f"Temporary or unknown ID after P{WEANING_AGE_DAYS}",
+        "title": f"Temporary ID after P{WEANING_AGE_DAYS}",
         "description": (
             f"Alive animals older than {WEANING_AGE_DAYS} days whose ID is still "
-            "temporary or unknown. Assign their permanent IDs."
+            "temporary. Assign their permanent IDs."
         ),
         "query": temporary_id_after_weaning,
     },
