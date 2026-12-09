@@ -148,6 +148,7 @@ from .reports import (
     build_home_office_return_report,
     build_home_office_return_text,
     build_report_cards,
+    lab_checks,
     crossing_type_label,
     crossing_type_rows,
     empty_crossing_type_counts,

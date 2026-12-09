@@ -1,0 +1,44 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Needs attention{% endblock %}
+{% block page_title %}Needs attention{% endblock %}
+
+{% block page_subtitle %}
+    <p>Lab book problems to fix, grouped by date of birth and crossing. Open a group to review and edit its animals. Archived animals are not checked.</p>
+{% endblock %}
+
+{% block content %}
+    {% if not problem_count %}
+        <p>No problems found.</p>
+    {% endif %}
+    {% for section in sections %}
+        <section class="section" id="{{ section.key }}">
+            <h2 class="section-title">{{ section.title }} ({{ section.count }})</h2>
+            <p>{{ section.description }}</p>
+            {% if section.groups %}
+                <div class="table-card">
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th><th><span class="visually-hidden">Actions</span></th></tr>
+                            </thead>
+                            <tbody>
+                                {% for group in section.groups %}
+                                    <tr>
+                                        <td>{{ group.date_of_birth|date:"d/m/Y"|default:"Not recorded" }}</td>
+                                        <td>{{ group.crossing|default:"Not recorded" }}</td>
+                                        <td>{{ group.protocols|join:", " }}</td>
+                                        <td>{{ group.count }} <span class="lab-check-ids">({{ group.mouse_ids|join:", " }})</span></td>
+                                        <td><a class="table-row-action" href="{{ group.summary_url }}">View</a></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            {% else %}
+                <p>None.</p>
+            {% endif %}
+        </section>
+    {% endfor %}
+{% endblock %}

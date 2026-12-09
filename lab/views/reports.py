@@ -352,6 +352,16 @@ def reports_page(request):
     )
 
 
+def lab_checks(request):
+    from ..lab_checks import build_lab_checks
+
+    sections = build_lab_checks()
+    return render(request, "lab/lab_checks.html", {
+        "sections": sections,
+        "problem_count": sum(section["count"] for section in sections),
+    })
+
+
 def home(request):
     return render(
         request,

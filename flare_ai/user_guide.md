@@ -659,7 +659,17 @@ dates of individual procedures. Only protocols permitting regulated procedures
 are included. Read the generated warning and review source records before
 using the result for a submission.
 
-Sources: lab/views/animal_reports.py; lab/views/recording_reports.py;
+The home page **Needs attention** card counts animals with lab book problems
+(it turns red while there are any) and opens [Needs attention](/needs-attention/).
+That page lists each check with its animals grouped by date of birth and
+crossing; **View** opens the group's summary, from which **Edit animals** fixes
+them. Everyone sees every problem. Archived animals are not checked. The checks:
+**Temporary or unknown ID after P21** (Alive, ID status Temporary or Unknown,
+older than 21 days); **Not culled after 180 days** (Alive, older than 180 days
+from birth, on a protocol that allows regulated procedures, whether or not the
+animal had one); **Deceased without a cull date**.
+
+Sources: lab/lab_checks.py; lab/templates/lab/lab_checks.html; lab/views/animal_reports.py; lab/views/recording_reports.py;
 lab/templates/lab/animal_report.html; lab/templates/lab/recording_report.html;
 lab/forms/reporting.py; lab/views/reports.py; lab/templates/lab/reports_page.html.
 

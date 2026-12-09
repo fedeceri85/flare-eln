@@ -1,5 +1,6 @@
 09/12/2026
 - Procedures table: an empty procedure cell now shows **+ Add** when you hover over it or move to it with the keyboard. Clicking it opens that animal's editor on the Procedures tab with the procedure type already chosen; Save changes or Cancel brings you back to the table. It only appears on protocols where you can add and edit animals.
+- New **Needs attention** card on the home page. It counts animals with lab book problems and turns red while there are any. Its page lists each problem with the animals grouped by date of birth and crossing, and a **View** link that opens the group's summary so you can edit them. The checks so far: alive animals older than P21 whose ID is still temporary or unknown; alive animals older than 180 days on a protocol that allows regulated procedures; and deceased animals with no cull date. Archived animals are not checked.
 
 07/12/2026
 - Fixed: an animal's summary showed a server error (500) when one of its recordings had images or PDF documents added or removed. Opening the animal from the popup, a new tab or the full page all failed.

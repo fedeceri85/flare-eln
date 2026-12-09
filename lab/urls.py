@@ -90,6 +90,11 @@ urlpatterns = [
         name="home",
     ),
     path(
+        "needs-attention/",
+        protected(views.lab_checks),
+        name="lab_checks",
+    ),
+    path(
         "reports/",
         protected(views.reports_page),
         name="reports_page",

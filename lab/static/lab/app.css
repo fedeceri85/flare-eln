@@ -992,6 +992,8 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .level-animals { --level: #205eaa; --level-soft: #eaf2fc; }
 .level-experiment { --level: #0f766e; --level-soft: #e3f4f1; }
 .level-recording { --level: #a1530a; --level-soft: #fcf0e1; }
+/* The Needs attention card turns red only while there are problems. */
+.level-attention { --level: #b42318; --level-soft: #fdecea; }
 .level-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: var(--level, var(--blue)); background: var(--level-soft, var(--blue-soft)); }
 .level-page .page-eyebrow { color: var(--level); }
 .level-page .page-eyebrow a { color: inherit; text-transform: none; letter-spacing: 0; }
@@ -2122,3 +2124,6 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .summary-popup-frame { flex: 1; width: 100%; border: 0; background: var(--canvas); }
 .embedded-page { --header-height: 0px; }
 .embedded-page .container { max-width: none; padding: 14px 24px 32px; }
+
+/* Needs attention page */
+.lab-check-ids { color: #4a5b6c; font-size: 12px; }

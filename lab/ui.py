@@ -741,6 +741,22 @@ def build_table_page_size_control(query_params, current_page_size):
     }
 
 
+def build_needs_attention_card():
+    from .lab_checks import count_problem_animals
+
+    count = count_problem_animals()
+    return {
+        "title": "Needs attention",
+        "icon": "attention",
+        "accent": "attention" if count else "",
+        "description": (
+            f"{count} animal{'' if count == 1 else 's'} with lab book problems to fix."
+            if count else "No lab book problems found."
+        ),
+        "url": reverse("lab:lab_checks"),
+    }
+
+
 def build_home_cards(user=None):
     from .access import can_manage_lines_crossings, is_researcher
 
@@ -772,6 +788,7 @@ def build_home_cards(user=None):
             "description": "Generate reports on animals, procedures and recordings.",
             "url": reverse("lab:reports_page"),
         },
+        build_needs_attention_card(),
     ]
 
     if user and user.is_authenticated:
