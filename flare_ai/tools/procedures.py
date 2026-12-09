@@ -1,5 +1,5 @@
 from flare_ai.schemas import ProcedureSearchInput
-from lab.models import Procedure, format_postnatal_age
+from lab.models import Procedure
 from datetime import timedelta
 
 from django.db.models import DateField, ExpressionWrapper, F, Q

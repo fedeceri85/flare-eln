@@ -553,13 +553,6 @@ class ProcedurePageLicenceTests(AuthenticatedTestCase):
                 },
             )
         )
-        add_mouse_url = reverse(
-            "lab:add_litter_licence_protocol",
-            kwargs={
-                "licence_reference": self.licence_a,
-                "protocol_number": self.protocol_a1.protocol_number,
-            },
-        )
         add_litter_url = reverse(
             "lab:add_litter_licence_protocol",
             kwargs={

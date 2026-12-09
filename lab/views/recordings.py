@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST, require_safe
 
+from ..access import can_modify_experiment
 from ..forms import RecordingForm, normalize_choice_values
 from ..forms.recording_images import RecordingMediaUploadForm
 from ..history import build_recording_history, track_recording_changes
@@ -52,7 +53,6 @@ from .common import (
     recording_mice_query_value,
     safe_return_url,
     select_recording_mouse_url,
-    selected_mice_for_ids,
     selected_mice_from_request,
     selected_mouse_ids,
     url_with_query_params,
@@ -922,4 +922,3 @@ def delete_recording(request, project_pk, experiment_pk, recording_pk):
             "return_url": return_url,
         },
     )
-from ..access import can_modify_experiment

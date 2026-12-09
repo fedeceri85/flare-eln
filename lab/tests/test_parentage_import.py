@@ -1,5 +1,4 @@
 """Parent matching stays within mapping, Animals and Review."""
-from datetime import date
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model

@@ -1,7 +1,5 @@
 """Tests for vision attachment support (images and PDFs)."""
 
-import io
-from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -16,7 +14,6 @@ from flare_ai.attachments import (
     ALLOWED_ATTACHMENT_SUFFIXES,
     IMAGE_SUFFIXES,
     MAX_PDF_PAGES,
-    PDF_SUFFIXES,
     RequestAttachment,
     attachment_from_files,
 )
@@ -236,7 +233,7 @@ class ChatStreamVisionTests(TestCase):
             )
             self.assertEqual(response.status_code, 200)
             # Consume the streaming response to trigger the generator
-            body = b"".join(response.streaming_content).decode()
+            b"".join(response.streaming_content)
         prompt = captured["prompt"]
         self.assertIsInstance(prompt, list)
         self.assertEqual(prompt[0], "Transcribe this.")
@@ -258,6 +255,6 @@ class ChatStreamVisionTests(TestCase):
             )
             self.assertEqual(response.status_code, 200)
             # Consume the streaming response to trigger the generator
-            body = b"".join(response.streaming_content).decode()
+            b"".join(response.streaming_content)
         self.assertIsInstance(captured["prompt"], str)
         self.assertEqual(captured["prompt"], "Hello")
