@@ -96,6 +96,14 @@ class LicencePermissionTests(StrictLicenceMembership, TestCase):
         self.assertFalse(other.context["can_add_animals"])
         self.assertContains(other, "PERM-M2")
 
+    def test_add_procedure_links_only_on_workable_protocols(self):
+        Mouse.objects.create(mouse_id="PERM-M2-EMPTY", protocol=self.p2)
+        url = reverse("lab:procedure_page_licence_protocol", args=["PERM-2", 1])
+        self.login(self.r1)
+        self.assertNotContains(self.client.get(url), 'class="procedure-add-link"')
+        self.login(self.r2)
+        self.assertContains(self.client.get(url), 'class="procedure-add-link"', count=1)
+
     def test_procedure_tabs_show_workable_licences_and_status(self):
         ProjectLicence.objects.filter(pk=self.ppl2.pk).update(
             expiry_date=timezone.localdate() - timedelta(days=1),

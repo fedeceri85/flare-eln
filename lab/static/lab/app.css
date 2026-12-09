@@ -417,6 +417,30 @@ button.button {
     text-decoration: none;
 }
 
+/* An empty cell offers "+ Add" only on hover or keyboard focus. */
+.procedure-add-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.procedure-add-label {
+    display: none;
+    color: var(--blue);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.procedure-add-link:hover .procedure-add-label,
+.procedure-add-link:focus-visible .procedure-add-label {
+    display: inline;
+}
+
+.procedure-add-link:hover .empty-mark,
+.procedure-add-link:focus-visible .empty-mark {
+    display: none;
+}
+
 .procedure-link:hover .procedure-detail,
 .procedure-link:focus-visible .procedure-detail {
     color: var(--blue);

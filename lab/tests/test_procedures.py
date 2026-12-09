@@ -428,6 +428,74 @@ class ProcedurePageLicenceTests(AuthenticatedTestCase):
         self.assertContains(response, 'class="procedure-link"')
         self.assertContains(response, summary)
 
+    def test_empty_procedure_cell_links_to_editor_with_type_preselected(self):
+        Procedure.objects.create(
+            mouse=self.mouse_a1,
+            procedure_type=self.procedure_type,
+            date=date(self.current_year, 7, 1),
+        )
+        missing_mouse = Mouse.objects.create(
+            mouse_id="MOUSE-P201-MISSING",
+            protocol=self.protocol_a1,
+            protocol_start_date=date(self.current_year, 2, 1),
+        )
+        response = self.client.get(
+            reverse(
+                "lab:procedure_page_licence_protocol",
+                kwargs={
+                    "licence_reference": self.licence_a,
+                    "protocol_number": self.protocol_a1.protocol_number,
+                },
+            )
+        )
+
+        self.assertContains(response, "Add Tattooing for MOUSE-P201-MISSING")
+        # The animal that has the procedure gets the summary link, not an add link.
+        self.assertNotContains(response, "Add Tattooing for MOUSE-P201<")
+        [link] = [
+            node for node in Markup(response.content.decode()).find("a", **{"class": "procedure-add-link"})
+            if "MOUSE-P201-MISSING" in node.text
+        ]
+        parts = urlsplit(link.attrs["href"])
+        query = parse_qs(parts.query)
+        self.assertEqual(
+            parts.path,
+            reverse(
+                "lab:edit_selected_mice_licence_protocol",
+                kwargs={
+                    "licence_reference": self.licence_a,
+                    "protocol_number": self.protocol_a1.protocol_number,
+                },
+            ),
+        )
+        self.assertEqual(query["selected_mouse"], [str(missing_mouse.pk)])
+        self.assertEqual(query["mouse_editor_tab"], ["procedures"])
+        self.assertEqual(query["procedure_type"], [str(self.procedure_type.pk)])
+        # Saving or cancelling comes back to this procedure table.
+        self.assertTrue(query["return_url"][0].startswith(response.wsgi_request.path))
+
+    def test_editor_preselects_requested_procedure_type(self):
+        url = reverse(
+            "lab:edit_selected_mice_licence_protocol",
+            kwargs={
+                "licence_reference": self.licence_a,
+                "protocol_number": self.protocol_a1.protocol_number,
+            },
+        )
+        response = self.client.get(url, {
+            "selected_mouse": self.mouse_a1.pk,
+            "mouse_editor_tab": "procedures",
+            "procedure_type": self.procedure_type.pk,
+        })
+        form = response.context["litter_procedure_form"]
+        self.assertEqual(form["procedure_type"].value(), self.procedure_type.pk)
+        self.assertContains(response, 'name="mouse_editor_tab" value="procedures"')
+
+        for invalid in ("999999", "abc", ""):
+            response = self.client.get(url, {"selected_mouse": self.mouse_a1.pk, "procedure_type": invalid})
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(response.context["litter_procedure_form"]["procedure_type"].value())
+
     def test_procedure_without_performer_shows_done(self):
         Procedure.objects.create(
             mouse=self.mouse_a1,

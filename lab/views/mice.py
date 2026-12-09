@@ -45,6 +45,7 @@ from ..models import (
     Crossing,
     Mouse,
     Procedure,
+    ProcedureType,
     Protocol,
     Recording,
 )
@@ -596,6 +597,15 @@ def mice_page(request):
     )
 
 
+def initial_procedure_type(request):
+    """Preselect the procedure type a procedure-table link asked for."""
+    procedure_type_id = request.GET.get("procedure_type", "")
+    if not procedure_type_id.isdigit():
+        return {}
+    procedure_type = ProcedureType.objects.filter(pk=procedure_type_id).first()
+    return {"procedure_type": procedure_type} if procedure_type else {}
+
+
 def edit_mouse(request, mouse_pk):
     """Keep bookmarked single-mouse links pointed at the unified editor."""
     mouse = get_object_or_404(Mouse.objects.select_related("protocol__licence"), pk=mouse_pk)
@@ -940,7 +950,10 @@ def _edit_selected_mice(request, selected_protocol=None):
             # of going to the summary. The individual procedure edit links and the
             # bulk editor's re-render both return to the original destination.
             **editor_context(request, selected_mice, selected_protocol, return_url=return_url),
-            "litter_procedure_form": BulkProcedureCreateForm(actor=request.user),
+            "litter_procedure_form": BulkProcedureCreateForm(
+                actor=request.user,
+                initial=initial_procedure_type(request),
+            ),
             "procedure_fields_enabled": can_add_bulk_procedure,
             "form": form,
             "initial_edit_tab": "individual" if len(selected_mice) > 1 else "shared",

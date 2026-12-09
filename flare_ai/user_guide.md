@@ -339,7 +339,10 @@ lines; hovering a protocol that applies to every licence says so. A long
 protocol row scrolls sideways. The matrix shows their procedures by type: each cell shows who
 performed the latest procedure of that type ("Done" if nobody was recorded) and
 "N procedures" when there are several; click a cell to open the animal's
-Procedures tab. An animal whose severity experienced exceeds its protocol's
+Procedures tab. An empty cell (—) shows **+ Add** when you hover over it or tab
+to it, on protocols where you can edit animals; click it to open that animal's
+editor on the Procedures tab with the procedure type already chosen, then fill
+in the date and the rest, **Add procedure** and **Save changes**. An animal whose severity experienced exceeds its protocol's
 maximum shows "Exceeds protocol max" in the Severity column. **View all animals**
 opens the ungrouped list. Tick animals → **View selected** → **Edit animals**,
 or open one Animal ID → **Edit animals**. Open **Procedures**.

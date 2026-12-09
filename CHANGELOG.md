@@ -1,3 +1,6 @@
+09/12/2026
+- Procedures table: an empty procedure cell now shows **+ Add** when you hover over it or move to it with the keyboard. Clicking it opens that animal's editor on the Procedures tab with the procedure type already chosen; Save changes or Cancel brings you back to the table. It only appears on protocols where you can add and edit animals.
+
 07/12/2026
 - Fixed: an animal's summary showed a server error (500) when one of its recordings had images or PDF documents added or removed. Opening the animal from the popup, a new tab or the full page all failed.
 - Server errors are now written to the server log with their full traceback, so `docker-compose logs web` shows what went wrong. Set `DJANGO_LOG_LEVEL=WARNING` to also log refused and missing pages.

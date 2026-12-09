@@ -40,6 +40,7 @@ from .common import (
     apply_severity_exceeded_filter,
     first_protocol_or_404,
     add_litter_url,
+    edit_selected_mice_url,
     licence_references,
     procedure_licence_url,
     procedure_protocol_url,
@@ -142,6 +143,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
     order_by_field = sort if direction == "asc" else f"-{sort}"
     filter_values = read_filter_values(request.GET, MOUSE_FILTER_SPECS)
     current_year = timezone.localdate().year
+    can_add_animals = can_work_on_protocol(request.user, selected_protocol)
 
     mice = (
         Mouse.objects
@@ -194,7 +196,7 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
         "protocols": protocols,
         "selected_protocol": selected_protocol,
         "add_animals_url": add_litter_url(selected_protocol, licence_reference),
-        "can_add_animals": can_work_on_protocol(request.user, selected_protocol),
+        "can_add_animals": can_add_animals,
         "view_selected_url": view_selected_mice_url(selected_protocol, licence_reference),
         "table": build_procedure_matrix_table(
             page_obj,
@@ -203,6 +205,10 @@ def procedure_page(request, licence_reference=None, protocol_number=None):
             direction,
             query_params,
             separate_by_dob=WorkspaceSettings.singleton().separate_animals_by_dob,
+            add_procedure_url=(
+                edit_selected_mice_url(selected_protocol, licence_reference)
+                if can_add_animals else None
+            ),
         ),
         "filter_form": build_filter_form(
             MOUSE_FILTER_SPECS,

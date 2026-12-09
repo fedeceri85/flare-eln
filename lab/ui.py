@@ -805,7 +805,10 @@ def build_procedure_matrix_table(
     current_direction,
     query_params,
     separate_by_dob=False,
+    add_procedure_url=None,
 ):
+    """``add_procedure_url`` is the protocol's animal editor; when given, an
+    empty procedure cell links there with its procedure type preselected."""
     procedure_types = list(procedure_types)
     mice = list(mice)
     dob_index = None
@@ -874,6 +877,21 @@ def build_procedure_matrix_table(
                 # Opens the animal summary on its Procedures tab.
                 cell["url"] = procedures_url
                 cell["link_class"] = "procedure-link"
+            elif add_procedure_url:
+                # Opens the editor's Procedures tab with this type chosen.
+                cell["value"] = format_html(
+                    '<span class="empty-mark" aria-hidden="true">&mdash;</span>'
+                    '<span class="procedure-add-label" aria-hidden="true">+ Add</span>'
+                    '<span class="visually-hidden">Add {} for {}</span>',
+                    procedure_type.name,
+                    mouse.mouse_id,
+                )
+                cell["url"] = add_procedure_url + "?" + urlencode({
+                    "selected_mouse": mouse.pk,
+                    "mouse_editor_tab": "procedures",
+                    "procedure_type": procedure_type.pk,
+                })
+                cell["link_class"] = "procedure-add-link"
             cells.append(cell)
 
         row = {"cells": cells}
