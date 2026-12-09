@@ -91,3 +91,29 @@ jobs:
 
       - name: JavaScript tests
         run: node --test lab/tests/js/*.cjs flare_ai/tests/js/*.cjs
+
+  smoke:
+    name: Docker image starts (smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: flare-smoke:ci
+          cache-from: type=gha,scope=smoke
+          cache-to: type=gha,scope=smoke,mode=max
+
+      # Production compose file, PostgreSQL, gunicorn, DEBUG off: migrate, start, check
+      # the login page, static files and the login redirect.
+      - name: Start it the way the NAS does
+        run: scripts/smoke_test_image.sh flare-smoke:ci
