@@ -22,6 +22,24 @@ from .common import HTML_DATE_FORMAT, html_date_input, normalize_choice_values
 from ..user_display import user_display_name, user_initials
 
 
+def matching_users(text, users):
+    """People a "User or text" entry refers to. An exact login name wins;
+    otherwise active people whose full name or initials match (any case)."""
+    wanted = " ".join(str(text or "").split()).casefold()
+    if not wanted:
+        return []
+    by_username = [user for user in users if user.get_username().casefold() == wanted]
+    if by_username:
+        return by_username
+    return [
+        user for user in users
+        if user.is_active and wanted in {
+            " ".join(user.get_full_name().split()).casefold(),
+            user_initials(user).casefold(),
+        }
+    ]
+
+
 class UserOrTextWidget(forms.TextInput):
     def __init__(self, users, attrs=None):
         self.users = list(users)
@@ -38,16 +56,27 @@ class UserOrTextWidget(forms.TextInput):
         attrs = dict(attrs or {})
         list_id = f"{attrs.get('id', name)}_users"
         attrs["list"] = list_id
+        attrs["data-user-or-text"] = ""
         control = super().render(name, value, attrs, renderer)
+        # The name and initials let user_or_text.js say, as you type, whether
+        # the entry will link to a person or be kept as text.
         options = format_html_join(
             "",
-            '<option value="{}">{}</option>',
+            '<option value="{}" data-name="{}" data-initials="{}" data-active="{}">{}</option>',
             (
-                (user.get_username(), f"{user_display_name(user)} · {user_initials(user)}")
+                (
+                    user.get_username(), user_display_name(user), user_initials(user),
+                    "1" if user.is_active else "",
+                    f"{user_display_name(user)} · {user_initials(user)}",
+                )
                 for user in self.users
             ),
         )
-        return format_html('{}<datalist id="{}">{}</datalist>', control, list_id, options)
+        return format_html(
+            '{}<datalist id="{}">{}</datalist>'
+            '<span class="user-or-text-status" data-user-or-text-status aria-live="polite"></span>',
+            control, list_id, options,
+        )
 
 
 class UserOrTextField(forms.CharField):
@@ -61,7 +90,13 @@ class UserOrTextField(forms.CharField):
         text = super().clean(value)
         if not text:
             return ""
-        matches = [user for user in self.users if user.get_username().casefold() == text.casefold()]
+        matches = matching_users(text, self.users)
+        if len(matches) > 1:
+            choices = " or ".join(f"{user_display_name(user)} ({user.get_username()})" for user in matches)
+            raise forms.ValidationError(
+                f"“{text}” could be {choices}. Pick one from the list, or type their login name. "
+                f"To keep it as text, type it differently, e.g. “{text} (external)”."
+            )
         if len(matches) == 1:
             user = matches[0]
             return {

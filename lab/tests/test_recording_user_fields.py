@@ -75,6 +75,43 @@ class RecordingUserFieldTests(AuthenticatedTestCase):
         snapshot, _labels = recording_snapshot(recording)
         self.assertEqual(snapshot["value:operator"], "AL (ada)")
 
+    def assert_links_to(self, typed, user):
+        recording = self.create(typed)
+        self.assertEqual(recording.values["operator"]["user_id"], user.pk, typed)
+
+    def test_full_name_and_initials_link_the_person(self):
+        for typed in ("Ada Lovelace", "  ada   LOVELACE ", "AL", "al"):
+            self.assert_links_to(typed, self.person)
+
+    def test_initials_shared_by_two_people_must_be_resolved(self):
+        get_user_model().objects.create_user(username="alan", first_name="Alan", last_name="Lee")
+        form = self.form("AL")
+        self.assertFalse(form.is_valid())
+        message = form.errors[f"value_{self.field.pk}"][0]
+        self.assertIn("“AL” could be Ada Lovelace (ada) or Alan Lee (alan)", message)
+        self.assertIn("Pick one from the list", message)
+        self.assertIn("To keep it as text, type it differently, e.g. “AL (external)”.", message)
+        # The login name still settles it, and the suggested text stays text.
+        self.assert_links_to("ada", self.person)
+        self.assertEqual(self.create("AL (external)").values["operator"], "AL (external)")
+
+    def test_inactive_accounts_only_match_by_login_name(self):
+        get_user_model().objects.create_user(
+            username="alan", first_name="Alan", last_name="Lee", is_active=False,
+        )
+        self.assert_links_to("AL", self.person)  # not ambiguous
+        departed = get_user_model().objects.get(username="alan")
+        self.assertEqual(self.create("Alan Lee").values["operator"], "Alan Lee")
+        self.assert_links_to("alan", departed)
+
+    def test_field_shows_what_will_be_saved_as_you_type(self):
+        html = str(self.form("")[f"value_{self.field.pk}"])
+        self.assertIn("data-user-or-text", html)
+        self.assertIn('data-name="Ada Lovelace" data-initials="AL" data-active="1"', html)
+        self.assertIn("data-user-or-text-status", html)
+        page = self.client.get(reverse("lab:home"))
+        self.assertContains(page, "lab/user_or_text.js")
+
     def test_unmatched_text_uses_white_neutral_tag_and_remains_text(self):
         form = self.form("External scientist")
         self.assertTrue(form.is_valid(), form.errors)

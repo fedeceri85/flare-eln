@@ -830,9 +830,17 @@ full role and membership model.
   Required, Choices, Units, Default value, Active, Display in table, Filterable
   and Order → **Save changes**. Choices use a JSON list such as `["Low", "High"]`.
   Integer, float, text, date, choice and Yes/No types render appropriate controls.
-  **User or text** accepts either an exact username or free text. A linked user
-  appears as their coloured initials (or username when unnamed); other text uses
-  a white tag and remains readable if an account is later removed.
+  **User or text** links a person when you type their login name, full name or
+  initials (any case), or pick them from the list; anything else is kept as
+  free text. Full names and initials only match active accounts. A line under
+  the field says, as you type, whether the entry will be linked ("Linked to
+  …"), kept as text, or matches several people; initials shared by two people
+  must be resolved by picking one or typing their login name before saving. To
+  keep initials as text when they match someone (an external "AL"), type them
+  differently, for example "AL (external)"; the hints and error say so.
+  A linked user appears as their coloured initials (or username when unnamed);
+  other text uses a white tag and remains readable if an account is later
+  removed. Spreadsheet imports follow the same rules.
   **User (full name) or text** works the same way but shows a linked user's
   full name instead of their initials.
   Required affects validation; Display in table affects visibility; Filterable

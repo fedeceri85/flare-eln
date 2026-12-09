@@ -2136,3 +2136,8 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 
 /* Needs attention: everyone linked to the animals, as initials tags */
 .lab-check-people .user-tag { margin: 1px 4px 1px 0; }
+
+/* "User or text" recording fields: what the entry will be saved as */
+.user-or-text-status { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.user-or-text-status[data-state="linked"] { color: #1a7f37; }
+.user-or-text-status[data-state="ambiguous"] { color: #9a6700; }
