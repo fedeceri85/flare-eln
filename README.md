@@ -204,6 +204,7 @@ compose.*.yml, Dockerfile
 
 - [Roles and permissions](docs/roles-and-permissions.md)
 - [Automatic Synology updates](docs/automatic-synology-updates.md)
+- [Versions and releases](docs/releasing.md): what version numbers promise, release notes, release steps
 - [Docker instructions](DOCKER-INSTRUCTIONS)
 - [AI assistant](flare_ai/README.md)
 - [Changelog](CHANGELOG.md)
