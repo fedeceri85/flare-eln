@@ -7,11 +7,13 @@ To add a check, write a function returning a Mouse queryset and list it in
 from datetime import timedelta
 from itertools import groupby
 
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Mouse
+from .models import Mouse, Procedure, Recording
+from .user_display import user_display_name
 
 WEANING_AGE_DAYS = 21
 MAX_REGULATED_AGE_DAYS = 180
@@ -78,13 +80,20 @@ def count_problem_animals(today=None):
 def build_lab_checks(today=None):
     """Every check with its animals grouped by date of birth and crossing."""
     today = today or timezone.localdate()
-    sections = []
-    for check in CHECKS:
-        mice = (
-            check["query"](today)
-            .select_related("protocol")
-            .order_by("date_of_birth", "crossing", "mouse_id")
+    checked = [
+        (
+            check,
+            list(
+                check["query"](today)
+                .select_related("protocol")
+                .order_by("date_of_birth", "crossing", "mouse_id")
+            ),
         )
+        for check in CHECKS
+    ]
+    people = _people_by_mouse({mouse.pk for _, mice in checked for mouse in mice})
+    sections = []
+    for check, mice in checked:
         groups = []
         for (date_of_birth, crossing), members in groupby(
             mice, key=lambda mouse: (mouse.date_of_birth, mouse.crossing),
@@ -103,9 +112,11 @@ def build_lab_checks(today=None):
                         "url": _animal_url(mouse),
                         # Only worth repeating per animal when the group mixes protocols.
                         "protocol": str(mouse.protocol) if len(protocols) > 1 else "",
+                        "people": people.get(mouse.pk, []),
                     }
                     for mouse in members
                 ],
+                "people": _by_name({person for mouse in members for person in people.get(mouse.pk, [])}),
                 "count": len(ids),
                 "summary_url": _summary_url(ids),
             })
@@ -117,6 +128,26 @@ def build_lab_checks(today=None):
             "count": sum(group["count"] for group in groups),
         })
     return sections
+
+
+def _by_name(users):
+    return sorted(users, key=lambda user: (user_display_name(user).lower(), user.pk))
+
+
+def _people_by_mouse(mouse_pks):
+    """mouse pk → the people who added the animal, performed one of its
+    (not cancelled) procedures or own a recording that includes it."""
+    pairs = [
+        *Mouse.objects.filter(pk__in=mouse_pks).values_list("pk", "added_by"),
+        *Procedure.objects.filter(mouse_id__in=mouse_pks).values_list("mouse_id", "performed_by"),
+        *Recording.objects.filter(mice__in=mouse_pks).values_list("mice", "owner"),
+    ]
+    users = get_user_model().objects.in_bulk({user_pk for _, user_pk in pairs if user_pk})
+    found = {}
+    for mouse_pk, user_pk in pairs:
+        if user_pk in users:
+            found.setdefault(mouse_pk, set()).add(users[user_pk])
+    return {mouse_pk: _by_name(people) for mouse_pk, people in found.items()}
 
 
 def _animal_url(mouse):

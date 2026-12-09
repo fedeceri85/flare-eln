@@ -2125,3 +2125,5 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .embedded-page { --header-height: 0px; }
 .embedded-page .container { max-width: none; padding: 14px 24px 32px; }
 
+/* Needs attention: everyone linked to the animals, as initials tags */
+.lab-check-people .user-tag { margin: 1px 4px 1px 0; }

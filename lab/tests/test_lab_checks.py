@@ -6,8 +6,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..lab_checks import build_lab_checks, count_problem_animals
-from ..models import Mouse, Protocol
-from ._support import AuthenticatedTestCase
+from django.contrib.auth import get_user_model
+
+from ..models import Experiment, Mouse, Procedure, ProcedureType, Project, Protocol, RecordingType
+from ._support import AuthenticatedTestCase, create_recording
 
 TODAY = date(2026, 6, 1)
 
@@ -126,3 +128,47 @@ class LabChecksTests(AuthenticatedTestCase):
             self.assertIn(f'<a class="mouse-link" href="{mouse["url"].replace("&", "&amp;")}">{mouse["mouse_id"]}</a>', page)
         # The group mixes protocols, so each animal shows its own.
         self.assertEqual([mouse["protocol"] for mouse in group["mice"]][2], str(self.regulated))
+
+    def test_people_column_lists_everyone_linked_to_the_animals(self):
+        people = {
+            name: get_user_model().objects.create_user(username=name, first_name=name.title(), last_name="Person")
+            for name in ("adder", "surgeon", "recorder", "canceller", "elsewhere")
+        }
+        first = self.mouse("PEOPLE-1", 40, crossing="Line A", status="Deceased", added_by=people["adder"])
+        second = self.mouse("PEOPLE-2", 40, crossing="Line A", status="Deceased")
+        unrelated = self.mouse("NOT-A-PROBLEM", 40, crossing="Line A", status="Alive")
+        kind = ProcedureType.objects.create(name="Surgery kind")
+        Procedure.objects.create(mouse=second, procedure_type=kind, performed_by=people["surgeon"])
+        Procedure.objects.create(
+            mouse=second, procedure_type=kind, performed_by=people["canceller"], cancelled_at=timezone.now(),
+        )
+        project = Project.objects.create(name="People study", created_by=self.user)
+        recording_type = RecordingType.objects.create(name="People recording", slug="people-recording")
+        experiment = Experiment.objects.create(name="People exp", project=project, recording_type=recording_type)
+        create_recording(
+            mice=[first, second], experiment=experiment, recording_type=recording_type,
+            owner=people["recorder"], recording_date=TODAY,
+        )
+        create_recording(
+            mouse=unrelated, experiment=experiment, recording_type=recording_type,
+            owner=people["elsewhere"], recording_date=TODAY,
+        )
+
+        group = self.section("missing-cull-date")["groups"][0]
+        usernames = lambda users: [user.username for user in users]
+        # The group lists everyone once, by name; cancelled procedures don't count.
+        self.assertEqual(usernames(group["people"]), ["adder", "recorder", "surgeon"])
+        by_mouse = {mouse["mouse_id"]: usernames(mouse["people"]) for mouse in group["mice"]}
+        self.assertEqual(by_mouse, {"PEOPLE-1": ["adder", "recorder"], "PEOPLE-2": ["recorder", "surgeon"]})
+
+        page = self.client.get(reverse("lab:lab_checks"))
+        self.assertContains(page, "<th>People</th>", html=True)
+        self.assertContains(page, "Surgeon Person · Login name: surgeon")  # initials tag, full name on hover
+        self.assertNotContains(page, "Login name: canceller")
+        self.assertNotContains(page, "Login name: elsewhere")
+
+    def test_people_column_is_a_dash_when_nobody_is_recorded(self):
+        self.mouse("NOBODY", 40, status="Deceased")
+        self.assertEqual(self.section("missing-cull-date")["groups"][0]["people"], [])
+        page = self.client.get(reverse("lab:lab_checks")).content.decode()
+        self.assertIn('<td class="lab-check-people">—</td>', page)

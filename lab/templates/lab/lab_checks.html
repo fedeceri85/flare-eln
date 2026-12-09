@@ -1,4 +1,5 @@
 {% extends "lab/base.html" %}
+{% load user_display %}
 
 {% block title %}Needs attention{% endblock %}
 {% block page_title %}Needs attention{% endblock %}
@@ -20,7 +21,7 @@
                     <div class="table-scroll">
                         <table class="data-table">
                             <thead>
-                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th></tr>
+                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th><th>People</th></tr>
                             </thead>
                             <tbody>
                                 {% for group in section.groups %}
@@ -38,12 +39,14 @@
                                                 {% with mouse=group.mice.0 %}<a class="mouse-link" href="{{ mouse.url }}">{{ mouse.mouse_id }}</a>{% endwith %}
                                             {% endif %}
                                         </td>
+                                        <td class="lab-check-people">{% for person in group.people %}{% procedure_user_tag person %}{% empty %}—{% endfor %}</td>
                                     </tr>
                                     {% if group.count > 1 %}
                                         {% for mouse in group.mice %}
                                             <tr class="recording-animal-child" data-animal-rows="{{ section.key }}-{{ forloop.parentloop.counter }}" hidden>
                                                 <td></td><td></td><td>{{ mouse.protocol }}</td>
                                                 <td><a class="mouse-link" href="{{ mouse.url }}">{{ mouse.mouse_id }}</a></td>
+                                                <td class="lab-check-people">{% for person in mouse.people %}{% procedure_user_tag person %}{% empty %}—{% endfor %}</td>
                                             </tr>
                                         {% endfor %}
                                     {% endif %}

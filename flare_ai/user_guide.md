@@ -665,7 +665,11 @@ That page lists each check with its animals grouped by date of birth and
 crossing. As in the recordings table, **Summary** opens the whole group's
 summary, from which **Edit animals** fixes them, and the ▶ *N animals* toggle
 expands the group to list each animal with a link to its own summary. A group
-of one animal shows just that animal's ID as a link. Everyone sees every problem. Archived animals are not checked. The checks:
+of one animal shows just that animal's ID as a link.
+The **People** column shows everyone linked to the animals, as initials tags
+(hover for the full name): who added them, who performed their procedures
+(cancelled procedures excluded) and who owns recordings that include them.
+Expanded rows show each animal's own people. Everyone sees every problem. Archived animals are not checked. The checks:
 **Temporary or unknown ID after P21** (Alive, ID status Temporary or Unknown,
 older than 21 days); **Not culled after 180 days** (Alive, older than 180 days
 from birth, on a protocol that allows regulated procedures, whether or not the
