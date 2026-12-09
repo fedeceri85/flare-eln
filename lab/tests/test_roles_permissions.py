@@ -200,7 +200,8 @@ class ReadOnlyPermissionTests(TestCase):
         self.assertEqual(report.status_code, 200)
 
 
-@override_settings(ALLOWED_HOSTS=["testserver"], FLARE_AI_ENABLED=True)
+# The AI URLs are only mounted when AI is enabled at startup, so use the test URLconf that always has them.
+@override_settings(ALLOWED_HOSTS=["testserver"], FLARE_AI_ENABLED=True, ROOT_URLCONF="flare_ai.tests.urls")
 class UserAccessAdministrationTests(TestCase):
     def setUp(self):
         User = get_user_model()

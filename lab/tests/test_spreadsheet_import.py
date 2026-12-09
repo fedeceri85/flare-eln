@@ -2,6 +2,7 @@ import io
 import json
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -22,6 +23,16 @@ from ..spreadsheet_import.engine import animal_groups, build_review, commit_impo
 from ..spreadsheet_import.forms import AnimalsForm, GeneticsForm, MappingForm, SetupForm
 from ..spreadsheet_import.mapping import crossing_candidates, crossing_suggestion, new_definition, parse_date, validate_definition
 from ..spreadsheet_import.source import binding, read_upload, table_from_sheet
+
+# Real lab workbooks used as end-to-end examples. They are kept out of git
+# (*.xlsx is ignored), so these tests only run where the files exist.
+DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
+GENOTYPING_WORKBOOK = DOCS_DIR / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"
+IMAGING_WORKBOOK = DOCS_DIR / "Alpha syn Myo15_iAchSnFr.xlsx"
+
+
+def needs_workbook(path):
+    return skipUnless(path.exists(), f"{path.name} is not in the repository")
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
@@ -137,8 +148,9 @@ class SpreadsheetImportTests(TestCase):
             {self.mouse.pk},
         )
 
+    @needs_workbook(GENOTYPING_WORKBOOK)
     def test_supplied_genotyping_workbook(self):
-        path = Path(__file__).resolve().parents[2] / "docs" / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"
+        path = GENOTYPING_WORKBOOK
         with path.open("rb") as file:
             source = read_upload(file)
         table = table_from_sheet(source[0], 1)
@@ -153,8 +165,9 @@ class SpreadsheetImportTests(TestCase):
         self.assertEqual(table["rows"][1]["values"][4], "2026-10-02")
         self.assertEqual(sum(not r["flag"] for r in table["rows"]), 8)
 
+    @needs_workbook(IMAGING_WORKBOOK)
     def test_supplied_imaging_workbook(self):
-        path = Path(__file__).resolve().parents[2] / "docs" / "Alpha syn Myo15_iAchSnFr.xlsx"
+        path = IMAGING_WORKBOOK
         with path.open("rb") as file:
             source = read_upload(file)
         table = table_from_sheet(source[0], 1)
@@ -862,8 +875,9 @@ class SpreadsheetImportTests(TestCase):
         draft.refresh_from_db()
         self.assertEqual(draft.configuration, original)
 
+    @needs_workbook(IMAGING_WORKBOOK)
     def test_import_complete_imaging_example(self):
-        path = Path(__file__).resolve().parents[2] / "docs" / "Alpha syn Myo15_iAchSnFr.xlsx"
+        path = IMAGING_WORKBOOK
         with path.open("rb") as file:
             source = read_upload(file)
         table = table_from_sheet(source[0], 1)
@@ -884,10 +898,11 @@ class SpreadsheetImportTests(TestCase):
         self.assertEqual(result["recordings"], 50)
         self.assertEqual(result["created_animals"], 12)
 
+    @needs_workbook(GENOTYPING_WORKBOOK)
     def test_genotyping_example_combines_eight_animals_and_keeps_calls_on_animals(self):
         self.experiment.recording_type = RecordingType.objects.get(slug="genotyping")
         self.experiment.save()
-        path = Path(__file__).resolve().parents[2] / "docs" / "EAR CLIP SHEET Gria2 x GCaMP6f x NeuroD1-cre 16.10.26.xlsx"
+        path = GENOTYPING_WORKBOOK
         with path.open("rb") as file:
             source = read_upload(file)
         table = table_from_sheet(source[0], 1)
