@@ -1,6 +1,7 @@
 # FLARE-ELN
 
 [![Latest release](https://img.shields.io/github/v/release/fedeceri85/flare-eln)](https://github.com/fedeceri85/flare-eln/releases/latest)
+[![Tests](https://img.shields.io/github/actions/workflow/status/fedeceri85/flare-eln/tests.yml?branch=main&label=tests)](https://github.com/fedeceri85/flare-eln/actions/workflows/tests.yml)
 [![Release image](https://img.shields.io/github/actions/workflow/status/fedeceri85/flare-eln/publish-image.yml?label=release%20image)](https://github.com/fedeceri85/flare-eln/actions/workflows/publish-image.yml)
 [![Licence](https://img.shields.io/github/license/fedeceri85/flare-eln)](LICENSE)
 

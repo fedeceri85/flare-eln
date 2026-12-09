@@ -18,7 +18,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    # The full lint and test workflow, run on the release tag. No image is
+    # published unless it passes.
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+
   publish:
+    needs: tests
     # Never publish an image from the private development repository or a fork.
     if: >-
       github.repository == 'fedeceri85/flare-eln' &&

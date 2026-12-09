@@ -1,0 +1,93 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # The release workflow calls this before it publishes an image.
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test, for example refs/tags/v1.2.0
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the same branch cancels the older run. Release runs are never cancelled.
+  group: tests-${{ inputs.ref || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint (Ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install ruff==0.17.6
+      - run: ruff check --output-format=github .
+
+  test:
+    name: Django and JavaScript tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: flare
+          POSTGRES_PASSWORD: flare-ci
+          POSTGRES_DB: flare
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flare"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: flare
+      DB_USER: flare
+      DB_PASSWORD: flare-ci
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      FLARE_MEDIA_ROOT: ${{ github.workspace }}/ci-media
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11" # same as the Docker image
+          cache: pip
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: No missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Django tests (PostgreSQL)
+        run: python manage.py test --noinput
+
+      - name: JavaScript tests
+        run: node --test lab/tests/js/*.cjs flare_ai/tests/js/*.cjs
