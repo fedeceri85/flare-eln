@@ -3,7 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
+from ..access import can_modify_experiment
 from ..parentage import parentage_lock
 from ..models import Protocol, SpreadsheetImportDraft, SpreadsheetImportImage, SpreadsheetImportTemplate
 from ..forms.recording_images import RecordingImageUploadForm
@@ -291,5 +292,3 @@ def import_recordings(request, project_pk, experiment_pk, draft_id=None):
             tabs=[{"key": key, "label": label, "active": key == step, "url": request.path + "?step=" + key} for key, label in STEPS],
         )
         return render(request, "lab/import_recordings.html", context)
-from django.core.exceptions import PermissionDenied
-from ..access import can_modify_experiment

@@ -72,11 +72,11 @@ class MouseDuplicateWarningTests(TestCase):
         self.assertIsNone(self.warning())
 
     def test_same_pair_does_not_warn_for_assigned_ids(self):
-        mouse = self.candidate(id_status=Mouse.ID_ASSIGNED, breeding_pair="Pair A")
+        self.candidate(id_status=Mouse.ID_ASSIGNED, breeding_pair="Pair A")
         self.assertIsNone(self.warning(breeding_pair="pair a"))
 
     def test_same_local_identifier_does_not_warn_for_an_assigned_mouse(self):
-        mouse = self.candidate(id_status=Mouse.ID_ASSIGNED, tattoo="L2R1", marking_type="ear_clip", breeding_pair="Other pair")
+        self.candidate(id_status=Mouse.ID_ASSIGNED, tattoo="L2R1", marking_type="ear_clip", breeding_pair="Other pair")
         warning = self.warning(tattoo="l2r1", marking_type="ear_clip")
         self.assertIsNone(warning)
 

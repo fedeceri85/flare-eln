@@ -24,7 +24,8 @@ from .genetics import (
 )
 from .common import html_date_input, limit_protocols_to_user
 from .parentage import configure_parent_controls, clean_parent_controls
-from .procedures import BulkProcedureCreateForm, validate_procedure_drafts
+from .procedures import BulkProcedureCreateForm as BulkProcedureCreateForm  # re-exported for compatibility
+from .procedures import validate_procedure_drafts
 
 
 ANIMAL_FORM_DRAFT_SESSION_KEY = "animal_form_drafts"

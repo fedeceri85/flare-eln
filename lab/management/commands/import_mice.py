@@ -168,9 +168,6 @@ class Command(BaseCommand):
                     row[self.COL_MOUSE_ID]
                 )
                 source_mouse_id = self.source_mouse_id(tattoo_id)
-                lab_book_page = self.clean_identifier(
-                    row[self.COL_LAB_BOOK_PAGE]
-                )
 
 
                 if not tattoo_id:
@@ -211,7 +208,7 @@ class Command(BaseCommand):
 
                 try:
                     dob = self.parse_date(row[self.COL_DOB])
-                except:
+                except Exception:
                     dob = None
 
                 #Determine or generate mouse ID.

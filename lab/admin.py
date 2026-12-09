@@ -1,23 +1,10 @@
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
-from django.core.exceptions import PermissionDenied
 
 from .models import (
-    Crossing,
-    CrossingLine,
-    Experiment,
-    Mouse,
     LoginEvent,
     UsageEvent,
-    MouseGenotype,
-    MouseLine,
     Procedure,
-    ProcedureType,
-    Project,
-    Protocol,
-    Recording,
-    SERVICES_PROJECT_NAME,
-    Species,
 )
 
 # Protocol, Species and ProcedureType are managed in Settings > Project licence admin.

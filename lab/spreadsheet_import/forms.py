@@ -15,7 +15,6 @@ from ..models import (
     GenotypeCategory,
     MAX_SEVERITY_CHOICES,
     Mouse,
-    MouseLine,
     Protocol,
     Species,
 )

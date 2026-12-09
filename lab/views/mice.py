@@ -25,7 +25,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
 from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
-from ..parentage import apply_parentage, parentage_transaction, parentage_lock
+from ..parentage import apply_parentage, parentage_transaction
 from ..family import parent_group_version
 from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
 from ..animal_summary import build_animal_recording_sections

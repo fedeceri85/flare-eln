@@ -462,7 +462,7 @@ class AnimalSummaryTests(AuthenticatedTestCase):
 
     def test_services_recording_actions_date_and_animal_navigation(self):
         self.genotyping_recording(self.mice[:1])
-        image = RecordingImage.objects.create(recording=self.recording,
+        RecordingImage.objects.create(recording=self.recording,
             storage_location=ImageStorageLocation.objects.create(directory='/unavailable-summary-images'),
             filename='missing.webp', original_name='Missing image', width=10, height=10, size_bytes=20)
         selection = {'selected_mouse': [mouse.pk for mouse in self.mice], 'mouse_editor_tab': 'services'}

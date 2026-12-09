@@ -1,6 +1,5 @@
 from ..forms import individual_mouse_field_prefix
 from datetime import date
-from urllib.parse import parse_qs, urlsplit
 from django.test import override_settings
 from django.urls import reverse
 from .test_navigation import Markup

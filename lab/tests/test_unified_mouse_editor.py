@@ -1,7 +1,6 @@
 """Acceptance checks for shared creation/editing and atomic Mouse ID changes."""
-from datetime import date
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError

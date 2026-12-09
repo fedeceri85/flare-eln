@@ -2,7 +2,6 @@ from datetime import date
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
-from ..models import Crossing, Experiment, Mouse, MouseLine, Project, Protocol, Recording, RecordingField, RecordingType, Species
 
 
 class RecordingDataMigrationTests(TransactionTestCase):

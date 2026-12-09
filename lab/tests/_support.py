@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from .test_navigation import Markup
-from ._access_support import grant_capability, grant_role
+from ._access_support import grant_capability, grant_role as grant_role  # re-exported for other tests
 from ..models import MouseLine, Recording, Species, resolve_crossing
 
 

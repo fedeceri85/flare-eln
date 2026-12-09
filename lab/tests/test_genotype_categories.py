@@ -5,7 +5,7 @@ from django.test import RequestFactory, TestCase
 
 from ..forms.settings import GenotypeCategoryForm
 from ..forms import BulkMouseUpdateForm, MouseEditForm, genotype_field_name, sync_mouse_structured_genetics
-from ..models import GenotypeCategory, Mouse, MouseGenotype, MouseLine, Protocol, Species, genotype_category_choices, resolve_crossing
+from ..models import GenotypeCategory, Mouse, MouseLine, Protocol, Species, genotype_category_choices, resolve_crossing
 from ..views import crossing_genotype_fields
 
 

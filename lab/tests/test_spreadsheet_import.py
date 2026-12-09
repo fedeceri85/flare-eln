@@ -562,7 +562,7 @@ class SpreadsheetImportTests(TestCase):
 
     def test_alias_matching_and_ambiguous_aliases(self):
         self.assertEqual([c.pk for c in crossing_candidates("legacy LINE")], [self.crossing.pk])
-        another = MouseLine.objects.create(species=self.species, name="Another", aliases="Legacy line")
+        MouseLine.objects.create(species=self.species, name="Another", aliases="Legacy line")
         self.assertEqual(len(crossing_candidates("Legacy line")), 2)
 
     def test_crossing_suggestions_match_names_aliases_punctuation_and_clear_typos(self):

@@ -4,7 +4,6 @@ from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.http import JsonResponse

@@ -15,7 +15,7 @@ from django.utils import timezone
 from PIL import Image
 
 from ..models import Experiment, Mouse, Project, Protocol, RecordingImage, RecordingType, SpreadsheetImportDraft
-from ..recording_images import image_path, save_import_images
+from ..recording_images import image_path
 from ..spreadsheet_import.engine import animal_groups, build_review, commit_import, initial_resolution
 from ..spreadsheet_import.mapping import new_definition
 from ..spreadsheet_import.source import read_upload, table_from_sheet
