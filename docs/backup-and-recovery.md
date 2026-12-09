@@ -30,6 +30,7 @@ All in `scripts/`. Copy them together; they share `flare_backup_common.sh`.
 | `backup_flare.sh` | Make a bundle. `--prune` also applies retention; `--prune-only` only applies retention. |
 | `verify_flare_backup.sh` | Check a bundle: checksums, a full restore into a scratch database with row-count comparison, and a complete read of the media archive. `--quick` checks checksums only; `--latest` checks the newest bundle. Never touches live data. |
 | `restore_flare.sh` | Replace the live database and media with a bundle (see [Restore](#restore-a-backup)). |
+| `rollback_upgrade.sh` | Undo the last automatic upgrade: previous image plus the pre-update dump (see [Roll back](#roll-back-a-failed-upgrade)). |
 | `scheduled_backup.sh` | For the scheduler: backup with retention, then full verify, logged to `backup.log`. |
 | `flare_backup_common.sh` | Shared settings and helpers. Not run directly. |
 
@@ -64,11 +65,11 @@ COMPOSE_PROJECT_NAME=flare-eln
 
 ## Set up nightly backups (Synology)
 
-1. Copy the five scripts to `/volume1/docker/flare-eln/automation/` and protect them. Over SSH:
+1. Copy the six scripts to `/volume1/docker/flare-eln/automation/` and protect them. Over SSH:
    ```bash
    cd /volume1/docker/flare-eln/automation
-   sudo chown root:root backup_flare.sh verify_flare_backup.sh restore_flare.sh scheduled_backup.sh flare_backup_common.sh
-   sudo chmod 700 backup_flare.sh verify_flare_backup.sh restore_flare.sh scheduled_backup.sh
+   sudo chown root:root backup_flare.sh verify_flare_backup.sh restore_flare.sh rollback_upgrade.sh scheduled_backup.sh flare_backup_common.sh
+   sudo chmod 700 backup_flare.sh verify_flare_backup.sh restore_flare.sh rollback_upgrade.sh scheduled_backup.sh
    sudo chmod 600 flare_backup_common.sh
    ```
    Create `backup.conf` there with your `COMPOSE_PROJECT_NAME` and run `sudo chmod 600 backup.conf`.
@@ -160,16 +161,21 @@ Use this after losing the server, or for the yearly drill. You need a bundle, co
 
 Before every release the updater saves `backups/pre_<version>_<time>.sql.gz` (database only, plain SQL) and records the previous image in `automation/previous-image`. If an upgrade leaves FLARE-ELN broken and you need the previous version back:
 
-1. Disable the updater task, and stop web: `docker stop <web-container>`.
-2. Load the pre-update dump into a new database and swap it in (the current one is kept):
-   ```bash
-   DUMP=/volume1/docker/flare-eln/backups/pre_v0.11.1_20261209_030000_12345.sql.gz
-   docker exec <db-container> sh -c 'createdb -U "$POSTGRES_USER" rollback_db'
-   gunzip -c "$DUMP" | docker exec -i <db-container> sh -c 'psql -U "$POSTGRES_USER" -d rollback_db -v ON_ERROR_STOP=1 -q'
-   docker exec <db-container> sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE \"$POSTGRES_DB\" RENAME TO failed_upgrade_db;" -c "ALTER DATABASE rollback_db RENAME TO \"$POSTGRES_DB\";"'
-   ```
-3. Put the previous image back: set `FLARE_IMAGE=` in `.env` to the contents of `automation/previous-image`, then recreate web (`docker-compose up -d --no-deps web`, or restart the Container Manager project).
-4. Check the site, then remove `automation/FAILED` once the cause is understood (see [automatic Synology updates](automatic-synology-updates.md#updater-failures)).
+```bash
+sudo /volume1/docker/flare-eln/automation/rollback_upgrade.sh
+```
+
+By default it uses the dump in `automation/latest-backup` and the image in `automation/previous-image`. It shows what it will do and asks you to type `ROLLBACK`, then:
+
+1. makes a safety backup bundle of the current state (skip with `--no-safety-backup`);
+2. stops web and loads the dump into a new database. If the dump is damaged or fails to load, it stops here and nothing is changed;
+3. swaps the new database in. The upgraded database is kept as `<db>_failed_upgrade_<time>`, and the script prints the command to drop it later;
+4. sets `FLARE_IMAGE` in `.env` back to the previous image (the old file is kept as `.env.pre_rollback_<time>`), starts web and runs `manage.py check`;
+5. writes `automation/FAILED`, so automatic updates pause until you remove it (see [automatic Synology updates](automatic-synology-updates.md#updater-failures)). Remove it once a fixed release is published.
+
+Options: `--dump <file>` and `--image <ref>` pick another dump or image; `--database-only` restores only the database and leaves the image alone; `--yes` skips the prompt.
+
+Any data entered since the upgrade is lost from the live database; it stays in the kept `_failed_upgrade_` database and the safety backup.
 
 Media is not changed by upgrades, so it needs no rollback. Never start an older image against a database that newer migrations have already changed; restore the matching dump first, as above.
 
