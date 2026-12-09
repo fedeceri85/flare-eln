@@ -2122,15 +2122,16 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 
 
 /* Animal summary popup: the summary page framed in a dialog over the current page. */
-.summary-popup { box-sizing: border-box; display: none; flex-direction: column; width: min(1480px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 20px 70px #17395c33; }
+/* The page is zoomed to 90% (:root). Safari lays out a frame inside a zoomed element at full size and then
+   shrinks it, leaving a gap at the right and bottom, so the popup undoes the zoom (1 / 0.9) and the framed page
+   applies its own 90%. Sizes here are in unzoomed pixels. */
+.summary-popup { zoom: 111.112%; box-sizing: border-box; display: none; flex-direction: column; width: min(1332px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 20px 70px #17395c33; }
 .summary-popup[open] { display: flex; }
-.summary-popup.summary-popup-form { width: min(980px, calc(100vw - 48px)); }
-.summary-popup.summary-popup-form.summary-popup-wide { width: min(1480px, calc(100vw - 48px)); }
+.summary-popup.summary-popup-form { width: min(882px, calc(100vw - 48px)); }
+.summary-popup.summary-popup-form.summary-popup-wide { width: min(1332px, calc(100vw - 48px)); }
 .summary-popup::backdrop { background: #13293d88; }
-.summary-popup-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.summary-popup-bar { zoom: 90%; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .summary-popup-frame { flex: 1; width: 100%; border: 0; background: var(--canvas); }
-/* The popup frame already sits in the zoomed page; zooming its page again shrinks it to 81%. */
-:root.embedded-root { zoom: normal; }
 .embedded-page { --header-height: 0px; }
 .embedded-page .container { max-width: none; padding: 14px 24px 32px; }
 
