@@ -12,11 +12,13 @@ SECTIONS = (
     ("projects", "Projects", "projects_page"),
     ("services", "Services", "services_page"),
     ("reports", "Reports", "reports_page"),
+    ("attention", "Needs attention", "lab_checks"),
     ("genetics", "Lines & Crossings", "lines_crossings_page"),
     ("settings", "Settings", "settings_page"),
 )
 PAGE_TITLES = {
     "home": "Home", "login": "Log in", "mice_page": "Animals", "archived_mice": "Archived animals",
+    "lab_checks": "Needs attention",
     "procedure_page": "Procedures", "projects_page": "Projects",
     "experiments_page": "Experiments", "recordings_page": "Recordings",
     "services_page": "Services", "reports_page": "Reports",
@@ -144,6 +146,8 @@ def build_navigation(context):
         section = "genetics"
     elif name == "reports_page":
         section = "reports"
+    elif name == "lab_checks":
+        section = "attention"
     elif name == "services_page" or (project and project.is_service):
         section = "services"
     elif project or name in {"projects_page", "add_project"}:
@@ -235,7 +239,7 @@ def build_navigation(context):
         if name == "reports_page" and context.get("selected_report") == "home_office_return":
             title = "Home Office Return"
             crumb(title)
-        elif not (name in {"mice_page", "archived_mice", "projects_page", "services_page", "lines_crossings_page", "reports_page", "experiments_page", "recordings_page"} or action == "procedure_page"):
+        elif not (name in {"mice_page", "archived_mice", "projects_page", "services_page", "lines_crossings_page", "reports_page", "lab_checks", "experiments_page", "recordings_page"} or action == "procedure_page"):
             crumb(title)
 
     # Keep a safe return chain's list state on matching ancestor links.

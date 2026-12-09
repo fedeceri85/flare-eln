@@ -15,8 +15,8 @@ established by the user or the records. Legacy code names such as `Mouse`,
 `mouse_id`, `search_mice` and the `/mice/` URL do not restrict records to mice.
 
 Sign in with your website account. The navigation has **Home**, **Animals**,
-**Procedures**, **Projects**, **Services**, **Reports**, **Lines & Crossings**
-and **Settings**. Your coloured name tag at the top right opens **User
+**Procedures**, **Projects**, **Services**, **Reports**, **Needs attention**,
+**Lines & Crossings** and **Settings**. Your coloured name tag at the top right opens **User
 settings**; the tag also shows your role (Read-only, Researcher, Lab Manager or
 Administrator) below your name; **Enter code** sits beside it. Only technical superusers see **Admin**. **Log out** ends your website session.
 Breadcrumbs and **Back to …** return to the surrounding page.
@@ -660,7 +660,8 @@ are included. Read the generated warning and review source records before
 using the result for a submission.
 
 The home page **Needs attention** card counts animals with lab book problems
-(it turns red while there are any) and opens [Needs attention](/needs-attention/).
+(it turns red while there are any) and opens [Needs attention](/needs-attention/),
+which is also in the top navigation.
 That page lists each check with its animals grouped by date of birth and
 crossing. As in the recordings table, **Summary** opens the whole group's
 summary, from which **Edit animals** fixes them, and the ▶ *N animals* toggle

@@ -88,6 +88,18 @@ class LabChecksTests(AuthenticatedTestCase):
         self.mouse("ONE-PROBLEM", 40, status="Deceased")
         self.assertEqual(count_problem_animals(TODAY), 2)
 
+    def test_needs_attention_is_in_the_top_navigation(self):
+        page = self.client.get(reverse("lab:lab_checks")).content.decode()
+        nav = page.split('class="primary-nav"')[1].split("</nav>")[0]
+        self.assertIn(f'<a href="{reverse("lab:lab_checks")}" class="active" aria-current="true">Needs attention</a>', nav)
+        self.assertLess(nav.index(">Reports<"), nav.index(">Needs attention<"))
+        crumbs = page.split('class="breadcrumbs"')[1].split("</nav>")[0]
+        self.assertIn('<span aria-current="page">Needs attention</span>', crumbs)
+        self.assertNotIn("Animals", crumbs)
+        self.assertNotIn("back-link", page)
+        home = self.client.get(reverse("lab:home")).content.decode()
+        self.assertIn(f'<a href="{reverse("lab:lab_checks")}">Needs attention</a>', home.split('class="primary-nav"')[1].split("</nav>")[0])
+
     def test_home_card_and_page(self):
         empty = self.client.get(reverse("lab:home"))
         self.assertContains(empty, "Needs attention")
