@@ -1802,13 +1802,13 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 }
 
 /* Spreadsheet imports use the compact procedure table and catalogue controls. */
-.spreadsheet-import { max-width: 1200px; margin-inline: auto; font-size: 13px; line-height: 1.4; }
+.spreadsheet-import { max-width: 1200px; margin-inline: auto; line-height: 1.4; }
 .spreadsheet-import[data-import-step="upload"] { max-width: 840px; }
-.spreadsheet-import h2 { margin: 0 0 10px; font-size: 15px; line-height: 1.35; font-weight: 650; }
-.spreadsheet-import h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+.spreadsheet-import h2 { margin: 0 0 10px; font-size: 16px; line-height: 1.35; font-weight: 650; }
+.spreadsheet-import h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
 .spreadsheet-import p { margin: 8px 0; }
 .spreadsheet-import .form-card { margin: 0 0 12px; padding: 14px 16px; border-radius: 8px; }
-.spreadsheet-import .button { min-height: 30px; padding: 5px 10px; border-radius: 6px; font-size: 12px; line-height: 1.25; }
+.spreadsheet-import .button { min-height: 30px; padding: 5px 10px; border-radius: 6px; line-height: 1.25; }
 .spreadsheet-import .form-grid { gap: 10px 16px; }
 .spreadsheet-import .form-field { position: relative; min-width: 0; margin: 0; gap: 4px; }
 .spreadsheet-import .form-field label { font-size: 12px; line-height: 1.3; }
@@ -1822,7 +1822,7 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .spreadsheet-import .import-crossing-results { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin-top: 4px; }
 .spreadsheet-import .import-crossing-results .button { justify-content: flex-start; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .spreadsheet-import .import-crossing-results [aria-selected="true"] { background: var(--blue); color: white; }
-.spreadsheet-import .import-crossing-status { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.spreadsheet-import .import-crossing-status { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .spreadsheet-import .import-crossing-status:empty { display: none; }
 .spreadsheet-import .form-field input[type="file"] { padding: 4px 6px; }
 .spreadsheet-import .form-field input[type="file"]::file-selector-button { padding: 3px 8px; font: inherit; }
@@ -1831,7 +1831,7 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .spreadsheet-import .import-help, .spreadsheet-import .form-field small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .spreadsheet-import .import-action-bar { align-items: center; padding: 6px 8px; margin-bottom: 10px; gap: 8px; }
 .spreadsheet-import .import-tabs { margin: 0; gap: 4px; }
-.spreadsheet-import .import-tabs .protocol-tab { padding: 5px 8px; font-size: 12px; line-height: 1.3; border-radius: 5px; }
+.spreadsheet-import .import-tabs .protocol-tab { padding: 5px 8px; font-size: 13px; line-height: 1.3; border-radius: 5px; }
 .spreadsheet-import .import-source-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .spreadsheet-import .import-source-meta strong { color: var(--ink); font-weight: 600; }
 .import-source-controls { display: grid; grid-template-columns: minmax(180px, 360px) minmax(90px, 120px) auto; gap: 10px 16px; align-items: end; }
@@ -1846,14 +1846,14 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .import-source-controls > .button { justify-self: start; }
 .spreadsheet-import .import-shared-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .spreadsheet-import .import-options { margin-top: 10px; }
-.spreadsheet-import summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--blue); }
+.spreadsheet-import summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--blue); }
 .spreadsheet-import summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 2px; }
 .spreadsheet-import .import-options > .form-field { margin-top: 8px; max-width: 560px; }
 .spreadsheet-import .import-selection-bar { margin: 0 0 8px; align-items: center; }
 .spreadsheet-import .import-selection-bar p { margin: 0; }
 .import-source-scroll { max-height: 60vh; }
 .spreadsheet-import .data-table.procedure-matrix { min-width: 640px; }
-.spreadsheet-import .data-table.procedure-matrix :is(th, td) { padding: 6px 8px; vertical-align: top; font-size: 12px; line-height: 1.35; }
+.spreadsheet-import .data-table.procedure-matrix :is(th, td) { padding: 6px 8px; vertical-align: top; line-height: 1.35; }
 .spreadsheet-import .data-table.procedure-matrix th[scope="row"] { background: #fbfcfe; font-weight: 600; letter-spacing: 0; }
 .spreadsheet-import .data-table.import-source-table { table-layout: auto; width: max-content; min-width: 100%; }
 .spreadsheet-import .data-table.import-source-table thead th { position: sticky; top: 0; z-index: 1; background: #f0f4f9; white-space: nowrap; }
@@ -1865,7 +1865,7 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .spreadsheet-import .import-panel-heading { padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .spreadsheet-import .import-panel-heading h2 { margin: 0; }
 .spreadsheet-import .import-panel-heading p { margin: 4px 0 0; }
-.spreadsheet-import summary.import-panel-heading { color: var(--ink); font-size: 13px; }
+.spreadsheet-import summary.import-panel-heading { color: var(--ink); font-size: 14px; }
 .spreadsheet-import .import-panel-empty, .spreadsheet-import .import-panel-note { margin: 10px 12px; }
 .spreadsheet-import .form-card > .import-panel-actions { padding: 10px 12px; margin: 0; border-top: 1px solid var(--border); }
 .import-mapping-table th:first-child { width: 22%; }
@@ -1888,7 +1888,7 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .import-identity-controls[hidden] { display: none; }
 .import-identity-controls > .form-field { flex: 1 1 auto; min-width: 80px; }
 .import-identity-controls > .import-checkbox { flex: 0 0 auto; margin: 8px 0 0; white-space: nowrap; }
-.spreadsheet-import .import-cell-note { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.spreadsheet-import .import-cell-note { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; }
 .spreadsheet-import .import-inline-note { display: inline; }
 .import-checkbox { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; font-weight: 400; cursor: pointer; }
 .spreadsheet-import .import-animal-overrides > summary { padding: 7px 0; }
@@ -1932,8 +1932,8 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .spreadsheet-import .import-procedure-editor .bulk-title:first-child { margin-top: 0; }
 .spreadsheet-import .import-procedure-editor .bulk-help { font-size: 12px; margin-bottom: 10px; }
 .spreadsheet-import .import-procedure-editor .procedure-create-grid { gap: 10px; }
-.spreadsheet-import .import-procedure-editor .bulk-field :is(input, select) { min-height: 32px; padding: 6px 8px; font-size: 12px; }
-.spreadsheet-import .import-procedure-editor .data-table :is(th, td) { padding: 6px 8px; font-size: 12px; }
+.spreadsheet-import .import-procedure-editor .bulk-field :is(input, select) { min-height: 32px; padding: 6px 8px; }
+.spreadsheet-import .import-procedure-editor .data-table :is(th, td) { padding: 6px 8px; }
 @media (max-width: 900px) {
     .spreadsheet-import .import-action-bar { position: static; }
     .import-source-controls { grid-template-columns: minmax(0, 1fr) 120px; }
