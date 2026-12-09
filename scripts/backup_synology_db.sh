@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Database-only dump, kept for existing NAS tasks. For a complete backup
+# (database, media and configuration, with a manifest) use backup_flare.sh.
 set -euo pipefail
 
 COMPOSE_FILE="${COMPOSE_FILE:-compose.synology.yml}"

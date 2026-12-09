@@ -449,9 +449,11 @@ it behind. Disable the task, confirm no updater is running in DSM's process view
 (the PID is in `update.lock/pid`), then remove that PID file and empty directory.
 Never remove an active lock.
 
-Backups, downloaded images, and `update.log` accumulate. Include them in your
-normal storage-retention and off-NAS backup routine. This script does not
-silently delete backups or prune Docker images.
+Backups, downloaded images, and `update.log` accumulate. This script does not
+delete backups or prune Docker images. The nightly backup task in
+[backup and recovery](backup-and-recovery.md) keeps the newest five
+`pre_*.sql.gz` updater dumps and removes older ones; that guide also covers
+rolling back a failed upgrade.
 
 The updater requires at least 2048 MB free in Docker storage and the backup
 filesystem before deployment. Its backup subprocess has a file-size limit of

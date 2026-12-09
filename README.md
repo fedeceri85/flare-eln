@@ -149,7 +149,9 @@ Three Docker Compose targets are included:
 - [`compose.synology.yml`](compose.synology.yml) for Synology deployment with an image built from source on the NAS.
 - [`compose.synology.images.yml`](compose.synology.images.yml) for Synology deployment using prebuilt release images from GitHub Container Registry.
 
-[DOCKER-INSTRUCTIONS](DOCKER-INSTRUCTIONS) covers a first Synology deployment step by step, plus manual updates (`scripts/update_synology_web.sh`) and backups (`scripts/backup_synology_db.sh`). Restore scripts are also in [`scripts/`](scripts/).
+[DOCKER-INSTRUCTIONS](DOCKER-INSTRUCTIONS) covers a first Synology deployment step by step, plus manual updates (`scripts/update_synology_web.sh`).
+
+[Backup and recovery](docs/backup-and-recovery.md) covers nightly backups of the database, uploaded media and configuration, with a nightly restore check and retention (`scripts/scheduled_backup.sh`). It also covers restoring a backup, rebuilding on a new server and rolling back a failed upgrade. The scripts work on any Docker host, not only Synology.
 
 **Every deployment of a new version must run database migrations** (`python manage.py migrate`). The automatic updater below does this for you.
 
