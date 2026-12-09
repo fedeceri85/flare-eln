@@ -23,6 +23,8 @@ PAGE_TITLES = {
     "experiments_page": "Experiments", "recordings_page": "Recordings",
     "services_page": "Services", "reports_page": "Reports",
     "lines_crossings_page": "Lines & Crossings", "animal_summary": "Animal summary",
+    "catalogue_add_lines": "Add lines", "catalogue_create_crossing": "Create crossing",
+    "catalogue_edit_line": "Edit line", "catalogue_edit_crossing": "Edit crossing order",
     "add_project": "Add project", "edit_project": "Edit project",
     "add_experiment": "Add experiment", "edit_experiment": "Edit experiment",
     "add_recording": "Add recording", "edit_recording": "Edit recording",
@@ -142,7 +144,7 @@ def build_navigation(context):
         section = "settings"
     elif name in {"user_settings", "password_change", "password_change_done"}:
         section = "account"
-    elif name == "lines_crossings_page":
+    elif name in {"lines_crossings_page", "catalogue_add_lines", "catalogue_create_crossing", "catalogue_edit_line", "catalogue_edit_crossing"}:
         section = "genetics"
     elif name == "reports_page":
         section = "reports"

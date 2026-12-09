@@ -106,8 +106,8 @@ class LinesCrossingsPageTests(AuthenticatedTestCase):
                 response = self.client.get(self.url, {"tab": tab, "q": "Readable"})
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, name)
-                self.assertNotContains(response, 'id="add-lines"')
-                self.assertNotContains(response, 'id="create-crossing"')
+                self.assertNotContains(response, reverse("lab:catalogue_add_lines"))
+                self.assertNotContains(response, reverse("lab:catalogue_create_crossing"))
                 self.assertNotContains(response, 'catalogue-row-action')
 
     def test_normal_user_cannot_mutate_catalogue(self):
@@ -120,8 +120,13 @@ class LinesCrossingsPageTests(AuthenticatedTestCase):
         for params in ({"edit_line": lines[0].pk}, {"edit_crossing": crossing.pk}, {"panel": "add-lines"}):
             response = self.client.get(self.url, params)
             self.assertEqual(response.status_code, 200)
-            self.assertNotContains(response, 'id="catalogue-editor"')
-            self.assertNotContains(response, 'id="add-lines"')
+            self.assertNotContains(response, reverse("lab:catalogue_add_lines"))
+        for url in (
+            reverse("lab:catalogue_add_lines"), reverse("lab:catalogue_create_crossing"),
+            reverse("lab:catalogue_edit_line", args=[lines[0].pk]),
+            reverse("lab:catalogue_edit_crossing", args=[crossing.pk]),
+        ):
+            self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_staff_can_access_lines_crossings_page(self):
         self.login_staff()
@@ -134,8 +139,8 @@ class LinesCrossingsPageTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Lines & Crossings")
         self.assertNotContains(response, "Add Species")
-        self.assertContains(response, "Add Lines")
-        self.assertContains(response, "Create Crossing")
+        self.assertContains(response, reverse("lab:catalogue_add_lines"))
+        self.assertContains(response, reverse("lab:catalogue_create_crossing"))
 
     def test_page_lists_species_created_in_admin(self):
         self.login_staff()

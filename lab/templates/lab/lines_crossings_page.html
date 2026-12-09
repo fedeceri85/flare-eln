@@ -3,22 +3,21 @@
 {% block page_title %}Lines & Crossings{% endblock %}
 {% block main_class %}container container-fluid{% endblock %}
 {% block page_subtitle %}<p>{% if can_manage_catalogue %}Manage{% else %}Browse{% endif %} species, lines and genetic crossings.</p>{% endblock %}
+{% block header_extra %}{% if can_manage_catalogue %}<div class="actions catalogue-actions"><a class="button button-primary" href="{{ add_lines_url }}" data-catalogue-form-link>Add lines</a><a class="button" href="{{ create_crossing_url }}" data-catalogue-form-link>Create crossing</a></div>{% endif %}{% endblock %}
 {% block content %}
 <div class="genetics-catalogue">
-    <form method="get" class="filter-form filter-form--compact catalogue-filter" aria-label="Filter lines and crossings" data-catalogue-filter>
-        <input type="hidden" name="letter" value="{{ active_letter }}"><input type="hidden" name="tab" value="{{ active_tab }}"><input type="hidden" name="per_page" value="{{ page_size }}">
-        <div class="filter-grid">
-            <div class="filter-field"><label for="species-filter">Species</label><select id="species-filter" name="species">{% for species in species_options %}<option value="{{ species.pk }}" {% if species.pk == selected_species.pk %}selected{% endif %}>{{ species.name }}</option>{% endfor %}</select></div>
-            <div class="filter-field"><label for="catalogue-name">Name</label><input id="catalogue-name" name="q" type="search" value="{{ line_query }}" placeholder="Enter part of a name"></div>
-        </div>
-    </form>
+    <div class="toolbar page-action-bar catalogue-bar" aria-label="Catalogue navigation and filters">
+        <nav class="protocol-underline-tabs" data-catalogue-tabs aria-label="Lines and crossings">{% for tab in tabs %}<a class="protocol-utab{% if tab.active %} active{% endif %}" href="{{ tab.url }}" {% if tab.active %}aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+        <form method="get" class="catalogue-filter" aria-label="Filter lines and crossings" data-catalogue-filter>
+            <input type="hidden" name="letter" value="{{ active_letter }}"><input type="hidden" name="tab" value="{{ active_tab }}"><input type="hidden" name="per_page" value="{{ page_size }}">
+            <div class="filter-grid">
+                <div class="filter-field"><label for="species-filter">Species</label><select id="species-filter" name="species">{% for species in species_options %}<option value="{{ species.pk }}" {% if species.pk == selected_species.pk %}selected{% endif %}>{{ species.name }}</option>{% endfor %}</select></div>
+                <div class="filter-field"><label for="catalogue-name">Name</label><input id="catalogue-name" name="q" type="search" value="{{ line_query }}" placeholder="Enter part of a name"></div>
+            </div>
+        </form>
+    </div>
     <p class="catalogue-filter-status" data-catalogue-filter-status role="status" aria-live="polite"></p>
     <div data-catalogue-results-region data-active-tab="{{ active_tab }}" data-page-size="{{ page_size }}" data-active-letter="{{ active_letter }}">
-    <div class="toolbar page-action-bar catalogue-bar" aria-label="Catalogue navigation and actions">
-        <nav class="protocol-tabs" aria-label="Lines and crossings">{% for tab in tabs %}<a class="protocol-tab{% if tab.active %} active{% endif %}" href="{{ tab.url }}" {% if tab.active %}aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
-        {% if can_manage_catalogue %}<div class="actions"><a class="button button-primary" href="{{ add_lines_url }}" data-catalogue-panel="add-lines">Add lines</a><a class="button" href="{{ create_crossing_url }}" data-catalogue-panel="create-crossing">Create crossing</a></div>{% endif %}
-    </div>
-    {% if line_form.errors or crossing_form.errors or editor_form.errors %}<p class="message message-error" role="alert">Please correct the errors in the open form below the table.</p>{% endif %}
     <nav class="catalogue-letter-index" aria-label="Filter by first character">{% for letter in letter_links %}<a href="{{ letter.url }}"{% if letter.active %} class="active" aria-current="true"{% endif %}>{{ letter.label }}</a>{% endfor %}</nav>
     <div class="table-summary"><p class="record-count">Showing {{ catalogue_page.start_index }}–{{ catalogue_page.end_index }} of {{ catalogue_page.paginator.count }} {% if active_tab == 'lines' %}line{% else %}crossing{% endif %}{{ catalogue_page.paginator.count|pluralize }}</p>{% include 'lab/components/page_size_select.html' %}</div>
     <div class="table-card" id="catalogue-results"><div class="table-scroll"><table class="data-table procedure-matrix catalogue-table">
@@ -34,25 +33,6 @@
     </table></div></div>
     {% include 'lab/components/pagination.html' %}
     </div>
-
-    {% if can_manage_catalogue %}
-    {% if editor %}<section class="form-card catalogue-panel" id="catalogue-editor"><h2>{% if edit_kind == 'line' %}Edit line: {{ editor.name }}{% else %}Edit order: {{ editor.display_name }}{% endif %}</h2>
-        <form method="post" {% if edit_kind == 'crossing' %}data-crossing-order{% endif %}>{% csrf_token %}
-            <input type="hidden" name="action" value="{% if edit_kind == 'line' %}rename_line{% else %}reorder_crossing{% endif %}"><input type="hidden" name="{% if edit_kind == 'line' %}line_id{% else %}crossing_id{% endif %}" value="{{ editor.pk }}">
-            {% include 'lab/components/form_fields.html' with form=editor_form %}
-            {% if edit_kind == 'crossing' %}<p>Only line order can change. Existing animals and genotype values are preserved.</p><ol data-order-list>{% for line in editor_lines %}<li data-line-id="{{ line.pk }}"><span>{{ line.name }}</span><button class="button" type="submit" name="move" value="{{ line.pk }}:up" aria-label="Move {{ line.name }} up" {% if forloop.first %}disabled{% endif %}>Move up</button><button class="button" type="submit" name="move" value="{{ line.pk }}:down" aria-label="Move {{ line.name }} down" {% if forloop.last %}disabled{% endif %}>Move down</button></li>{% endfor %}</ol>{% endif %}
-            <div class="actions"><button class="button button-primary" type="submit">{% if edit_kind == 'line' %}Save changes{% else %}Save order{% endif %}</button><a class="button" href="{{ cancel_edit_url }}">Cancel</a></div>
-        </form></section>{% endif %}
-
-    <details class="form-card catalogue-panel" id="add-lines" {% if line_form.errors or open_panel == 'add-lines' %}open{% endif %}><summary>Add Lines</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="add_lines">{% include 'lab/components/form_fields.html' with form=line_form %}<div class="actions"><button class="button button-primary" type="submit">Add lines</button></div></form></details>
-    <details class="form-card catalogue-panel" id="create-crossing" {% if crossing_form.errors or open_panel == 'create-crossing' %}open{% endif %}><summary>Create Crossing</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="create_crossing">
-        {% include 'lab/components/form_fields.html' with form=crossing_form %}
-        <div class="form-field"><label for="line-search">Line search</label><input id="line-search" type="text" autocomplete="off" data-line-lookup-input="true" data-lookup-url="{{ line_lookup_url }}" placeholder="Type to search lines"><div class="lookup-results" data-line-lookup-results="true"></div></div>
-        <div class="selected-list"><p class="selected-list-label">Selected lines</p><ul class="selected-list-items" data-selected-lines="true"></ul></div>
-        {{ initial_selected_lines|json_script:'catalogue-selected-lines' }}
-        <div class="actions"><button class="button button-primary" type="submit">Create crossing</button></div>
-    </form></details>
-    {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'lab/crossing_lines.js' %}"></script><script src="{% static 'lab/genetics_catalogue.js' %}?v=letter-index-1" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'lab/genetics_catalogue.js' %}?v=catalogue-popups-1" defer></script>{% endblock %}

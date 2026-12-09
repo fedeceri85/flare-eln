@@ -5,15 +5,6 @@ const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../static/lab/genetics_catalogue.js'), 'utf8');
 
-test('top creation button opens, scrolls and focuses the bottom panel', () => {
-    let handler, focused = false, scrolled = false, prevented = false;
-    const link = {dataset: {cataloguePanel: 'add-lines'}, addEventListener(event, fn) {handler = fn;}};
-    const panel = {open: false, scrollIntoView() {scrolled = true;}, querySelector() {return {focus() {focused = true;}};}};
-    vm.runInNewContext(source, {document: {querySelector() {return null;}, querySelectorAll(q) {return q === '[data-catalogue-panel]' ? [link] : [];}, getElementById() {return panel;}}});
-    handler({preventDefault() {prevented = true;}});
-    assert.ok(panel.open && focused && scrolled && prevented);
-});
-
 function orderFixture() {
     let handler;
     const input = {value: '1,2,3'};
@@ -105,7 +96,8 @@ function liveFixture() {
     const document = {querySelectorAll() {return [];}, querySelector(q) {
         if (q === '[data-catalogue-filter]') return form;
         if (q === '[data-catalogue-results-region]') return results;
-        return status;
+        if (q === '[data-catalogue-filter-status]') return status;
+        return null;
     }};
     vm.runInNewContext(source, {document, window, URL, DOMParser, AbortController,
         setTimeout(fn) {timers.set(++timerId, fn); return timerId;}, clearTimeout(id) {timers.delete(id);},

@@ -190,6 +190,30 @@ urlpatterns = [
         name="lines_crossings_page",
     ),
     path(
+        "lines-crossings/add-lines/",
+        protected(views.catalogue_form_page),
+        {"action": "add_lines"},
+        name="catalogue_add_lines",
+    ),
+    path(
+        "lines-crossings/create-crossing/",
+        protected(views.catalogue_form_page),
+        {"action": "create_crossing"},
+        name="catalogue_create_crossing",
+    ),
+    path(
+        "lines-crossings/lines/<int:pk>/edit/",
+        protected(views.catalogue_form_page),
+        {"action": "rename_line"},
+        name="catalogue_edit_line",
+    ),
+    path(
+        "lines-crossings/crossings/<int:pk>/edit/",
+        protected(views.catalogue_form_page),
+        {"action": "reorder_crossing"},
+        name="catalogue_edit_crossing",
+    ),
+    path(
         "lines-crossings/line-lookup/",
         protected(views.line_lookup),
         name="line_lookup",

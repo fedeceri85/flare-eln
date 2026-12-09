@@ -1562,9 +1562,6 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .genetics-catalogue .catalogue-filter .filter-grid { grid-template-columns: minmax(160px, 1fr) minmax(200px, 3fr); }
 .table-row-actions,
 .genetics-catalogue .catalogue-row-actions { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
-.genetics-catalogue .catalogue-panel { margin-top: 24px; scroll-margin-top: 100px; }
-.genetics-catalogue .catalogue-panel > summary { cursor: pointer; font-weight: 600; }
-.genetics-catalogue .catalogue-panel > form { margin-top: 16px; }
 .genetics-catalogue [data-order-list] li { padding: 8px 0; }
 .genetics-catalogue [data-order-list] li span { display: inline-block; min-width: 160px; margin-right: 12px; }
 .genetics-catalogue .catalogue-table { min-width: 640px; }
@@ -2059,6 +2056,15 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .catalogue-letter-index a:hover { background: var(--blue-soft); }
 .catalogue-letter-index a.active { background: var(--blue-soft); font-weight: 750; box-shadow: inset 0 -2px var(--blue); }
 .catalogue-letter-index a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.genetics-catalogue .catalogue-bar { flex-wrap: wrap; }
+.genetics-catalogue .catalogue-bar .catalogue-filter { width: auto; margin: 0; }
+.genetics-catalogue .catalogue-bar .filter-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.genetics-catalogue .catalogue-bar .filter-field { display: flex; align-items: center; gap: 6px; margin: 0; }
+.genetics-catalogue .catalogue-bar .filter-field label { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.genetics-catalogue .catalogue-bar .filter-field select, .genetics-catalogue .catalogue-bar .filter-field input { min-height: 30px; padding: 4px 8px; font-size: 13px; }
+.genetics-catalogue .catalogue-bar #catalogue-name { width: 220px; }
+.catalogue-actions { display: flex; gap: 8px; }
+.genetics-catalogue .catalogue-form { max-width: 720px; }
 .genetics-catalogue .catalogue-letter-heading th { background: var(--blue-soft); color: var(--blue); padding: 8px 12px; font-weight: 750; }
 
 /* Word share codes remain readable when spoken, copied, or written in a notebook. */
@@ -2119,9 +2125,12 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .summary-popup { box-sizing: border-box; display: none; flex-direction: column; width: min(1480px, calc(100vw - 48px)); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--canvas); color: var(--ink); box-shadow: 0 20px 70px #17395c33; }
 .summary-popup[open] { display: flex; }
 .summary-popup.summary-popup-form { width: min(980px, calc(100vw - 48px)); }
+.summary-popup.summary-popup-form.summary-popup-wide { width: min(1480px, calc(100vw - 48px)); }
 .summary-popup::backdrop { background: #13293d88; }
 .summary-popup-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .summary-popup-frame { flex: 1; width: 100%; border: 0; background: var(--canvas); }
+/* The popup frame already sits in the zoomed page; zooming its page again shrinks it to 81%. */
+:root.embedded-root { zoom: normal; }
 .embedded-page { --header-height: 0px; }
 .embedded-page .container { max-width: none; padding: 14px 24px 32px; }
 

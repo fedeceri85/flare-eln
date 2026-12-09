@@ -30,7 +30,7 @@ class AddCrossingLinkTests(TestCase):
             return
         self.assertEqual(len(nodes), 1)
         node = nodes[0]
-        expected = reverse("lab:lines_crossings_page") + "?tab=crossings&panel=create-crossing#create-crossing"
+        expected = reverse("lab:catalogue_create_crossing")
         self.assertEqual(node.attrs["href"], expected)
         self.assertEqual(node.attrs["target"], "_blank")
         self.assertEqual(node.attrs["rel"], "noopener")

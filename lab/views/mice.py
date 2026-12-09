@@ -76,6 +76,7 @@ from .common import (
     edit_selected_mice_all_url,
     edit_selected_mice_url,
     order_mice_page_queryset,
+    popup_aware_redirect,
     procedure_protocol_url,
     refuse_mice_outside_licences,
     protocol_by_number_or_404,
@@ -1123,6 +1124,7 @@ def add_mouse(request, protocol_number=None, licence_reference=None):
     ))
 
 
+@xframe_options_sameorigin
 def add_litter(request, protocol_number=None, licence_reference=None):
     selected_protocol = (
         protocol_by_number_or_404(
@@ -1231,11 +1233,19 @@ def add_litter(request, protocol_number=None, licence_reference=None):
                         destination = return_url
                     else:
                         destination = procedure_protocol_url(litter_protocol)
-                    return redirect(url_with_query_params(
+                    summary_url = url_with_query_params(
                         reverse("lab:view_selected_mice_all"),
                         selected_mouse=[mouse.pk for mouse in mice],
                         return_url=destination,
-                    ))
+                    )
+                    if request.GET.get("embed") == "1" and not return_with_mouse:
+                        # Opened in the popup: refresh the page underneath and
+                        # reopen the popup on the new animals' summary.
+                        return popup_aware_redirect(
+                            request,
+                            url_with_query_params(destination, **{SUMMARY_POPUP_PARAM: summary_url}),
+                        )
+                    return redirect(summary_url)
     else:
         form = None
         draft_id = request.GET.get("ai_draft")

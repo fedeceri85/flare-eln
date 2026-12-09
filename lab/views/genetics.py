@@ -1,6 +1,6 @@
 'Genetics views and helpers.'
 
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 import string
 import unicodedata
 
@@ -15,6 +15,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import JsonResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from ..access import can_manage_lines_crossings
 from ..forms import (
@@ -36,11 +37,22 @@ from ..models import (
 from ..forms.genetics import LineRenameForm, CrossingOrderForm
 from ..genetics_catalogue import rename_line, reorder_crossing
 from ..ui import build_pagination
+from .common import popup_aware_redirect, safe_return_url, url_with_query_params
+
+
+# Catalogue forms open on their own pages (in the popup from the list):
+# action → (URL name, page title, submit label).
+CATALOGUE_FORMS = {
+    "add_lines": ("catalogue_add_lines", "Add lines", "Add lines"),
+    "create_crossing": ("catalogue_create_crossing", "Create crossing", "Create crossing"),
+    "rename_line": ("catalogue_edit_line", "Edit line", "Save changes"),
+    "reorder_crossing": ("catalogue_edit_crossing", "Edit crossing order", "Save order"),
+}
 
 
 def lines_crossings_url(species=None, request=None, tab=None):
     params = request.GET.copy() if request else {}
-    for key in ("edit_line", "edit_crossing", "panel"):
+    for key in ("edit_line", "edit_crossing", "panel", "return_url", "embed"):
         params.pop(key, None)
     if species is not None:
         params["species"] = species.pk
@@ -215,23 +227,78 @@ def catalogue_letter(name):
     return "other"
 
 
-def lines_crossings_page(request):
+def link_query(params, page_number):
+    query = params.copy()
+    if page_number > 1:
+        query["page"] = page_number
+    return "?" + query.urlencode()
+
+
+def catalogue_form_url(action, list_url, species=None, pk=None):
+    """The page of one catalogue form, returning to ``list_url`` afterwards."""
+    name = CATALOGUE_FORMS[action][0]
+    url = reverse(f"lab:{name}", args=[pk] if pk is not None else [])
+    return url_with_query_params(url, species=species.pk if species and pk is None else None, return_url=list_url)
+
+
+def legacy_catalogue_form_url(request):
+    """Old links opened the forms as panels on the list page."""
+    list_url = lines_crossings_url(request=request)
+    panel = request.GET.get("panel")
+    if request.GET.get("edit_line"):
+        return catalogue_form_url("rename_line", list_url, pk=catalogue_record(MouseLine, request.GET["edit_line"]).pk)
+    if request.GET.get("edit_crossing"):
+        return catalogue_form_url("reorder_crossing", list_url, pk=catalogue_record(Crossing, request.GET["edit_crossing"]).pk)
+    if panel in {"add-lines", "create-crossing"}:
+        action = "add_lines" if panel == "add-lines" else "create_crossing"
+        return catalogue_form_url(action, list_url, selected_species_from_request(request))
+    return None
+
+
+@xframe_options_sameorigin
+def catalogue_form_page(request, action, pk=None):
+    if not can_manage_lines_crossings(request.user):
+        raise PermissionDenied
+    return lines_crossings_page(request, form_action=action, form_pk=pk)
+
+
+def lines_crossings_page(request, form_action=None, form_pk=None):
     can_manage_catalogue = can_manage_lines_crossings(request.user)
     if not can_manage_catalogue and request.method != "GET":
         raise PermissionDenied
+    if form_action is None and can_manage_catalogue and request.method == "GET":
+        legacy_url = legacy_catalogue_form_url(request)
+        if legacy_url:
+            return redirect(legacy_url)
     species = selected_species_from_request(request)
     tab = request.GET.get("tab", "lines")
     tab = tab if tab in {"lines", "crossings"} else "lines"
-    action = request.POST.get("action") if request.method == "POST" else None
+    if form_action:
+        action = form_action if request.method == "POST" else None
+    else:
+        action = request.POST.get("action") if request.method == "POST" else None
     editor = None
     editor_form = None
     edit_kind = None
-    if action in {"rename_line", "delete_line"} or (can_manage_catalogue and request.method == "GET" and request.GET.get("edit_line")):
-        editor = catalogue_record(MouseLine, request.POST.get("line_id") if action else request.GET["edit_line"])
+    if form_action == "rename_line" or action in {"rename_line", "delete_line"}:
+        editor = catalogue_record(MouseLine, form_pk if form_action else request.POST.get("line_id"))
         species, tab, edit_kind = editor.species, "lines", "line"
-    elif action in {"reorder_crossing", "delete_crossing"} or (can_manage_catalogue and request.method == "GET" and request.GET.get("edit_crossing")):
-        editor = catalogue_record(Crossing, request.POST.get("crossing_id") if action else request.GET["edit_crossing"])
+    elif form_action == "reorder_crossing" or action in {"reorder_crossing", "delete_crossing"}:
+        editor = catalogue_record(Crossing, form_pk if form_action else request.POST.get("crossing_id"))
         species, tab, edit_kind = editor.species, "crossings", "crossing"
+    elif form_action:
+        tab = "lines" if form_action == "add_lines" else "crossings"
+
+    def saved(species, tab):
+        if form_action:
+            # Back to the list the form was opened from, on the tab that changed.
+            return_url = safe_return_url(request, reverse("lab:lines_crossings_page"))
+            changed = {"species": species.pk, "tab": tab}
+            query = dict(parse_qsl(urlsplit(return_url).query))
+            if query.get("tab", "lines") != tab or query.get("species") not in {None, str(species.pk)}:
+                changed.update(page=None, letter=None)
+            return popup_aware_redirect(request, url_with_query_params(return_url, **changed))
+        return redirect(lines_crossings_url(species, request, tab))
     line_form = BulkMouseLineCreateForm(initial={"species": species})
     crossing_form = CrossingCreateForm(initial={"species": species}, auto_id="crossing_%s")
     editor_lines = editor.ordered_lines() if edit_kind == "crossing" else []
@@ -259,7 +326,7 @@ def lines_crossings_page(request):
                         else:
                             crossing, created = form.save()
                             (messages.success if created else messages.info)(request, f"{'Created crossing' if created else 'Crossing already exists:'} {crossing.display_name}.")
-                        return redirect(lines_crossings_url(species, request, "lines" if action == "add_lines" else "crossings"))
+                        return saved(species, "lines" if action == "add_lines" else "crossings")
                 if action == "add_lines":
                     line_form, tab = form, "lines"
                 else:
@@ -299,11 +366,21 @@ def lines_crossings_page(request):
                                 reorder_crossing(editor, ids)
                         if not request.POST.get("move"):
                             messages.success(request, "Line renamed." if edit_kind == "line" else "Crossing order updated.")
-                            return redirect(lines_crossings_url(species, request, tab))
+                            return saved(species, tab)
                     except ValidationError as exc:
                         editor_form.add_error(None, exc)
                     except IntegrityError:
                         editor_form.add_error(None, "The catalogue changed or this name is already in use. Reload and try again.")
+    form_kind = form_action or (action if action in CATALOGUE_FORMS else None)
+    if form_kind:
+        return render_catalogue_form(
+            request, form_kind, species=species, editor=editor, editor_form=editor_form,
+            editor_lines=editor_lines, line_form=line_form, crossing_form=crossing_form,
+            cancel_url=(
+                safe_return_url(request, lines_crossings_url(species, tab=tab)) if form_action
+                else lines_crossings_url(species, request, tab)
+            ),
+        )
     query = request.GET.get("q", "").strip()
     lines = MouseLine.objects.filter(species=species, name__icontains=query).order_by(Lower("name"), "pk")
     crossings = Crossing.objects.filter(species=species, display_name__icontains=query).prefetch_related(
@@ -338,6 +415,9 @@ def lines_crossings_page(request):
         params.pop(key, None)
     for key, value in {"species": species.pk, "q": query, "tab": tab, "per_page": size, "letter": letter}.items():
         params[key] = value
+    # The page as shown, so forms return to the same tab, filters and page.
+    list_url = reverse("lab:lines_crossings_page") + link_query(params, page.number)
+
     def link(**values):
         result = params.copy()
         for key, value in values.items():
@@ -347,10 +427,29 @@ def lines_crossings_page(request):
         item.catalogue_letter = catalogue_letter(getattr(item, name_field))
         item.catalogue_letter_label = "Other" if item.catalogue_letter == "other" else item.catalogue_letter
         if tab == "lines":
-            item.edit_url = link(edit_line=item.pk) + "#catalogue-editor"
+            item.edit_url = catalogue_form_url("rename_line", list_url, pk=item.pk)
         else:
             item.catalogue_lines = [membership.line for membership in item.crossing_lines.all()]
-            item.edit_url = link(edit_crossing=item.pk) + "#catalogue-editor"
+            item.edit_url = catalogue_form_url("reorder_crossing", list_url, pk=item.pk)
+    hidden = [{"name": key, "value": value} for key, value in params.items() if key != "per_page"]
+    return render(request, "lab/lines_crossings_page.html", {
+        "can_manage_catalogue": can_manage_catalogue,
+        "selected_species": species, "species_options": Species.objects.order_by(Lower("name"), "pk"),
+        "line_query": query,
+        "active_tab": tab, "catalogue_page": page, "page_size": size,
+        "active_letter": letter,
+        "letter_links": [{"label": "All" if key == "all" else "Other" if key == "other" else key,
+                          "active": key == letter, "url": link(letter=key)} for key in ["all", *letters]],
+        "tabs": [{"label": label, "active": key == tab, "url": link(tab=key)} for key, label in (("lines", "Lines"), ("crossings", "Crossings"))],
+        "page_size_control": {"name": "per_page", "label": "Rows", "hidden_fields": hidden, "options": [{"value": n, "label": n, "selected": n == size} for n in (25, 50, 75, 100)]},
+        "pagination": build_pagination(page, params),
+        "add_lines_url": catalogue_form_url("add_lines", list_url, species),
+        "create_crossing_url": catalogue_form_url("create_crossing", list_url, species),
+    })
+
+
+def render_catalogue_form(request, action, *, species, editor, editor_form, editor_lines,
+                          line_form, crossing_form, cancel_url):
     # Populate labels from the submitted IDs, never clear valid selections after
     # a server-side error. Invalid/missing IDs stay visible as validation errors.
     selected_ids = []
@@ -362,22 +461,17 @@ def lines_crossings_page(request):
                 pass
     selected_by_id = MouseLine.objects.in_bulk(selected_ids)
     initial_lines = [{"id": pk, "name": selected_by_id[pk].name} for pk in dict.fromkeys(selected_ids) if pk in selected_by_id]
-    hidden = [{"name": key, "value": value} for key, value in params.items() if key != "per_page"]
-    return render(request, "lab/lines_crossings_page.html", {
-        "can_manage_catalogue": can_manage_catalogue,
-        "selected_species": species, "species_options": Species.objects.order_by(Lower("name"), "pk"),
-        "line_form": line_form, "crossing_form": crossing_form, "line_query": query,
-        "active_tab": tab, "catalogue_page": page, "page_size": size,
-        "active_letter": letter,
-        "letter_links": [{"label": "All" if key == "all" else "Other" if key == "other" else key,
-                          "active": key == letter, "url": link(letter=key)} for key in ["all", *letters]],
-        "tabs": [{"label": label, "active": key == tab, "url": link(tab=key)} for key, label in (("lines", "Lines"), ("crossings", "Crossings"))],
-        "page_size_control": {"name": "per_page", "label": "Rows", "hidden_fields": hidden, "options": [{"value": n, "label": n, "selected": n == size} for n in (25, 50, 75, 100)]},
-        "pagination": build_pagination(page, params), "line_lookup_url": reverse("lab:line_lookup"),
-        "add_lines_url": link(panel="add-lines") + "#add-lines", "create_crossing_url": link(panel="create-crossing") + "#create-crossing",
-        "open_panel": request.GET.get("panel"), "editor": editor, "edit_kind": edit_kind,
-        "editor_form": editor_form, "editor_lines": editor_lines, "initial_selected_lines": initial_lines,
-        "cancel_edit_url": "?" + params.urlencode(),
+    _, title, submit_label = CATALOGUE_FORMS[action]
+    if editor is not None:
+        title = f"{title}: {editor.name if action == 'rename_line' else editor.display_name}"
+    form = {"add_lines": line_form, "create_crossing": crossing_form}.get(action, editor_form)
+    return render(request, "lab/catalogue_form.html", {
+        "form_action": action, "form_title": title, "submit_label": submit_label,
+        "form": form, "editor": editor, "editor_lines": editor_lines,
+        "line_form": line_form, "crossing_form": crossing_form, "editor_form": editor_form,
+        "edit_kind": {"rename_line": "line", "reorder_crossing": "crossing"}.get(action),
+        "selected_species": species, "cancel_url": cancel_url,
+        "line_lookup_url": reverse("lab:line_lookup"), "initial_selected_lines": initial_lines,
     })
 
 

@@ -79,3 +79,25 @@ test('project and experiment Edit links open as form popups', () => {
     assert.equal(formPopupLabel('/projects/add/'), null);
     assert.ok(popupLink(link('/projects/4/edit/?return_url=%2Fprojects%2F'), origin, {includeEdits: true}));
 });
+
+test('Add animals opens as a form popup, except when adding to a recording', () => {
+    const {formPopupLabel, summaryLink: popupLink} = require('../../static/lab/animal_summary_popup.js');
+    assert.equal(formPopupLabel('/procedures/licence/PP1/protocol/3/add-litter/'), 'Add animals');
+    assert.equal(formPopupLabel('/procedures/licence/PP/1/protocol/3/add-litter/'), 'Add animals');
+    assert.equal(formPopupLabel('/procedures/protocol/3/add-litter/'), 'Add animals');
+    assert.equal(formPopupLabel('/mice/add-litter/'), 'Add animals');
+    assert.equal(formPopupLabel('/mice/add-mouse/'), null);
+    assert.ok(popupLink(link('/mice/add-litter/?return_url=%2Fmice%2F'), origin, {includeEdits: true}));
+    assert.equal(popupLink(link('/mice/add-litter/?return_url=%2Fmice%2F'), origin), null);
+    assert.equal(popupLink(link('/mice/add-litter/?return_url=%2Fx%2F&return_with_mouse=1'), origin, {includeEdits: true}), null);
+});
+
+test('Lines & Crossings forms open as form popups', () => {
+    const {formPopupLabel, summaryLink: popupLink} = require('../../static/lab/animal_summary_popup.js');
+    assert.equal(formPopupLabel('/lines-crossings/add-lines/'), 'Add lines');
+    assert.equal(formPopupLabel('/lines-crossings/create-crossing/'), 'Create crossing');
+    assert.equal(formPopupLabel('/lines-crossings/lines/4/edit/'), 'Edit line');
+    assert.equal(formPopupLabel('/lines-crossings/crossings/4/edit/'), 'Edit crossing order');
+    assert.equal(formPopupLabel('/lines-crossings/'), null);
+    assert.ok(popupLink(link('/lines-crossings/lines/4/edit/?return_url=%2Flines-crossings%2F'), origin, {includeEdits: true}));
+});

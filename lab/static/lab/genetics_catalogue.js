@@ -1,17 +1,3 @@
-function bindCataloguePanels(scope) {
-    scope.querySelectorAll('[data-catalogue-panel]').forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            const panel = document.getElementById(link.dataset.cataloguePanel);
-            if (!panel) return;
-            event.preventDefault();
-            panel.open = true;
-            panel.scrollIntoView({behavior: 'smooth', block: 'start'});
-            const input = panel.querySelector('input:not([type="hidden"]), select, textarea');
-            if (input) input.focus({preventScroll: true});
-        });
-    });
-}
-bindCataloguePanels(document);
 document.querySelectorAll('[data-crossing-order]').forEach(function (form) {
     const list = form.querySelector('[data-order-list]');
     const input = form.querySelector('[name="selected_lines"]');
@@ -42,7 +28,18 @@ document.querySelectorAll('[data-crossing-order]').forEach(function (form) {
     const form = document.querySelector('[data-catalogue-filter]');
     const results = document.querySelector('[data-catalogue-results-region]');
     const status = document.querySelector('[data-catalogue-filter-status]');
+    const tabs = document.querySelector('[data-catalogue-tabs]');
     if (!form || !results) return;
+
+    // Add lines / Create crossing return to the list as currently shown.
+    function syncFormLinks(listUrl) {
+        document.querySelectorAll('[data-catalogue-form-link]').forEach(function (link) {
+            const url = new URL(link.href, window.location.href);
+            url.searchParams.set('species', form.elements.namedItem('species').value);
+            url.searchParams.set('return_url', listUrl);
+            link.href = url.pathname + url.search;
+        });
+    }
     let timer;
     let controller;
     let version = 0;
@@ -68,13 +65,15 @@ document.querySelectorAll('[data-crossing-order]').forEach(function (form) {
             const updated = page.querySelector('[data-catalogue-results-region]');
             if (!updated) throw new Error('Missing results');
             results.innerHTML = updated.innerHTML;
+            const updatedTabs = page.querySelector('[data-catalogue-tabs]');
+            if (tabs && updatedTabs) tabs.innerHTML = updatedTabs.innerHTML;
             form.elements.namedItem('tab').value = updated.dataset.activeTab;
             form.elements.namedItem('letter').value = updated.dataset.activeLetter;
             form.elements.namedItem('per_page').value = updated.dataset.pageSize;
-            bindCataloguePanels(results);
             // The shared rows selector uses a normal submit outside this page.
             results.querySelectorAll('.page-size-form select').forEach(select => select.removeAttribute('onchange'));
             window.history.replaceState(null, '', url.pathname + url.search);
+            syncFormLinks(url.pathname + url.search);
             if (status) status.textContent = '';
         } catch (error) {
             if (current === version && error.name !== 'AbortError' && status) {
@@ -120,8 +119,8 @@ document.querySelectorAll('[data-crossing-order]').forEach(function (form) {
         form.elements.namedItem('per_page').value = event.target.value;
         schedule(filterUrl(), 0);
     });
-    results.addEventListener('click', function (event) {
-        const link = event.target.closest('.protocol-tabs a, .pagination a, .catalogue-letter-index a');
+    function navigate(event) {
+        const link = event.target.closest('[data-catalogue-tabs] a, .pagination a, .catalogue-letter-index a');
         if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
         const url = new URL(link.href, window.location.href);
         if (url.origin !== window.location.origin) return;
@@ -130,5 +129,7 @@ document.querySelectorAll('[data-crossing-order]').forEach(function (form) {
         form.elements.namedItem('letter').value = url.searchParams.get('letter') || 'all';
         ['species', 'q', 'per_page'].forEach(name => url.searchParams.set(name, form.elements.namedItem(name).value));
         schedule(url, 0);
-    });
+    }
+    results.addEventListener('click', navigate);
+    if (tabs) tabs.addEventListener('click', navigate);
 })();

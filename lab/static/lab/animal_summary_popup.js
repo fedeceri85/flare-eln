@@ -1,6 +1,6 @@
 /*
- * Opens animal summaries and the Edit project, experiment and recording forms
- * in a dialog over the current page instead of navigating away. The page is framed with ?embed=1,
+ * Opens animal summaries, the Edit project, experiment and recording forms,
+ * Add animals and the Lines & Crossings forms in a dialog over the current page instead of navigating away. The page is framed with ?embed=1,
  * which hides the app chrome; summaries send every other link to the top
  * window, while the edit form posts inside the frame and, once saved, hands
  * the destination back to the page underneath. Modified clicks (new tab, new
@@ -24,7 +24,14 @@
         [/^\/projects\/\d+\/edit\/$/, 'Edit project'],
         [/^\/projects\/\d+\/experiments\/\d+\/edit\/$/, 'Edit experiment'],
         [/^\/projects\/\d+\/experiments\/\d+\/recordings\/\d+\/edit\/$/, 'Edit recording'],
+        [/^\/(?:procedures\/(?:licence\/.+\/)?protocol\/\d+|mice)\/add-litter\/$/, 'Add animals'],
+        [/^\/lines-crossings\/add-lines\/$/, 'Add lines'],
+        [/^\/lines-crossings\/create-crossing\/$/, 'Create crossing'],
+        [/^\/lines-crossings\/lines\/\d+\/edit\/$/, 'Edit line'],
+        [/^\/lines-crossings\/crossings\/\d+\/edit\/$/, 'Edit crossing order'],
     ];
+    // Forms wide enough to need the full popup width.
+    const WIDE_FORMS = new Set(['Add animals']);
 
     function formPopupLabel(pathname) {
         const match = FORM_POPUPS.find(([pattern]) => pattern.test(pathname));
@@ -42,6 +49,8 @@
         const url = new URL(link.getAttribute('href'), origin + '/');
         if (url.origin !== origin) return null;
         if (!isSummaryPath(url.pathname) && !(includeEdits && formPopupLabel(url.pathname))) return null;
+        // Adding animals for a recording continues on full pages back to the recording.
+        if (formPopupLabel(url.pathname) === 'Add animals' && url.searchParams.has('return_with_mouse')) return null;
         // The View selected button only becomes a summary link once rows are ticked.
         if (url.pathname.endsWith('/view-selected/') && !url.searchParams.has('selected_mouse')) return null;
         return url;
@@ -119,6 +128,7 @@
             const formLabel = formPopupLabel(url.pathname);
             const label = formLabel || 'Animal summary';
             dialog.classList.toggle('summary-popup-form', Boolean(formLabel));
+            dialog.classList.toggle('summary-popup-wide', WIDE_FORMS.has(formLabel));
             dialog.setAttribute('aria-label', label);
             frame.title = label;
             closeButton.setAttribute('aria-label', 'Close ' + label.toLowerCase());
@@ -189,14 +199,15 @@
     function initEmbeddedPage(doc, win) {
         const parentDialog = win.parent !== win && win.frameElement && win.frameElement.closest('dialog');
         const closePopup = () => parentDialog.requestPopupClose ? parentDialog.requestPopupClose() : parentDialog.close();
-        // Cancel (or any link back to the page underneath) just closes the popup.
+        // Cancel (marked data-popup-cancel, or any link back to the page underneath) just closes the popup.
         doc.addEventListener('click', event => {
             if (!parentDialog || !isPlainClick(event)) return;
             const link = event.target.closest && event.target.closest('a[href]');
             if (!link) return;
             const url = new URL(link.getAttribute('href'), win.location.href);
             const parent = new URL(win.parent.location.href);
-            if (url.origin === parent.origin && url.pathname === parent.pathname && url.search === parent.search) {
+            const backToParent = url.origin === parent.origin && url.pathname === parent.pathname && url.search === parent.search;
+            if (link.hasAttribute('data-popup-cancel') || backToParent) {
                 event.preventDefault();
                 closePopup();
             }

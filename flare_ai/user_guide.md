@@ -144,7 +144,12 @@ lab/templates/lab/components/mouse_ids_editor.html.
 
 1. Open [Animals](/mice/) → **Add animals**, with no rows selected. Alternatively,
    open **Procedures**, choose the licence and protocol, then **Add animals**;
-   that route preselects the protocol.
+   that route preselects the protocol. The form opens in a popup over the
+   table; **Open full page** shows it as a normal page, and Ctrl/Cmd-click opens
+   it in a new tab. **Cancel**, **Close** or Esc close it, asking first if you
+   have unsaved changes; clicking outside does not. After saving, the table
+   refreshes and the popup shows the new animals' summary. Adding animals from
+   a recording's animal selector still uses full pages.
 2. In **Animal IDs**, enter **Prefix** and **Numbers**. Prefix `LAB-` and Numbers
    `1,3,5-7` creates five animals: LAB-1, LAB-3, LAB-5, LAB-6, LAB-7. For one
    arbitrary ID, put the full ID in Prefix and leave Numbers blank. Ranges must
@@ -262,17 +267,25 @@ On existing animals **Leave unchanged** preserves separate values. Mark
 individual crossing overrides take precedence. Changing crossing can remove
 genotype calls for lines outside the new crossing.
 
-Browse [Lines & Crossings](/lines-crossings/) with **Species**, **Name**, the
-**Lines**/**Crossings** tabs and letter index. Everyone can browse; management
-requires a lab manager, administrator or Researcher with the **Lines and
-Crossings Manager** capability:
+Browse [Lines & Crossings](/lines-crossings/). The bar at the top stays in view
+as you scroll: the **Lines**/**Crossings** tabs (underlined, as on Procedures) on
+the left, and the **Species** and **Name** filters on the right. The letter index
+and the table follow. Everyone can browse; management requires a lab manager,
+administrator or Researcher with the **Lines and Crossings Manager** capability.
+**Add lines** and **Create crossing** are at the top right of the page.
 
-- **Add lines** opens a panel. Select Species, enter comma-separated **Line
-  names**, optional **Aliases**, and **These are wild-type/reference lines**
-  if applicable. Press **Add lines** in the panel to save.
-- **Create crossing** opens a panel. Select Species, use **Line search**, select
-  the intended lines, then **Create crossing**. All must belong to that species;
-  single-line crossings are supported.
+The forms open in a popup over the table, like the Edit project and Add animals
+forms. Saving closes it and refreshes the table on the same tab, filters and page
+(creating a crossing from the Lines tab switches to Crossings); errors stay in
+the popup. **Cancel**, **Close** or Esc close it, asking first if you have
+unsaved changes. **Open full page** and Ctrl/Cmd-click open the form as a page.
+
+- **Add lines**: select Species, enter comma-separated **Line names**, optional
+  **Aliases**, and **These are wild-type/reference lines** if applicable, then
+  press **Add lines**.
+- **Create crossing**: select Species, use **Line search**, select the intended
+  lines, then **Create crossing**. All must belong to that species; single-line
+  crossings are supported.
 - A line's **Edit** changes its name/aliases with **Save changes**. A crossing
   with multiple lines offers **Edit order**, **Move up**/**Move down** and
   **Save order**; this changes line order, not membership.
@@ -283,7 +296,8 @@ Imported genotypes update the animal's current calls; recordings do not hold
 separate historical genotype snapshots.
 
 Sources: docs/animal-genotypes.md; lab/forms/genetics.py; lab/forms/bulk_mice.py;
-lab/templates/lab/lines_crossings_page.html; lab/views/genetics.py.
+lab/templates/lab/lines_crossings_page.html; lab/templates/lab/catalogue_form.html;
+lab/views/genetics.py.
 
 ## parentage
 ### Parents, offspring and matching recorded parent IDs

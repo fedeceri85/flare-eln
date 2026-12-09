@@ -1,0 +1,26 @@
+{% extends "lab/base.html" %}{% load static %}
+{% block title %}{{ form_title }}{% endblock %}
+{% block page_title %}{{ form_title }}{% endblock %}
+{% block page_subtitle %}<p>Species: {{ selected_species.name }}</p>{% endblock %}
+{% block embedded_link_target %}_self{% endblock %}
+{% block content %}
+<div class="genetics-catalogue">
+    <section class="form-card catalogue-form">
+        <form method="post"{% if form_action == 'reorder_crossing' %} data-crossing-order{% endif %}>{% csrf_token %}
+            <input type="hidden" name="action" value="{{ form_action }}">
+            {% if form_action == 'rename_line' %}<input type="hidden" name="line_id" value="{{ editor.pk }}">{% elif form_action == 'reorder_crossing' %}<input type="hidden" name="crossing_id" value="{{ editor.pk }}">{% endif %}
+            {% include 'lab/components/form_fields.html' with form=form %}
+            {% if form_action == 'create_crossing' %}
+                <div class="form-field"><label for="line-search">Line search</label><input id="line-search" type="search" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-line-lookup-input="true" data-lookup-url="{{ line_lookup_url }}" placeholder="Type to search lines"><div class="lookup-results" data-line-lookup-results="true"></div></div>
+                <div class="selected-list"><p class="selected-list-label">Selected lines</p><ul class="selected-list-items" data-selected-lines="true"></ul></div>
+                {{ initial_selected_lines|json_script:'catalogue-selected-lines' }}
+            {% elif form_action == 'reorder_crossing' %}
+                <p>Only line order can change. Existing animals and genotype values are preserved.</p>
+                <ol data-order-list>{% for line in editor_lines %}<li data-line-id="{{ line.pk }}"><span>{{ line.name }}</span><button class="button" type="submit" name="move" value="{{ line.pk }}:up" aria-label="Move {{ line.name }} up" {% if forloop.first %}disabled{% endif %}>Move up</button><button class="button" type="submit" name="move" value="{{ line.pk }}:down" aria-label="Move {{ line.name }} down" {% if forloop.last %}disabled{% endif %}>Move down</button></li>{% endfor %}</ol>
+            {% endif %}
+            <div class="actions"><button class="button button-primary" type="submit">{{ submit_label }}</button><a class="button" href="{{ cancel_url }}" data-popup-cancel>Cancel</a></div>
+        </form>
+    </section>
+</div>
+{% endblock %}
+{% block scripts %}{% if form_action == 'create_crossing' %}<script src="{% static 'lab/crossing_lines.js' %}"></script>{% elif form_action == 'reorder_crossing' %}<script src="{% static 'lab/genetics_catalogue.js' %}?v=catalogue-popups-1" defer></script>{% endif %}{% endblock %}

@@ -74,7 +74,7 @@ class BrowserAssetPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="mouse_id_prefix"')
         self.assertNotContains(response, "mouse_id_preview.js")
-        response = self.client.get(reverse("lab:lines_crossings_page"))
+        response = self.client.get(reverse("lab:catalogue_create_crossing"))
         self.assertEqual(response.status_code, 200)
         field = Markup(response.content.decode()).find("input", **{"data-line-lookup-input": "true"})[0]
         self.assertEqual(field.attrs["data-lookup-url"], reverse("lab:line_lookup"))

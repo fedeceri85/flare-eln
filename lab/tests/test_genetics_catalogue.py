@@ -1,4 +1,4 @@
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -39,16 +39,21 @@ class GeneticsCatalogueTests(TestCase):
             'lines': list(MouseLine.objects.order_by('pk').values()),
         }
 
-    def test_layout_filters_tabs_and_forms_follow_results(self):
-        response = self.client.get(self.url)
+    def test_layout_tabs_then_filters_then_letters_and_results(self):
+        response = self.client.get(self.url, {'q': 'a', 'page': '1'})
         html = response.content.decode()
-        self.assertLess(html.index('catalogue-filter'), html.index('aria-label="Lines and crossings"'))
-        self.assertLess(html.index('id="catalogue-results"'), html.index('id="add-lines"'))
-        self.assertContains(response, 'filter-form--compact')
+        self.assertLess(html.index('data-catalogue-form-link'), html.index('data-catalogue-tabs'))
+        self.assertLess(html.index('data-catalogue-tabs'), html.index('data-catalogue-filter'))
+        self.assertLess(html.index('data-catalogue-filter'), html.index('catalogue-letter-index'))
+        self.assertLess(html.index('catalogue-letter-index'), html.index('id="catalogue-results"'))
         self.assertNotContains(response, 'data-filter-autocomplete-input')
-        self.assertNotContains(response, 'id="add-lines" open')
-        self.assertNotContains(response, 'id="create-crossing" open')
+        self.assertNotContains(response, 'name="line_names"')
         self.assertContains(response, 'value="75"')
+        add_url = response.context['add_lines_url']
+        self.assertTrue(add_url.startswith(reverse('lab:catalogue_add_lines') + '?'))
+        return_url = parse_qs(urlsplit(add_url).query)['return_url'][0]
+        self.assertEqual(urlsplit(return_url).path, self.url)
+        self.assertEqual(parse_qs(urlsplit(return_url).query)['q'], ['a'])
 
     def test_live_filter_controls_and_compact_crossing_columns(self):
         response = self.client.get(self.url, {'tab': 'crossings'})
@@ -173,7 +178,7 @@ class GeneticsCatalogueTests(TestCase):
             self.assertEqual(MouseLine.objects.get(name=name).aliases, 'Alternative, Alias')
         line = MouseLine.objects.get(name='New line')
         self.assertContains(self.client.get(self.url), '<td>Alternative, Alias</td>', html=True)
-        editor = self.client.get(self.url, {'edit_line': line.pk})
+        editor = self.client.get(reverse('lab:catalogue_edit_line', args=[line.pk]))
         self.assertEqual(editor.context['editor_form'].initial['aliases'], 'Alternative, Alias')
         for aliases in ('Updated alias', ''):
             response = self.client.post(self.url, {
@@ -233,7 +238,7 @@ class GeneticsCatalogueTests(TestCase):
             reorder_crossing(self.crossing, [other.pk, self.a.pk])
 
     def test_get_editor_prepopulated_and_no_javascript_moves_only_save_on_explicit_save(self):
-        response = self.client.get(self.url, {'edit_crossing': self.crossing.pk})
+        response = self.client.get(reverse('lab:catalogue_edit_crossing', args=[self.crossing.pk]))
         self.assertEqual(response.context['edit_kind'], 'crossing')
         self.assertEqual([line.pk for line in response.context['editor_lines']], [self.a.pk, self.b.pk])
         before = self.snapshot()
@@ -241,7 +246,7 @@ class GeneticsCatalogueTests(TestCase):
         self.assertEqual(moved.status_code, 200)
         self.assertEqual([line.pk for line in moved.context['editor_lines']], [self.b.pk, self.a.pk])
         self.assertEqual(before, self.snapshot())
-        self.assertContains(self.client.get(self.url, {'edit_line': self.a.pk}), 'value="Alpha"')
+        self.assertContains(self.client.get(reverse('lab:catalogue_edit_line', args=[self.a.pk])), 'value="Alpha"')
 
     def test_create_existing_crossing_does_not_reorder_it(self):
         response = self.client.post(self.url, {'action': 'create_crossing', 'species': self.species.pk, 'selected_lines': f'{self.b.pk},{self.a.pk}'})
@@ -252,10 +257,11 @@ class GeneticsCatalogueTests(TestCase):
     def test_create_errors_preserve_selection_and_open_panel(self):
         inactive = MouseLine.objects.create(species=self.species, name='Inactive', active=False)
         response = self.client.post(self.url, {'action': 'create_crossing', 'species': self.species.pk, 'selected_lines': f'{self.a.pk},{inactive.pk}'})
-        self.assertContains(response, 'id="create-crossing" open')
+        self.assertTemplateUsed(response, 'lab/catalogue_form.html')
+        self.assertEqual(response.context['form_action'], 'create_crossing')
         self.assertEqual([item['id'] for item in response.context['initial_selected_lines']], [self.a.pk, inactive.pk])
         bad = self.client.post(self.url, {'action': 'add_lines', 'species': self.species.pk, 'line_names': 'a' * 201})
-        self.assertContains(bad, 'id="add-lines" open')
+        self.assertEqual(bad.context['form_action'], 'add_lines')
         self.assertTrue(bad.context['line_form'].errors)
         self.assertEqual(self.client.post(self.url, {'action': 'create_crossing', 'species': 'bad', 'selected_lines': str(self.a.pk)}).status_code, 200)
 
@@ -266,9 +272,40 @@ class GeneticsCatalogueTests(TestCase):
         self.assertTrue(response.context['crossing_form'].errors)
         self.assertEqual(before, self.snapshot())
 
-    def test_panels_can_be_opened_without_javascript(self):
-        for panel in ('add-lines', 'create-crossing'):
-            self.assertContains(self.client.get(self.url, {'panel': panel}), f'id="{panel}" open')
+    def test_old_panel_and_editor_links_open_the_form_pages(self):
+        for params, name, args in (
+            ({'panel': 'add-lines'}, 'catalogue_add_lines', []),
+            ({'panel': 'create-crossing'}, 'catalogue_create_crossing', []),
+            ({'edit_line': self.a.pk}, 'catalogue_edit_line', [self.a.pk]),
+            ({'edit_crossing': self.crossing.pk}, 'catalogue_edit_crossing', [self.crossing.pk]),
+        ):
+            response = self.client.get(self.url, {**params, 'tab': 'crossings'})
+            self.assertEqual(urlsplit(response.url).path, reverse(f'lab:{name}', args=args))
+            self.assertEqual(self.client.get(response.url).status_code, 200)
+
+    def test_form_pages_save_and_return_to_the_list_as_shown(self):
+        list_url = self.url + '?q=al&tab=lines&letter=A&page=2'
+        response = self.client.post(
+            reverse('lab:catalogue_edit_line', args=[self.a.pk]) + '?' + urlencode({'return_url': list_url}),
+            {'name': 'Alpha2', 'aliases': ''},
+        )
+        self.assertEqual(response.status_code, 302)
+        query = parse_qs(urlsplit(response.url).query)
+        self.assertEqual((query['q'], query['letter'], query['page']), (['al'], ['A'], ['2']))
+        # Creating a crossing from the Lines tab switches to Crossings on its first page.
+        response = self.client.post(
+            reverse('lab:catalogue_create_crossing') + '?' + urlencode({'return_url': list_url, 'embed': '1'}),
+            {'species': self.species.pk, 'selected_lines': f'{self.b.pk}'},
+        )
+        self.assertTemplateUsed(response, 'lab/popup_done.html')
+        query = parse_qs(urlsplit(response.context['next_url']).query)
+        self.assertEqual(query['tab'], ['crossings'])
+        self.assertNotIn('page', query)
+        self.assertNotIn('letter', query)
+
+    def test_form_pages_can_be_framed_by_the_popup(self):
+        response = self.client.get(reverse('lab:catalogue_add_lines') + '?embed=1')
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
 
     def test_permissions_forged_ids_and_csrf(self):
         for value in ('bad', 2**80, 999999):

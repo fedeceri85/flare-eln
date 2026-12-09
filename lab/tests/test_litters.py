@@ -216,6 +216,27 @@ class AddLitterTests(AuthenticatedTestCase):
             all(procedure.date == date(2026, 7, 25) for procedure in procedures)
         )
 
+    def test_add_litter_can_be_framed_by_the_popup(self):
+        response = self.client.get(url_with_query_params(self.add_litter_url, embed="1"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+
+    def test_add_litter_in_popup_returns_to_page_with_summary_popup(self):
+        page = f"{self.protocol_url}?page=2"
+        response = self.client.post(
+            url_with_query_params(self.add_litter_url, embed="1", return_url=page),
+            self.litter_payload(mouse_numbers="7", mouse_id_prefix="POP-", return_url=page),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "lab/popup_done.html")
+        summary = url_with_query_params(
+            reverse("lab:view_selected_mice_all"), selected_mouse=["POP-7"], return_url=page,
+        )
+        self.assertEqual(
+            response.context["next_url"], url_with_query_params(page, summary_popup=summary),
+        )
+
     def test_add_litter_scoped_protocol_cannot_be_changed(self):
         response = self.client.post(
             self.add_litter_url,
