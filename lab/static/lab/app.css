@@ -2125,5 +2125,3 @@ a.settings-nav-heading[aria-current="page"] { color: var(--blue); }
 .embedded-page { --header-height: 0px; }
 .embedded-page .container { max-width: none; padding: 14px 24px 32px; }
 
-/* Needs attention page */
-.lab-check-ids { color: #4a5b6c; font-size: 12px; }

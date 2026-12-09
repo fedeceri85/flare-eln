@@ -20,7 +20,7 @@
                     <div class="table-scroll">
                         <table class="data-table">
                             <thead>
-                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th><th><span class="visually-hidden">Actions</span></th></tr>
+                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th></tr>
                             </thead>
                             <tbody>
                                 {% for group in section.groups %}
@@ -28,9 +28,25 @@
                                         <td>{{ group.date_of_birth|date:"d/m/Y"|default:"Not recorded" }}</td>
                                         <td>{{ group.crossing|default:"Not recorded" }}</td>
                                         <td>{{ group.protocols|join:", " }}</td>
-                                        <td>{{ group.count }} <span class="lab-check-ids">({{ group.mouse_ids|join:", " }})</span></td>
-                                        <td><a class="table-row-action" href="{{ group.summary_url }}">View</a></td>
+                                        <td>
+                                            {% if group.count > 1 %}
+                                                <div class="recording-animals-controls">
+                                                    <button type="button" class="animal-expand-toggle" data-animal-toggle="{{ section.key }}-{{ forloop.counter }}" aria-expanded="false">{{ group.count }} animals</button>
+                                                    <a href="{{ group.summary_url }}">Summary</a>
+                                                </div>
+                                            {% else %}
+                                                {% with mouse=group.mice.0 %}<a class="mouse-link" href="{{ mouse.url }}">{{ mouse.mouse_id }}</a>{% endwith %}
+                                            {% endif %}
+                                        </td>
                                     </tr>
+                                    {% if group.count > 1 %}
+                                        {% for mouse in group.mice %}
+                                            <tr class="recording-animal-child" data-animal-rows="{{ section.key }}-{{ forloop.parentloop.counter }}" hidden>
+                                                <td></td><td></td><td>{{ mouse.protocol }}</td>
+                                                <td><a class="mouse-link" href="{{ mouse.url }}">{{ mouse.mouse_id }}</a></td>
+                                            </tr>
+                                        {% endfor %}
+                                    {% endif %}
                                 {% endfor %}
                             </tbody>
                         </table>

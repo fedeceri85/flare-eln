@@ -662,8 +662,10 @@ using the result for a submission.
 The home page **Needs attention** card counts animals with lab book problems
 (it turns red while there are any) and opens [Needs attention](/needs-attention/).
 That page lists each check with its animals grouped by date of birth and
-crossing; **View** opens the group's summary, from which **Edit animals** fixes
-them. Everyone sees every problem. Archived animals are not checked. The checks:
+crossing. As in the recordings table, **Summary** opens the whole group's
+summary, from which **Edit animals** fixes them, and the ▶ *N animals* toggle
+expands the group to list each animal with a link to its own summary. A group
+of one animal shows just that animal's ID as a link. Everyone sees every problem. Archived animals are not checked. The checks:
 **Temporary or unknown ID after P21** (Alive, ID status Temporary or Unknown,
 older than 21 days); **Not culled after 180 days** (Alive, older than 180 days
 from birth, on a protocol that allows regulated procedures, whether or not the

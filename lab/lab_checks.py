@@ -91,11 +91,21 @@ def build_lab_checks(today=None):
         ):
             members = list(members)
             ids = [mouse.mouse_id for mouse in members]
+            protocols = sorted({str(mouse.protocol) for mouse in members})
             groups.append({
                 "date_of_birth": date_of_birth,
                 "crossing": crossing,
-                "protocols": sorted({str(mouse.protocol) for mouse in members}),
+                "protocols": protocols,
                 "mouse_ids": ids,
+                "mice": [
+                    {
+                        "mouse_id": mouse.mouse_id,
+                        "url": _animal_url(mouse),
+                        # Only worth repeating per animal when the group mixes protocols.
+                        "protocol": str(mouse.protocol) if len(protocols) > 1 else "",
+                    }
+                    for mouse in members
+                ],
                 "count": len(ids),
                 "summary_url": _summary_url(ids),
             })
@@ -107,6 +117,15 @@ def build_lab_checks(today=None):
             "count": sum(group["count"] for group in groups),
         })
     return sections
+
+
+def _animal_url(mouse):
+    from .views.common import url_with_query_params
+
+    return url_with_query_params(
+        reverse("lab:animal_summary", args=[mouse.pk]),
+        return_url=reverse("lab:lab_checks"),
+    )
 
 
 def _summary_url(mouse_ids):

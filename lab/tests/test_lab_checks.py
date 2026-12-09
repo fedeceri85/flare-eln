@@ -97,5 +97,32 @@ class LabChecksTests(AuthenticatedTestCase):
         self.assertContains(home, 'href="%s"' % reverse("lab:lab_checks"))
         page = self.client.get(reverse("lab:lab_checks"))
         self.assertContains(page, "Deceased without a cull date (1)")
-        self.assertContains(page, "DEAD-NO-DATE")
         self.assertContains(page, "Line A")
+        # A single animal links straight to its summary, without a toggle.
+        single = reverse("lab:animal_summary", args=["DEAD-NO-DATE"])
+        self.assertContains(page, f'<a class="mouse-link" href="{single}?return_url=')
+        self.assertNotContains(page, "animal-expand-toggle")
+        self.assertNotContains(page, ">View</a>")
+
+    def test_groups_expand_to_individual_animals_like_recordings(self):
+        for mouse_id in ("LITTER-1", "LITTER-2"):
+            self.mouse(mouse_id, 40, crossing="Line A", status="Deceased")
+        self.mouse("LITTER-3", 40, self.regulated, crossing="Line A", status="Deceased")
+        page = self.client.get(reverse("lab:lab_checks")).content.decode()
+        group = build_lab_checks()[2]["groups"][0]
+        self.assertEqual([mouse["mouse_id"] for mouse in group["mice"]], ["LITTER-1", "LITTER-2", "LITTER-3"])
+        self.assertIn(
+            '<button type="button" class="animal-expand-toggle" data-animal-toggle="missing-cull-date-1" '
+            'aria-expanded="false">3 animals</button>',
+            page,
+        )
+        # Summary opens all of them together; the View column is gone.
+        self.assertIn(f'<a href="{group["summary_url"].replace("&", "&amp;")}">Summary</a>', page)
+        self.assertNotIn(">View</a>", page)
+        self.assertNotIn("Actions</span></th>", page)
+        # Hidden child rows, one per animal, each linking to its own summary.
+        self.assertEqual(page.count('data-animal-rows="missing-cull-date-1" hidden'), 3)
+        for mouse in group["mice"]:
+            self.assertIn(f'<a class="mouse-link" href="{mouse["url"].replace("&", "&amp;")}">{mouse["mouse_id"]}</a>', page)
+        # The group mixes protocols, so each animal shows its own.
+        self.assertEqual([mouse["protocol"] for mouse in group["mice"]][2], str(self.regulated))
