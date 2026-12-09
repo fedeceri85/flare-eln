@@ -57,6 +57,22 @@ class LabChecksTests(AuthenticatedTestCase):
         self.mouse("DEAD-DATED", 40, status="Deceased", cull_date=TODAY)
         self.assertEqual(self.ids("missing-cull-date"), {"DEAD-NO-DATE", "DEAD-NO-DOB"})
 
+    def test_procedures_without_severity(self):
+        kind = ProcedureType.objects.create(name="Injection")
+        for mouse_id, fields in [
+            ("NO-SEVERITY", {}),
+            ("NO-SEVERITY-DEAD", {"status": "Deceased", "cull_date": TODAY}),
+            ("HAS-SEVERITY", {"severity": "Mild"}),
+            ("ONLY-CANCELLED", {}),
+        ]:
+            mouse = self.mouse(mouse_id, 40, self.regulated, **fields)
+            Procedure.objects.create(
+                mouse=mouse, procedure_type=kind,
+                cancelled_at=timezone.now() if mouse_id == "ONLY-CANCELLED" else None,
+            )
+        self.mouse("NO-PROCEDURES", 40, self.regulated)
+        self.assertEqual(self.ids("missing-severity"), {"NO-SEVERITY", "NO-SEVERITY-DEAD"})
+
     def test_archived_animals_are_not_checked(self):
         self.mouse("ARCHIVED-DEAD", 40, status="Deceased", archived_at=timezone.now())
         self.assertEqual(self.ids("missing-cull-date"), set())

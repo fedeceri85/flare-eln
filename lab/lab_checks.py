@@ -41,6 +41,14 @@ def deceased_without_cull_date(today):
     return Mouse.objects.filter(status="Deceased", cull_date__isnull=True)
 
 
+def procedures_without_severity(today):
+    # Procedure.objects leaves out cancelled procedures.
+    return Mouse.objects.filter(
+        severity="",
+        pk__in=Procedure.objects.values("mouse"),
+    )
+
+
 CHECKS = [
     {
         "key": "temporary-id",
@@ -66,6 +74,15 @@ CHECKS = [
         "title": "Deceased without a cull date",
         "description": "Animals marked Deceased that have no cull date. Add the cull date.",
         "query": deceased_without_cull_date,
+    },
+    {
+        "key": "missing-severity",
+        "title": "Procedures without a severity",
+        "description": (
+            "Animals, alive or deceased, with at least one procedure (cancelled "
+            "ones excluded) but no severity experienced. Set their severity."
+        ),
+        "query": procedures_without_severity,
     },
 ]
 
