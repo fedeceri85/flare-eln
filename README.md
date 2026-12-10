@@ -213,7 +213,7 @@ compose.*.yml, Dockerfile
 
 ## Acknowledgements
 
-Thanks to Catherine Gennery, Elli Hartig, Matt Hool, Sarah Hool, Niovi Vulgari and Katherine Wood for testing FLARE-ELN early on, using it and giving feedback, and to the members of the Marcotti lab who use it.
+Thanks to Catherine Gennery, Elli Hartig, Matt Hool, Sarah Hool, Niovi Vulgari and Katherine Wood for testing FLARE-ELN early on, using it and giving feedback.
 
 ## License
 
