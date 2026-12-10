@@ -1,5 +1,11 @@
 # Changelog
 
+Changes by release, newest first. Entries under **Unreleased** are on `dev_branch` but not yet in a release.
+
+## Unreleased
+
+- Fixed: in an animal summary for animals on a licence you are not registered on, the long "You can only edit animals..." message squeezed the tabs. It now appears on its own line under the selected animals.
+
 ## 0.12.0 (2026-12-10)
 
 - Fixed: after editing animals from a popup and coming back to a table (recordings, animals, procedures and others), changing the number of rows, sorting, changing page or saving another change could open the same popup again unexpectedly. The popup now reopens only once, right after the edit.

@@ -190,6 +190,10 @@ class LicencePermissionTests(StrictLicenceMembership, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["edit_animals_url"], "")
         self.assertContains(response, "data-licence-locked")
+        # The message sits in the selected-animals bar, not beside the tabs,
+        # where its length squeezed the tab buttons.
+        tabs_bar = response.content.decode().split('class="animal-tabs-navigation"', 1)[1].split("</div>", 1)[0]
+        self.assertNotIn("data-licence-locked", tabs_bar)
         # Reports and share codes stay available.
         self.assertContains(response, "data-animal-report")
         self.assertContains(response, "data-share-animals")

@@ -1037,6 +1037,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .bulk-mouse-action-bar { flex-wrap: wrap; }
 .bulk-mouse-action-bar .bulk-selected-mice { display: flex; align-items: center; gap: 8px; flex: 1 1 18rem; min-width: 0; }
 .bulk-mouse-action-bar > .actions { flex: 0 1 auto; }
+.bulk-mouse-action-bar > .licence-locked-note { flex: 1 1 100%; margin: 0; }
 .bulk-selected-mice .selected-list-label { margin: 0; white-space: nowrap; }
 .bulk-selected-mice .selected-list-items { flex: 1; min-width: 0; max-height: min(4rem, 15vh); overflow-y: auto; }
 .bulk-selected-mice .selected-list-item { padding: 3px 8px; }
