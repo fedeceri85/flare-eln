@@ -26,6 +26,7 @@ It is a Django application built for small research groups. A typical deployment
 - [Running the tests](#running-the-tests)
 - [Project layout](#project-layout)
 - [Further documentation](#further-documentation)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ## Features
@@ -209,6 +210,10 @@ compose.*.yml, Dockerfile
 - [AI assistant](flare_ai/README.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md): setting up, checks and how to propose changes
+
+## Acknowledgements
+
+Thanks to Catherine Gennery, Elli Hartig, Matt Hool, Sarah Hool, Niovi Vulgari and Katherine Wood for testing FLARE-ELN early on, using it and giving feedback, and to the members of the Marcotti lab who use it.
 
 ## License
 
