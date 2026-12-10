@@ -405,13 +405,17 @@ A regulatory project licence is separate from a research Project.
    Enter Name, Description, Start date, End date, Active and **Members** as
    applicable, then **Save project**. End date must not precede start date. The
    creator becomes the project's owner and a member automatically.
-2. Open the Project → **Add an experiment**. Fill its name/description/dates,
+2. Open the Project (click its name, or the **N experiments ›** link in the
+   **Experiments** column) → **Add an experiment**. Fill its name/description/dates,
    choose a registered active **Experiment type**, then **Save experiment**.
    If a typed name matches several types, choose the full name or keep typing.
-3. Open the Experiment → **Add one recording** or **Import from spreadsheet**.
+3. Open the Experiment (its name, or **N recordings ›** in the **Recordings**
+   column) → **Add one recording** or **Import from spreadsheet**.
    Its type determines the recording fields, units, defaults and validation.
 
 Projects have **Active**/**Inactive** tabs; Experiments have **Current**/**Archived**.
+The Experiments column counts a project's current experiments; if all of them
+are archived it shows **N archived experiments ›** and opens the Archived tab.
 Use the appropriate tab for older items. **Show filters** opens the filters.
 Projects filter by Name and **Member**; Experiments by Name, **Member**, Type,
 Description and start date (**Started from**/**Started until**). **Member**

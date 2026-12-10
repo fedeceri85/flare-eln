@@ -3,7 +3,8 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import F, Q
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -17,7 +18,7 @@ from ..access import (
     can_modify_project,
 )
 from ..history import track_project_experiment_changes
-from ..models import Experiment, Project, RecordingType
+from ..models import Experiment, Project, Recording, RecordingType
 from ..ui import (
     EXPERIMENT_FILTER_SPECS,
     PROJECT_FILTER_SPECS,
@@ -41,6 +42,21 @@ from .common import (
     safe_return_url,
     url_with_query_params,
 )
+
+
+def count_subquery(queryset, group_field):
+    """Count related rows per outer row without joining into the page query,
+    so member filters and distinct() cannot inflate the numbers."""
+    return Coalesce(
+        Subquery(
+            queryset.order_by()
+            .values(group_field)
+            .annotate(total=Count("pk"))
+            .values("total")[:1],
+            output_field=IntegerField(),
+        ),
+        Value(0),
+    )
 
 
 def order_projects_page_queryset(queryset, sort, direction):
@@ -100,7 +116,16 @@ def projects_page(request):
     projects = apply_filter_specs(projects, PROJECT_FILTER_SPECS, filter_values)
     if filter_values["mine"] == "1":
         projects = projects.filter(Q(owner=request.user) | Q(members=request.user))
-    projects = projects.distinct()
+    projects = projects.distinct().annotate(
+        current_experiment_count=count_subquery(
+            Experiment.objects.filter(project=OuterRef("pk"), archived=False),
+            "project",
+        ),
+        archived_experiment_count=count_subquery(
+            Experiment.objects.filter(project=OuterRef("pk"), archived=True),
+            "project",
+        ),
+    )
     projects = order_projects_page_queryset(projects, sort, direction)
 
     paginator = Paginator(projects, 25)
@@ -275,7 +300,12 @@ def experiments_page(request, project_pk):
             | Q(project__owner=request.user)
             | Q(created_by=request.user)
         )
-    experiments = experiments.distinct()
+    experiments = experiments.distinct().annotate(
+        recording_count=count_subquery(
+            Recording.objects.filter(experiment=OuterRef("pk")),
+            "experiment",
+        ),
+    )
     experiments = order_experiments_page_queryset(experiments, sort, direction)
 
     paginator = Paginator(experiments, 25)

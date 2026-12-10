@@ -67,6 +67,7 @@
                                         <a
                                             class="{{ cell.link_class }}"
                                             href="{% record_link cell.url request %}"
+                                            {% if cell.title %}title="{{ cell.title }}"{% endif %}
                                         >
                                             {{ cell.value }}
                                         </a>

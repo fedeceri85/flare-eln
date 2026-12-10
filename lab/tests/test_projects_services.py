@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from django.test import override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from ..models import Experiment, HistoryEvent, Project, RecordingType
+from ..models import Experiment, HistoryEvent, Project, Recording, RecordingType
 from ._support import AuthenticatedTestCase
 
 
@@ -358,6 +358,66 @@ class ExperimentsPageTests(AuthenticatedTestCase):
         self.assert_contextual_link(
             response, self.experiments_url, reverse("lab:projects_page"),
         )
+
+    def drilldown_cells(self, response):
+        table = response.context["table"]
+        labels = [column.get("label") for column in table["columns"]]
+        index = labels.index("Experiments" if "Experiments" in labels else "Recordings")
+        self.assertEqual(index, 1)
+        return [row["cells"][index] for row in table["rows"]]
+
+    def test_project_rows_link_to_experiments_with_current_count(self):
+        archived_only = Project.objects.create(name="Finished Project", active=True)
+        Experiment.objects.create(
+            project=archived_only, name="Old", recording_type=self.abr_type, archived=True,
+        )
+        empty = Project.objects.create(name="Empty Project", active=True)
+        # A member filter joins members; the counts must not multiply.
+        for project in (self.project, self.other_project, archived_only, empty):
+            project.members.add(self.user)
+
+        response = self.client.get(reverse("lab:projects_page"), {"mine": "1"})
+
+        cells = {
+            row["cells"][0]["value"]: row["cells"][1]
+            for row in response.context["table"]["rows"]
+        }
+        self.drilldown_cells(response)
+        self.assertEqual(cells[self.project.name]["value"], "2 experiments")
+        self.assertEqual(cells[self.project.name]["url"], self.experiments_url)
+        self.assertEqual(cells[self.other_project.name]["value"], "1 experiment")
+        self.assertEqual(cells[archived_only.name]["value"], "1 archived experiment")
+        self.assertEqual(
+            cells[archived_only.name]["url"],
+            reverse("lab:experiments_page", args=[archived_only.pk]) + "?status=archived",
+        )
+        self.assertEqual(cells[empty.name]["value"], "No experiments yet")
+        self.assertIn("is-empty", cells[empty.name]["link_class"])
+        self.assertContains(response, 'class="drilldown-link"')
+        self.assertContains(response, 'title="Open this project&#x27;s experiments"')
+
+    def test_experiment_rows_link_to_recordings_with_count(self):
+        for day in (1, 2, 3):
+            Recording.objects.create(
+                experiment=self.current_experiment,
+                recording_type=self.imaging_type,
+                recording_date=date(2026, 7, day),
+            )
+
+        response = self.client.get(self.experiments_url)
+
+        cells = {
+            row["cells"][0]["value"]: row["cells"][1]
+            for row in response.context["table"]["rows"]
+        }
+        self.drilldown_cells(response)
+        self.assertEqual(cells[self.current_experiment.name]["value"], "3 recordings")
+        self.assertEqual(
+            cells[self.current_experiment.name]["url"],
+            reverse("lab:recordings_page", args=[self.project.pk, self.current_experiment.pk]),
+        )
+        self.assertEqual(cells[self.other_current_experiment.name]["value"], "No recordings yet")
+        self.assertContains(response, 'title="Open this experiment&#x27;s recordings"')
 
     def test_experiments_page_defaults_to_current_project_experiments(self):
         response = self.client.get(self.experiments_url)
