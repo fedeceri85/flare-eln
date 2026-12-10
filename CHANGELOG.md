@@ -4,6 +4,7 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Fixed: people who cannot add animals had no way to open a summary of ticked rows. On Procedures (Read-only users, or researchers not registered on that licence) there was no button at all, and on Animals Read-only users got **Add animals** and **Edit selected**, which only led to a "not allowed" page. They now get a **View selected** button that appears when rows are ticked and opens the summary.
 - New **demo mode** for running a public demo with fictional data (`FLARE_DEMO_MODE=1`). The login page offers a **Try the demo** button that signs visitors in as a Read-only account, every page shows a demo banner, and all changes, Django admin and the AI assistant are switched off. Never switch it on for an installation with real data. See `docs/demo.md` for running a demo on the NAS (internal only) or on free hosting.
 - Fixed: in an animal summary for animals on a licence you are not registered on, the long "You can only edit animals..." message squeezed the tabs. It now appears on its own line under the selected animals.
 

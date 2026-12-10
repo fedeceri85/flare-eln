@@ -63,7 +63,9 @@ selects displayed rows, not every record on every page; untick it to clear the
 selection. Shift-click selects a range. Verify the selection count. On Animals,
 selecting rows changes **Add animals** to **Edit selected**. On Procedures it
 changes to **View selected**, which opens a summary first. Clear the selection
-to create new animals instead.
+to create new animals instead. People who cannot add animals there (Read-only
+users, or researchers not registered on that licence) see no **Add animals**;
+ticking rows shows **View selected**, which opens the summary.
 
 Long table Notes and Recording paths have **Show more**/**Show less**. Hidden
 table columns do not imply that stored values are absent.

@@ -505,6 +505,7 @@ button.button {
 }
 
 .table-cell-text-toggle[hidden] { display: none; }
+[data-animal-view-only][hidden] { display: none; }
 
 @media print {
     .table-cell-text { display: block; max-height: none; overflow: visible; }

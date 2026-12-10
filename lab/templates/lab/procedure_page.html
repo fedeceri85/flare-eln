@@ -64,6 +64,15 @@
                 >
                     Add animals
                 </a>
+            {% elif selected_protocol %}
+                <a
+                    class="button button-primary"
+                    data-animal-action="selected-mice-form"
+                    data-animal-view-only
+                    aria-live="polite"
+                    href="{{ view_selected_url }}"
+                    hidden
+                >View selected</a>
             {% endif %}
             <a href="{% url 'lab:mice_page' %}">View all animals</a>
         </div>
