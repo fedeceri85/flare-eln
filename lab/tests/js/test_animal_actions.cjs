@@ -14,12 +14,13 @@ function element(extra = {}) {
     }, extra);
 }
 
-function fixture({scoped = false, empty = false, restored = false, animalTable = true, rowCount = 2} = {}) {
+function fixture({scoped = false, empty = false, restored = false, animalTable = true, rowCount = 2, viewOnly = false} = {}) {
     const createUrl = scoped ? '/procedures/licence/17/add/?return_url=%2Fprocedures%2F' : '/mice/add/?return_url=%2Fmice%2F';
     const editPath = scoped ? '/procedures/licence/17/view-selected/' : '/mice/edit/';
     const returnUrl = '/mice/?mouse_id=Alpha&page=2&sort=mouse_id';
     const action = element({href: createUrl,
         'data-animal-selected-label': scoped ? 'View selected' : null,
+        'data-animal-view-only': viewOnly ? '' : null, hidden: viewOnly,
         getAttribute(name) { return this[name]; },
         setAttribute(name, value) { this[name] = value; },
     });
@@ -268,4 +269,16 @@ test('recording animal toggles expand and collapse only their child rows', () =>
     ui.dispatchClick(toggle);
     assert.equal(attributes['aria-expanded'], 'false');
     assert.deepEqual(childRows.map(row => row.hidden), [true, true]);
+});
+
+test('view-only selection button appears only while rows are ticked', () => {
+    const ui = fixture({viewOnly: true});
+    ui.action.textContent = 'View selected';
+    assert.equal(ui.action.hidden, true);
+    ui.click(0);
+    assert.equal(ui.action.hidden, false);
+    assert.equal(ui.action.textContent, 'View selected');
+    assert.match(ui.action.href, /selected_mouse=/);
+    ui.click(0);
+    assert.equal(ui.action.hidden, true);
 });

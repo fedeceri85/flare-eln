@@ -198,6 +198,35 @@ class LicencePermissionTests(StrictLicenceMembership, TestCase):
         self.assertContains(response, "data-animal-report")
         self.assertContains(response, "data-share-animals")
 
+    def test_people_who_cannot_add_animals_get_a_view_selected_button(self):
+        def selection_button(response):
+            markup = response.content.decode()
+            start = markup.index('data-animal-action="selected-mice-form"')
+            return markup[markup.rindex("<a", 0, start):markup.index("</a>", start)]
+
+        # Read-only on Animals: no Add animals, and ticked rows open the summary.
+        self.login(self.reader)
+        response = self.client.get(reverse("lab:mice_page"))
+        self.assertIn("data-animal-view-only", selection_button(response))
+        self.assertIn("View selected", selection_button(response))
+        self.assertNotIn("Add animals", selection_button(response))
+        self.assertContains(response, f'action="{reverse("lab:view_selected_mice_all")}"')
+
+        # A researcher on another licence's Procedures page.
+        self.login(self.r1)
+        response = self.client.get(reverse("lab:procedure_page_licence_protocol", kwargs={
+            "licence_reference": self.ppl2.reference, "protocol_number": self.p2.protocol_number,
+        }))
+        self.assertIn("data-animal-view-only", selection_button(response))
+
+        # Researchers keep Add animals on Animals and their own licence.
+        response = self.client.get(reverse("lab:mice_page"))
+        self.assertNotIn("data-animal-view-only", selection_button(response))
+        response = self.client.get(reverse("lab:procedure_page_licence_protocol", kwargs={
+            "licence_reference": self.ppl1.reference, "protocol_number": self.p1.protocol_number,
+        }))
+        self.assertNotIn("data-animal-view-only", selection_button(response))
+
     # Recordings -------------------------------------------------------------
 
     def experiment(self):

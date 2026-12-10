@@ -13,7 +13,7 @@
 {% block content %}
     <div class="toolbar page-action-bar" role="region" aria-label="Animal actions" data-page-actions>
         <div class="actions">
-
+            {% if can_add_animals %}
             <a
                 class="button button-primary"
                 data-animal-action="selected-mice-form"
@@ -22,6 +22,16 @@
             >
                 Add animals
             </a>
+            {% else %}
+            <a
+                    class="button button-primary"
+                    data-animal-action="selected-mice-form"
+                    data-animal-view-only
+                    aria-live="polite"
+                    href="{{ view_selected_url }}"
+                    hidden
+                >View selected</a>
+            {% endif %}
             <a class="button" href="{{ archived_mice_url }}">Archived animals</a>
         </div>
     </div>
@@ -47,7 +57,7 @@
     <form
         id="selected-mice-form"
         method="post"
-        action="{{ edit_selected_url }}"
+        action="{% if can_add_animals %}{{ edit_selected_url }}{% else %}{{ view_selected_url }}{% endif %}"
     >
         {% csrf_token %}
         <input

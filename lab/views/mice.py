@@ -591,6 +591,10 @@ def mice_page(request):
             ),
             "edit_selected_url": edit_selected_mice_all_url(),
             "add_litter_url": reverse("lab:add_litter_all"),
+            # Read-only people can't add or edit animals, so ticking rows
+            # offers a summary of the selection instead.
+            "can_add_animals": can_work_on_protocol(request.user, None),
+            "view_selected_url": reverse("lab:view_selected_mice_all"),
             "archived_mice_url": reverse("lab:archived_mice"),
             "has_active_filters": any(filter_values.values()),
         },

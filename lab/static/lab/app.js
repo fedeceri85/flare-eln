@@ -82,9 +82,14 @@ document.addEventListener("DOMContentLoaded", function () {
                     destination = editUrl.href;
                 }
                 animalAction.setAttribute("href", destination);
-                animalAction.textContent = count
-                    ? animalAction.getAttribute("data-animal-selected-label") || "Edit selected"
-                    : "Add animals";
+                if (animalAction.getAttribute("data-animal-view-only") != null) {
+                    // For people who can't add animals: only shown once rows are ticked.
+                    animalAction.hidden = !count;
+                } else {
+                    animalAction.textContent = count
+                        ? animalAction.getAttribute("data-animal-selected-label") || "Edit selected"
+                        : "Add animals";
+                }
             }
         }
 

@@ -8,9 +8,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FLARE-ELN{% endblock %} · FLARE-ELN</title>
-    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=licence-note-1">
+    <link rel="stylesheet" href="{% static 'lab/app.css' %}?v=demo-mode-3">
     {% if flare_ai_enabled %}<link rel="stylesheet" href="{% static 'flare_ai/chat.css' %}?v=7">{% endif %}
-    <script src="{% static 'lab/app.js' %}?v=procedure-tabs-1" defer></script>
+    <script src="{% static 'lab/app.js' %}?v=view-selected-1" defer></script>
     <script src="{% static 'lab/table_text.js' %}?v=compact-table-text-1" defer></script>
     <script src="{% static 'lab/sharing.js' %}?v=share-codes-1" defer></script>
     <script src="{% static 'lab/sticky_table_headers.js' %}?v=sticky-headers-3" defer></script>
@@ -20,6 +20,7 @@
     {% if embedded %}<base target="{% block embedded_link_target %}_top{% endblock %}">{% endif %}
 </head>
 <body class="{% if not request.user.is_authenticated %}login-page{% endif %}{% if embedded %} embedded-page{% endif %}"{% if embedded %} data-embedded-page{% elif request.summary_popup %} data-summary-popup-reopen="{{ request.summary_popup }}"{% endif %}>
+{% if demo_mode and not embedded %}<div class="demo-banner" role="note"><strong>Public demo</strong> with fictional animals, people and data. Changes are switched off.</div>{% endif %}
 {% if not embedded %}
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="app-header" data-app-header>

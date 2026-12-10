@@ -1,27 +1,42 @@
 {% extends "lab/base.html" %}
 
 {% block title %}Log in{% endblock %}
-{% block page_title %}Log in{% endblock %}
+{% block page_title %}{% if demo_mode %}FLARE-ELN demo{% else %}Log in{% endif %}{% endblock %}
 {% block main_class %}container container-narrow{% endblock %}
 
 {% block page_subtitle %}
-    <p>Use your FLARE-ELN account.</p>
+    {% if demo_mode %}
+        <p>Look around a lab notebook filled with fictional animals, procedures, projects and recordings. You can open every page, filter tables and download reports; changes are switched off.</p>
+    {% else %}
+        <p>Use your FLARE-ELN account.</p>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
-    <form method="post" class="form-card">
-        {% csrf_token %}
+    {% if demo_mode %}
+        <form method="post" action="{% url 'lab:demo_login' %}" class="form-card">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <p>You will be signed in as a Read-only member of a fictional hearing research lab.</p>
+            <div class="actions">
+                <button class="button button-primary" type="submit" data-demo-login>Try the demo</button>
+            </div>
+        </form>
+    {% else %}
+        <form method="post" class="form-card">
+            {% csrf_token %}
 
-        {% if next %}
-            <input type="hidden" name="next" value="{{ next }}">
-        {% endif %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
 
-        {% include "lab/components/form_fields.html" with form=form %}
+            {% include "lab/components/form_fields.html" with form=form %}
 
-        <div class="actions">
-            <button class="button button-primary" type="submit">
-                Log in
-            </button>
-        </div>
-    </form>
+            <div class="actions">
+                <button class="button button-primary" type="submit">
+                    Log in
+                </button>
+            </div>
+        </form>
+    {% endif %}
 {% endblock %}
