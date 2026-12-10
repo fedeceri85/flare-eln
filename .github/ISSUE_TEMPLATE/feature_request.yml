@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a new feature or a change to how FLARE-ELN works.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Labs work in different ways, so knowing **how your lab works today** helps as much as the idea itself. Please do not include real lab data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or problem, in your own words. For example "we need to see which animals are due for a weight check this week".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: In FLARE, a spreadsheet, on paper or in another system.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Your idea for how FLARE could do it, if you have one.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your role
+      options:
+        - Researcher
+        - Lab or facility manager
+        - Named person or animal welfare officer
+        - IT or system administrator
+        - Developer
+        - Other

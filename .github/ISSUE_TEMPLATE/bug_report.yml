@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in FLARE-ELN does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. **Please do not include real lab data**: no real animal IDs, licence numbers, people's names or recordings. Use made-up examples instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The page you were on and what you clicked or typed.
+      placeholder: |
+        1. Open Procedures and choose a protocol
+        2. Select two animals and click Edit selected
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FLARE-ELN version
+      description: Shown next to the FLARE-ELN name at the top left of every page.
+      placeholder: v0.12.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is FLARE-ELN installed?
+      options:
+        - Synology NAS with automatic updates
+        - Docker on another server
+        - Local development (runserver)
+        - Other or not sure
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      placeholder: Safari 19, Chrome 140, Firefox 145...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots (with made-up data), error messages, or lines from the server log or `automation/update.log`.
