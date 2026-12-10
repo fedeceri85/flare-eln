@@ -15,6 +15,7 @@ ADMINISTRATOR = "lab.role_administrator"
 MANAGE_USERS = "lab.manage_user_access"
 MANAGE_LINES_CROSSINGS = "lab.manage_lines_crossings"
 USE_SERVICES = "lab.use_services"
+ASSIGN_TASKS = "lab.assign_tasks"
 # Permission string only: lab must not import the optional flare_ai app.
 USE_AI_ASSISTANT = "flare_ai.use_assistant"
 
@@ -108,6 +109,15 @@ def can_use_services(user):
     it). A permission never lifts the Read-only restriction."""
     return is_lab_manager(user) or (
         is_researcher(user) and user.has_perm(USE_SERVICES)
+    )
+
+
+def can_assign_tasks(user):
+    """Assign Needs attention tasks (from a problem or as free text) and dismiss
+    any task. Lab Managers and above always may; Researchers need the Assign
+    tasks permission."""
+    return is_lab_manager(user) or (
+        is_researcher(user) and user.has_perm(ASSIGN_TASKS)
     )
 
 

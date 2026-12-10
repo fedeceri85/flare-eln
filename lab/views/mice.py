@@ -49,6 +49,7 @@ from ..models import (
     ProcedureType,
     Protocol,
     Recording,
+    Task,
 )
 from ..procedure_bulk import (
     editor_context,
@@ -258,6 +259,7 @@ def _rename_mouse_identity(mouse_pk, new_mouse_id):
     Recording.mice.through.objects.filter(mouse=mouse).update(
         mouse=renamed_mouse
     )
+    Task.mice.through.objects.filter(mouse=mouse).update(mouse=renamed_mouse)
 
     mouse.delete()
     return renamed_mouse

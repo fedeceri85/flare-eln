@@ -1,5 +1,11 @@
 # Changelog
 
+Changes by release, newest first. Entries under **Unreleased** are on `dev_branch` but not yet in a release.
+
+## Unreleased
+
+- **Tasks** on Needs attention. People with the new **Assign tasks** permission (in User access; Lab Managers and above always have it) assign work to one or more Researchers or above: **Assign** on a problem group creates a task with that check and its animals, and **New task** creates a free-text task. A problem task closes by itself once none of its animals breaks the rule; a free-text task stays open until someone with the permission dismisses it, and they can dismiss any task. Tasks are listed at the top of Needs attention, and a checklist icon next to your name in the top bar shows how many open tasks you have. Problems without a task notify nobody. The problem tables have a new **Task** column showing who already has a task for each group.
+
 ## 0.12.0 (2026-12-10)
 
 - Fixed: after editing animals from a popup and coming back to a table (recordings, animals, procedures and others), changing the number of rows, sorting, changing page or saving another change could open the same popup again unexpectedly. The popup now reopens only once, right after the edit.

@@ -87,6 +87,9 @@ CHECKS = [
 ]
 
 
+CHECKS_BY_KEY = {check["key"]: check for check in CHECKS}
+
+
 def count_problem_animals(today=None):
     """Number of animals with at least one problem, for the home page card."""
     today = today or timezone.localdate()
@@ -127,6 +130,7 @@ def build_lab_checks(today=None):
                 "mouse_ids": ids,
                 "mice": [
                     {
+                        "pk": mouse.pk,
                         "mouse_id": mouse.mouse_id,
                         "url": _animal_url(mouse),
                         # Only worth repeating per animal when the group mixes protocols.
@@ -138,6 +142,7 @@ def build_lab_checks(today=None):
                 "people": _by_name({person for mouse in members for person in people.get(mouse.pk, [])}),
                 "count": len(ids),
                 "summary_url": _summary_url(ids),
+                "assign_url": _assign_url(check["key"], [mouse.pk for mouse in members]),
             })
         sections.append({
             "key": check["key"],
@@ -176,6 +181,12 @@ def _animal_url(mouse):
         reverse("lab:animal_summary", args=[mouse.pk]),
         return_url=reverse("lab:lab_checks"),
     )
+
+
+def _assign_url(check_key, mouse_pks):
+    from .views.common import url_with_query_params
+
+    return url_with_query_params(reverse("lab:create_task"), check=check_key, mouse=mouse_pks)
 
 
 def _summary_url(mouse_ids):

@@ -353,12 +353,32 @@ def reports_page(request):
 
 
 def lab_checks(request):
+    from ..access import can_assign_tasks
     from ..lab_checks import build_lab_checks
+    from ..tasks import RECENTLY_CLOSED_DAYS, open_tasks, recently_closed_tasks, task_row
+    from ..user_display import user_display_name
 
+    user = request.user
     sections = build_lab_checks()
+    can_assign = can_assign_tasks(user)
+    # Assigners see every open task; everyone else sees their own.
+    rows = [task_row(task, user) for task in open_tasks(None if can_assign else user)]
+    # Show on each problem group who already has an open task for its animals.
+    tasked = {}
+    for row in rows:
+        for mouse in row["task"].remaining:
+            tasked.setdefault((row["task"].check_key, mouse.pk), set()).update(row["task"].people.all())
+    for section in sections:
+        for group in section["groups"]:
+            people = {person for mouse in group["mice"] for person in tasked.get((section["key"], mouse["pk"]), ())}
+            group["task_people"] = sorted(people, key=lambda person: (user_display_name(person).lower(), person.pk))
     return render(request, "lab/lab_checks.html", {
         "sections": sections,
         "problem_count": sum(section["count"] for section in sections),
+        "can_assign_tasks": can_assign,
+        "tasks": rows,
+        "closed_tasks": recently_closed_tasks(None if can_assign else user),
+        "recently_closed_days": RECENTLY_CLOSED_DAYS,
     })
 
 

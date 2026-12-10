@@ -9,6 +9,7 @@ from ..access import (
     can_manage_lines_crossings,
     can_manage_project_members,
     can_manage_users,
+    can_assign_tasks,
     can_use_ai,
     can_use_services,
 )
@@ -26,6 +27,8 @@ def access_snapshot(user):
         capabilities.append("use_assistant")
     if can_use_services(user):
         capabilities.append("use_services")
+    if can_assign_tasks(user):
+        capabilities.append("assign_tasks")
     return {
         "username": user.get_username(),
         "display_name": user_display_name(user),
@@ -76,6 +79,7 @@ def users_page(request):
                     (can_use_ai(user), "AI Assistant"),
                     (can_manage_lines_crossings(user), "Lines & Crossings"),
                     (can_use_services(user), "Services"),
+                    (can_assign_tasks(user), "Tasks"),
                 )
                 if allowed
             ],

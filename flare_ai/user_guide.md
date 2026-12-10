@@ -692,7 +692,30 @@ animal had one); **Deceased without a cull date**; **Procedures without a
 severity** (alive or deceased animals with at least one procedure, cancelled
 procedures excluded, but no severity experienced set).
 
-Sources: lab/lab_checks.py; lab/templates/lab/lab_checks.html; lab/views/animal_reports.py; lab/views/recording_reports.py;
+**Tasks** sit at the top of Needs attention, above the problems. Problems
+themselves are not assigned to anyone: their **People** column only shows who
+is linked to the animals. People with the **Assign tasks** permission (lab
+managers and above always have it) turn work into tasks for one or more
+Researchers or above, in two ways: **Assign** in a problem group's **Task**
+column creates a task with that check and its animals filled in, and **New
+task** creates a free-text task (a title and an optional note, no animals), for
+example "Check the cage cards in room 3". The **Task** column shows who already
+has an open task for a group's animals.
+
+A task made from a problem shows how many of its animals still break the rule
+and links to their summary. It closes by itself once none of them does (renamed
+animals stay in the task; archived animals count as done). A free-text task
+stays open until someone with the permission clicks **Dismiss**; they can
+dismiss any task, including problem tasks. The people a task is for cannot
+close it themselves. People with the permission see every open task (yours
+have a red mark on the left); everyone else sees the tasks assigned to them.
+**Closed in the last 14 days** lists recently fixed and dismissed tasks.
+
+The checklist icon next to your name in the top bar shows a red number: your
+open tasks. Problems without a task do not count. It opens the Tasks list.
+Nothing is sent by email.
+
+Sources: lab/lab_checks.py; lab/tasks.py; lab/views/tasks.py; lab/templates/lab/lab_checks.html; lab/views/animal_reports.py; lab/views/recording_reports.py;
 lab/templates/lab/animal_report.html; lab/templates/lab/recording_report.html;
 lab/forms/reporting.py; lab/views/reports.py; lab/templates/lab/reports_page.html.
 
@@ -768,15 +791,17 @@ experiment. Recording ownership is retained as creator attribution; any
 effective experiment member can edit the recording. Each project's owner
 manages its membership; see projects.
 
-**AI Assistant user**, **Lines and Crossings Manager** and **Services** are
-additional permissions, not core roles, and appear under **Permissions** when
-editing an account. Lab managers, administrators and technical superusers
-always have all three, so for them the boxes are shown ticked and greyed out;
+**AI Assistant user**, **Lines and Crossings Manager**, **Services** and
+**Assign tasks** are additional permissions, not core roles, and appear under
+**Permissions** when editing an account. Lab managers, administrators and
+technical superusers always have all four, so for them the boxes are shown ticked and greyed out;
 Researchers and Read-only users need them ticked on their account. **Services** is ticked by default for new accounts, and every
 account that existed before it was introduced was given it. Without it, users
 can still view Services records but cannot add or edit them, and service
 **Add record** actions are hidden. AI access does not bypass scientific record
-permissions.
+permissions. **Assign tasks** lets a Researcher create Needs attention tasks
+(from a problem or as free text) and dismiss any task; no Researcher has it by
+default.
 
 Accounts are managed under **Settings → User access**, listed alphabetically by
 name. The page and the Add user/Edit user form show a short summary of what

@@ -5,23 +5,46 @@
 {% block page_title %}Needs attention{% endblock %}
 
 {% block page_subtitle %}
-    <p>Lab book problems to fix, grouped by date of birth and crossing. Open a group to review and edit its animals. Archived animals are not checked.</p>
+    <p>Tasks assigned to people, and lab book problems to fix, grouped by date of birth and crossing. Open a group to review and edit its animals. Archived animals are not checked.</p>
 {% endblock %}
 
 {% block content %}
+    <section class="section" id="tasks">
+        <div class="section-heading-row">
+            <h2 class="attention-group-title">Tasks</h2>
+            {% if can_assign_tasks %}<a class="button" href="{% url 'lab:create_task' %}">New task</a>{% endif %}
+        </div>
+        {% if tasks %}
+            {% include "lab/components/task_table.html" with rows=tasks %}
+        {% else %}
+            <p>{% if can_assign_tasks %}No open tasks.{% else %}No open tasks assigned to you.{% endif %}</p>
+        {% endif %}
+        {% if closed_tasks %}
+            <details class="task-closed">
+                <summary>Closed in the last {{ recently_closed_days }} days ({{ closed_tasks|length }})</summary>
+                <ul>
+                    {% for task in closed_tasks %}
+                        <li>{{ task.closed_at|date:"d/m/Y" }}: <strong>{{ task.title }}</strong> ({% for person in task.people.all %}{% procedure_user_tag person %}{% endfor %}): {% if task.close_reason == "fixed" %}fixed{% else %}dismissed{% if task.closed_by %} by {% procedure_user_tag task.closed_by %}{% endif %}{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            </details>
+        {% endif %}
+    </section>
+
+    <h2 class="attention-group-title" id="problems">Problems</h2>
     {% if not problem_count %}
         <p>No problems found.</p>
     {% endif %}
     {% for section in sections %}
         <section class="section" id="{{ section.key }}">
-            <h2 class="section-title">{{ section.title }} ({{ section.count }})</h2>
+            <h3 class="section-title">{{ section.title }} ({{ section.count }})</h3>
             <p>{{ section.description }}</p>
             {% if section.groups %}
                 <div class="table-card">
                     <div class="table-scroll">
                         <table class="data-table">
                             <thead>
-                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th><th>People</th></tr>
+                                <tr><th>Date of birth</th><th>Crossing</th><th>Protocol</th><th>Animals</th><th>People</th><th>Task</th></tr>
                             </thead>
                             <tbody>
                                 {% for group in section.groups %}
@@ -40,6 +63,7 @@
                                             {% endif %}
                                         </td>
                                         <td class="lab-check-people">{% for person in group.people %}{% procedure_user_tag person %}{% empty %}—{% endfor %}</td>
+                                        <td class="lab-check-people">{% for person in group.task_people %}{% procedure_user_tag person %}{% endfor %}{% if can_assign_tasks %} <a class="task-assign-link" href="{{ group.assign_url }}">Assign</a>{% elif not group.task_people %}—{% endif %}</td>
                                     </tr>
                                     {% if group.count > 1 %}
                                         {% for mouse in group.mice %}
@@ -47,6 +71,7 @@
                                                 <td></td><td></td><td>{{ mouse.protocol }}</td>
                                                 <td><a class="mouse-link" href="{{ mouse.url }}">{{ mouse.mouse_id }}</a></td>
                                                 <td class="lab-check-people">{% for person in mouse.people %}{% procedure_user_tag person %}{% empty %}—{% endfor %}</td>
+                                                <td></td>
                                             </tr>
                                         {% endfor %}
                                     {% endif %}

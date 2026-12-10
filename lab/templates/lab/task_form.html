@@ -1,0 +1,31 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Assign task{% endblock %}
+{% block page_title %}Assign task{% endblock %}
+{% block main_class %}container container-narrow{% endblock %}
+
+{% block page_subtitle %}
+    {% if check %}
+        <p>{{ check.title }}: {{ mice|length }} animal{{ mice|length|pluralize }}. The task closes by itself once none of them is on this list any more.</p>
+    {% else %}
+        <p>A free-text task stays open until someone who can assign tasks dismisses it.</p>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if check %}
+        <p class="task-animals"><strong>Animals:</strong> {% for mouse in mice %}{{ mouse.mouse_id }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    <form method="post" class="form-card">
+        {% csrf_token %}
+        {% if check %}
+            <input type="hidden" name="check" value="{{ check.key }}">
+            {% for mouse in mice %}<input type="hidden" name="mouse" value="{{ mouse.pk }}">{% endfor %}
+        {% endif %}
+        {% include "lab/components/form_fields.html" with form=form %}
+        <div class="actions form-actions">
+            <button class="button button-primary" type="submit">Assign task</button>
+            <a class="button" href="{{ back_url }}">Cancel</a>
+        </div>
+    </form>
+{% endblock %}

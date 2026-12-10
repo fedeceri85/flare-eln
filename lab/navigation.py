@@ -18,7 +18,7 @@ SECTIONS = (
 )
 PAGE_TITLES = {
     "home": "Home", "login": "Log in", "mice_page": "Animals", "archived_mice": "Archived animals",
-    "lab_checks": "Needs attention",
+    "lab_checks": "Needs attention", "create_task": "Assign task",
     "procedure_page": "Procedures", "projects_page": "Projects",
     "experiments_page": "Experiments", "recordings_page": "Recordings",
     "services_page": "Services", "reports_page": "Reports",
@@ -148,7 +148,7 @@ def build_navigation(context):
         section = "genetics"
     elif name == "reports_page":
         section = "reports"
-    elif name == "lab_checks":
+    elif name in {"lab_checks", "create_task"}:
         section = "attention"
     elif name == "services_page" or (project and project.is_service):
         section = "services"

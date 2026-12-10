@@ -4,6 +4,7 @@ from .views import parentage as parentage_views
 from .views.maintenance import maintenance
 from .views import project_licence as licence_views
 from .views import sharing as sharing_views
+from .views import tasks as task_views
 from .views.animal_reports import animal_report
 from .views.recording_reports import recording_report
 from django.urls import path, register_converter, reverse_lazy
@@ -94,6 +95,8 @@ urlpatterns = [
         protected(views.lab_checks),
         name="lab_checks",
     ),
+    path("needs-attention/tasks/new/", protected(task_views.create_task), name="create_task"),
+    path("needs-attention/tasks/<int:task_pk>/dismiss/", protected(task_views.dismiss_task), name="dismiss_task"),
     path(
         "reports/",
         protected(views.reports_page),

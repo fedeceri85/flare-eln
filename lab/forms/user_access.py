@@ -52,6 +52,7 @@ OPTIONAL_PERMISSION_FIELDS = {
     "can_use_ai": "flare_ai.use_assistant",
     "can_manage_lines_crossings": "lab.manage_lines_crossings",
     "can_use_services": "lab.use_services",
+    "can_assign_tasks": "lab.assign_tasks",
 }
 
 
@@ -114,6 +115,13 @@ class UserAccessForm(forms.ModelForm):
     can_use_services = forms.BooleanField(
         required=False, initial=True, label="Services",
         help_text="Can add recordings to Services experiments (e.g., genotyping). Lab Managers and Administrators always have this.",
+    )
+    can_assign_tasks = forms.BooleanField(
+        required=False, label="Assign tasks",
+        help_text=(
+            "Can assign Needs attention tasks (from a problem or as free text) and dismiss any task. "
+            "Lab Managers and Administrators always have this."
+        ),
     )
     colour = forms.RegexField(
         regex=r"^#[0-9a-fA-F]{6}$",
@@ -246,6 +254,7 @@ class UserAccessForm(forms.ModelForm):
                 getattr(settings, "FLARE_AI_GROUP_NAME", "").strip() or "FLARE AI users",
             ),
             ("can_use_services", "lab.use_services", "Services users"),
+            ("can_assign_tasks", "lab.assign_tasks", "Task assigners"),
         ]
         if role in ROLES_WITH_ALL_PERMISSIONS:
             # Implied by the role: keep what is stored for a later role change.

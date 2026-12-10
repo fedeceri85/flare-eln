@@ -1,0 +1,43 @@
+{% load user_display %}
+<div class="table-card">
+    <div class="table-scroll">
+        <table class="data-table task-table">
+            <thead>
+                <tr>
+                    <th>Task</th><th>Animals</th><th>People</th><th>Assigned by</th><th>Date</th>{% if can_assign_tasks %}<th><span class="visually-hidden">Actions</span></th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr{% if row.is_mine %} class="task-mine"{% endif %}>
+                        <td>
+                            <strong>{{ row.task.title }}</strong>
+                            {% if row.task.note %}<div class="task-note">{{ row.task.note|linebreaksbr }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if row.is_problem %}
+                                {% if row.remaining_count == 1 %}
+                                    <a class="mouse-link" href="{{ row.summary_url }}">{{ row.remaining_ids.0 }}</a>
+                                {% else %}
+                                    <a href="{{ row.summary_url }}">{{ row.remaining_count }} animals</a>
+                                {% endif %}
+                                {% if row.remaining_count != row.total_count %}<div class="task-note">{{ row.remaining_count }} of {{ row.total_count }} still to fix</div>{% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="lab-check-people">{% for person in row.task.people.all %}{% procedure_user_tag person %}{% endfor %}</td>
+                        <td>{% procedure_user_tag row.task.assigned_by fallback="—" %}</td>
+                        <td>{{ row.task.created_at|date:"d/m/Y" }}</td>
+                        {% if can_assign_tasks %}
+                            <td>
+                                <form method="post" action="{% url 'lab:dismiss_task' row.task.pk %}" class="inline-form" onsubmit="return confirm('Dismiss this task?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="button button-small">Dismiss</button>
+                                </form>
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

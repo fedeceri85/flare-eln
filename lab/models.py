@@ -1614,6 +1614,7 @@ class WorkspaceSettings(models.Model):
             ("manage_user_access", "Can manage FLARE user access"),
             ("manage_lines_crossings", "Can manage lines and crossings"),
             ("use_services", "Can use Services"),
+            ("assign_tasks", "Can assign tasks"),
         ]
 
     def __str__(self):
@@ -1647,3 +1648,46 @@ class UserAppearance(models.Model):
 
     def __str__(self):
         return f"{self.user.get_username()} appearance"
+
+
+class Task(models.Model):
+    """Work on the Needs attention page for one or more people.
+
+    A task assigned from a problem group keeps the check and its animals, and
+    closes by itself once none of them breaks that rule (see lab/tasks.py). A
+    free-text task has no check and stays open until dismissed. Only someone
+    who can assign tasks (lab/access.py) creates or dismisses tasks.
+    """
+
+    FIXED = "fixed"
+    DISMISSED = "dismissed"
+    CLOSE_REASONS = [(FIXED, "Fixed"), (DISMISSED, "Dismissed")]
+
+    title = models.CharField(max_length=200)
+    note = models.TextField(blank=True)
+    check_key = models.CharField(
+        max_length=40, blank=True,
+        help_text="Needs attention check the task came from; blank for a free-text task.",
+    )
+    mice = models.ManyToManyField(Mouse, blank=True, related_name="tasks")
+    people = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="tasks")
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    close_reason = models.CharField(max_length=20, choices=CLOSE_REASONS, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["closed_at"], name="lab_task_closed_idx")]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_open(self):
+        return self.closed_at is None
