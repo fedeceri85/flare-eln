@@ -208,6 +208,7 @@ compose.*.yml, Dockerfile
 - [Docker instructions](DOCKER-INSTRUCTIONS)
 - [AI assistant](flare_ai/README.md)
 - [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md): setting up, checks and how to propose changes
 
 ## License
 
