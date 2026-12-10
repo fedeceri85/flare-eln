@@ -204,7 +204,8 @@ PROJECT_TABLE_COLUMN_SPECS = [
         "label": "Name",
         "sort": "name",
         "url": lambda project: reverse("lab:experiments_page", args=[project.pk]),
-        "link_class": "mouse-link",
+        "link_class": "drilldown-link",
+        "title": "Open this project's experiments",
         "cell_class": "compact-text-cell",
     },
     {
@@ -274,7 +275,8 @@ EXPERIMENT_TABLE_COLUMN_SPECS = [
             "lab:recordings_page",
             args=[experiment.project_id, experiment.pk],
         ),
-        "link_class": "mouse-link",
+        "link_class": "drilldown-link",
+        "title": "Open this experiment's recordings",
         "cell_class": "compact-text-cell",
     },
     {
@@ -1031,6 +1033,60 @@ def build_mouse_selector_table(
     }
 
 
+def drilldown_count_label(count, singular, plural):
+    return f"{count} {singular if count == 1 else plural}"
+
+
+def project_experiments_count_cell(project):
+    """Link from a project row to its experiments, saying how many there are.
+
+    The projects page annotates the counts; other callers fall back to a query.
+    """
+    current = getattr(project, "current_experiment_count", None)
+    if current is None:
+        current = project.experiments.filter(archived=False).count()
+    archived = getattr(project, "archived_experiment_count", None)
+    if archived is None:
+        archived = project.experiments.filter(archived=True).count()
+
+    url = reverse("lab:experiments_page", args=[project.pk])
+    if current:
+        label = drilldown_count_label(current, "experiment", "experiments")
+    elif archived:
+        # Only archived experiments: open the Archived tab, not an empty list.
+        label = drilldown_count_label(archived, "archived experiment", "archived experiments")
+        url = f"{url}?{urlencode({'status': 'archived'})}"
+    else:
+        label = "No experiments yet"
+    return {
+        "value": label,
+        "class": "drilldown-count-cell",
+        "url": url,
+        "link_class": "drilldown-count level-experiment" + ("" if current else " is-empty"),
+        "title": "Open this project's experiments",
+    }
+
+
+def experiment_recordings_count_cell(experiment):
+    """Link from an experiment row to its recordings, saying how many there are."""
+    count = getattr(experiment, "recording_count", None)
+    if count is None:
+        count = experiment.recordings.count()
+    return {
+        "value": (
+            drilldown_count_label(count, "recording", "recordings")
+            if count else "No recordings yet"
+        ),
+        "class": "drilldown-count-cell",
+        "url": reverse(
+            "lab:recordings_page",
+            args=[experiment.project_id, experiment.pk],
+        ),
+        "link_class": "drilldown-count level-recording" + ("" if count else " is-empty"),
+        "title": "Open this experiment's recordings",
+    }
+
+
 def build_projects_table(
     projects,
     current_sort,
@@ -1039,13 +1095,16 @@ def build_projects_table(
     return_url=None,
     user=None,
 ):
+    name_column, *other_columns = build_sortable_columns(
+        PROJECT_TABLE_COLUMN_SPECS,
+        current_sort,
+        current_direction,
+        query_params,
+    )
     columns = [
-        *build_sortable_columns(
-            PROJECT_TABLE_COLUMN_SPECS,
-            current_sort,
-            current_direction,
-            query_params,
-        ),
+        name_column,
+        {"label": "Experiments", "class": "drilldown-count-cell"},
+        *other_columns,
         {
             "label": "Actions",
             "class": "action-cell",
@@ -1061,13 +1120,15 @@ def build_projects_table(
         if return_url:
             edit_url = f"{edit_url}?{urlencode({'return_url': return_url})}"
 
+        name_cell, *other_cells = [
+            build_cell(project, spec) for spec in PROJECT_TABLE_COLUMN_SPECS
+        ]
         rows.append(
             {
                 "cells": [
-                    *[
-                        build_cell(project, spec)
-                        for spec in PROJECT_TABLE_COLUMN_SPECS
-                    ],
+                    name_cell,
+                    project_experiments_count_cell(project),
+                    *other_cells,
                     {
                         "value": "Edit",
                         "class": "action-cell",
@@ -1094,13 +1155,16 @@ def build_experiments_table(
     return_url=None,
     user=None,
 ):
+    name_column, *other_columns = build_sortable_columns(
+        EXPERIMENT_TABLE_COLUMN_SPECS,
+        current_sort,
+        current_direction,
+        query_params,
+    )
     columns = [
-        *build_sortable_columns(
-            EXPERIMENT_TABLE_COLUMN_SPECS,
-            current_sort,
-            current_direction,
-            query_params,
-        ),
+        name_column,
+        {"label": "Recordings", "class": "drilldown-count-cell"},
+        *other_columns,
         {
             "label": "Actions",
             "class": "action-cell",
@@ -1118,13 +1182,16 @@ def build_experiments_table(
         if return_url:
             edit_url = f"{edit_url}?{urlencode({'return_url': return_url})}"
 
+        name_cell, *other_cells = [
+            build_cell(experiment, spec)
+            for spec in EXPERIMENT_TABLE_COLUMN_SPECS
+        ]
         rows.append(
             {
                 "cells": [
-                    *[
-                        build_cell(experiment, spec)
-                        for spec in EXPERIMENT_TABLE_COLUMN_SPECS
-                    ],
+                    name_cell,
+                    experiment_recordings_count_cell(experiment),
+                    *other_cells,
                     {
                         "value": "Edit",
                         "class": "action-cell",
@@ -1642,6 +1709,8 @@ def build_cell(obj, spec, *, genotype_labels=None):
     if url_factory:
         cell["url"] = url_factory(obj)
         cell["link_class"] = spec.get("link_class", "")
+        if spec.get("title"):
+            cell["title"] = spec["title"]
 
     return cell
 

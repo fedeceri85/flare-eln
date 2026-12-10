@@ -4,6 +4,7 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Projects and Experiments tables now show where each row leads. A new **Experiments** column on Projects ("12 experiments ›") and **Recordings** column on Experiments ("48 recordings ›") give the count in the next level's colour and open that list; empty ones read **No experiments yet** / **No recordings yet**. A project whose experiments are all archived shows, for example, **2 archived experiments ›** and opens the Archived tab. Project and experiment names now end in a › arrow, with a tooltip saying what they open, instead of looking like animal links.
 - Fixed: in an animal summary for animals on a licence you are not registered on, the long "You can only edit animals..." message squeezed the tabs. It now appears on its own line under the selected animals.
 
 ## 0.12.0 (2026-12-10)
