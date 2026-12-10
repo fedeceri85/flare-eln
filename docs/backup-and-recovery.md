@@ -159,7 +159,7 @@ Use this after losing the server, or for the yearly drill. You need a bundle, co
 
 ## Roll back a failed upgrade
 
-Before every release the updater saves `backups/pre_<version>_<time>.sql.gz` (database only, plain SQL) and records the previous image in `automation/previous-image`. If an upgrade leaves FLARE-ELN broken and you need the previous version back:
+Before every release the updater saves `backups/pre_<version>_<time>.sql.gz` (database only, plain SQL) and records the previous image in `automation/previous-image`. That image stays on the NAS until the next update; older FLARE images are removed after each successful update, so a rollback can only go back one release. If an upgrade leaves FLARE-ELN broken and you need the previous version back:
 
 ```bash
 sudo /volume1/docker/flare-eln/automation/rollback_upgrade.sh

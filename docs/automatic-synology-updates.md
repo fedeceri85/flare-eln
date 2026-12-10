@@ -413,6 +413,12 @@ run the task again. That preflight error does not stop or change the website.
 | Backup fails before migrations | Original web container is restarted; a `FAILED` marker blocks further deployments |
 | Migration, restart, or final check fails | Deployment stops; a `FAILED` marker blocks further deployments |
 
+After a successful update the script removes old FLARE images to save space.
+It keeps the image now running and the one it replaced (`previous-image`), which
+a rollback needs. Only `ghcr.io/fedeceri85/flare-eln` images are removed, never
+one that any container still uses, and a failed clean-up only prints a warning:
+the update still counts as successful. Other images on the NAS are not touched.
+
 If a deployment-stage failure occurs, disable the task. The website may be
 stopped or may be running the new image without passing checks. The script does
 not automatically restore a database or roll back application code.

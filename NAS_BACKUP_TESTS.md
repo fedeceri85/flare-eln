@@ -64,5 +64,11 @@ sudo rm -rf /volume1/docker/flare-eln-test
 - Create the DSM Task Scheduler task (see the docs) and run it once by hand.
 - Check `automation/backup.log`, and check that no `BACKUP_FAILED` marker was written.
 
-## 4. Done
+## 4. Old image clean-up (at the next release)
+The updater now removes old FLARE images after a successful update, keeping the current and previous ones.
+1. Copy the new `scripts/auto_update_synology_release.sh` to `automation/` (same owner and `chmod 700` as before).
+2. Before the release, list the images: `sudo docker image ls ghcr.io/fedeceri85/flare-eln`.
+3. After the updater installs the release, check that `update.log` ends with "Old image clean-up done", and that the same list now shows only the new image and the one before it.
+
+## 5. Done
 Merge the branch and delete this file.
