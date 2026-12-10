@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use FLARE-ELN in your research, please cite it as below."
+type: software
+title: "FLARE-ELN: FAIR Lab Animal Records & Experiments"
+abstract: >-
+  Self-hosted electronic lab notebook for animal research. Colonies, licences,
+  procedures, experiments and recordings are linked in one place, so any
+  recording can be traced back to its animal, genotype and procedures.
+  Includes an optional AI assistant and runs with Docker.
+authors:
+  - given-names: Federico
+    family-names: Ceriani
+    orcid: "https://orcid.org/0000-0002-5366-341X"
+    affiliation: University of Sheffield
+version: 0.12.0
+date-released: "2026-12-10"
+license: AGPL-3.0-only
+repository-code: "https://github.com/fedeceri85/flare-eln"
+keywords:
+  - electronic lab notebook
+  - animal research
+  - colony management
+  - laboratory information management
+  - research data management
+  - FAIR data
+  - neuroscience

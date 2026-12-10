@@ -66,7 +66,7 @@ git diff --name-only --diff-filter=A v0.11.1..HEAD -- '*/migrations/0*.py'
 ## Making a release
 
 1. Choose the version number from the table above, from what is under `## Unreleased` and the checks in *Release notes*.
-2. On `dev_branch`: check that the **Tests** workflow passed on the latest push, then in `CHANGELOG.md` rename `## Unreleased` to `## X.Y.Z (date)`, add a new empty `## Unreleased` above it, and commit.
+2. On `dev_branch`: check that the **Tests** workflow passed on the latest push, then in `CHANGELOG.md` rename `## Unreleased` to `## X.Y.Z (date)`, add a new empty `## Unreleased` above it, set `version` and `date-released` in `CITATION.cff`, and commit.
 3. Fast-forward `main` and tag it:
    ```bash
    git switch main
