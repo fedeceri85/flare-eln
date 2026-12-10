@@ -4,6 +4,7 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Fixed: after editing animals from a popup and coming back to a table (recordings, animals, procedures and others), changing the number of rows, sorting, changing page or saving another change could open the same popup again unexpectedly. The popup now reopens only once, right after the edit.
 - **Needs attention** has a new check, **Procedures without a severity**: animals (alive or deceased) that have at least one procedure (cancelled ones excluded) but no severity experienced set.
 - Security: the image library Pillow is updated to 13.0, which fixes 42 known vulnerabilities in reading and saving images.
 - Import from spreadsheet now uses the same text size as the rest of the site; its text, buttons and tables were one size smaller.

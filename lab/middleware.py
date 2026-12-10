@@ -1,6 +1,12 @@
+from urllib.parse import parse_qsl, urlencode
+
 from django.core.exceptions import PermissionDenied
 
 from .access import is_researcher
+
+
+# Query parameter naming the summary a page reopens in the popup after an edit.
+SUMMARY_POPUP_PARAM = "summary_popup"
 
 
 READ_ONLY_POST_ALLOWLIST = {
@@ -64,3 +70,29 @@ class RolePermissionMiddleware:
             if match is not None and match.url_name not in READ_ONLY_POST_ALLOWLIST:
                 raise PermissionDenied
         return None
+
+
+class SummaryPopupMiddleware:
+    """Take the popup-reopen marker out of the address before any view sees it.
+
+    The page hands it to the popup script through ``request.summary_popup``
+    instead. Otherwise views copy it into pagination, sort and rows-per-page
+    links and into ``return_url`` values, and the popup reopens on later clicks.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.summary_popup = ""
+        query = request.META.get("QUERY_STRING", "")
+        if request.method in {"GET", "HEAD"} and SUMMARY_POPUP_PARAM in query:
+            pairs = parse_qsl(query, keep_blank_values=True)
+            reopen = [value for name, value in pairs if name == SUMMARY_POPUP_PARAM]
+            if reopen:
+                request.summary_popup = reopen[-1]
+                request.META["QUERY_STRING"] = urlencode(
+                    [(name, value) for name, value in pairs if name != SUMMARY_POPUP_PARAM]
+                )
+                request.__dict__.pop("GET", None)  # rebuild request.GET from the new query
+        return self.get_response(request)
