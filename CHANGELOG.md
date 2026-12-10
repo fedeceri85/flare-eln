@@ -1,8 +1,6 @@
 # Changelog
 
-Changes by release, newest first. Entries under **Unreleased** are on `dev_branch` but not yet in a release.
-
-## Unreleased
+## 0.12.0 (2026-12-10)
 
 - Fixed: after editing animals from a popup and coming back to a table (recordings, animals, procedures and others), changing the number of rows, sorting, changing page or saving another change could open the same popup again unexpectedly. The popup now reopens only once, right after the edit.
 - **Needs attention** has a new check, **Procedures without a severity**: animals (alive or deceased) that have at least one procedure (cancelled ones excluded) but no severity experienced set.
