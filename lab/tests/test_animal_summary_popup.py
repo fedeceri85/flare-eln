@@ -107,6 +107,19 @@ class AnimalSummaryPopupTests(AuthenticatedTestCase):
         self.assertNotIn("summary_popup", parse_qs(urlsplit(result.url).query))
         self.assertEqual(Mouse.objects.filter(pk__in=[mouse.pk for mouse in self.mice]).count(), 0)
 
+    def test_reopen_marker_goes_to_the_script_and_not_into_links(self):
+        # Regression: the marker was copied into rows-per-page, sort and pagination
+        # links and return_url values, so later clicks reopened the popup.
+        response = self.client.get(reverse("lab:mice_page"), {"per_page": "25", "summary_popup": self.summary_url})
+        self.assertContains(response, f'data-summary-popup-reopen="{self.summary_url}"')
+        self.assertEqual(response.content.decode().count("summary_popup"), 1)
+        self.assertNotIn("summary_popup", response.wsgi_request.GET)
+        self.assertNotIn("summary_popup", response.wsgi_request.get_full_path())
+
+    def test_pages_without_the_marker_do_not_reopen_the_popup(self):
+        response = self.client.get(reverse("lab:mice_page"))
+        self.assertNotContains(response, "data-summary-popup-reopen")
+
     def test_recording_animals_summary_may_be_framed_and_embedded(self):
         kind = RecordingType.objects.get(slug="imaging")
         project = Project.objects.create(name="Popup project")

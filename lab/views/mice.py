@@ -27,6 +27,7 @@ from django.views.decorators.http import require_http_methods
 from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
 from ..parentage import apply_parentage, parentage_transaction
 from ..family import parent_group_version
+from ..middleware import SUMMARY_POPUP_PARAM
 from ..history import current_animal_tracker, track_animal_changes, track_procedure_changes
 from ..animal_summary import build_animal_recording_sections
 from ..forms import (
@@ -308,8 +309,6 @@ def animal_editor_continuation_url(request):
 
 
 RENAMED_ID_QUERY_KEYS = {"selected_mouse", "mouse"}
-# ``summary_popup`` is the summary a page reopens in the popup after an edit.
-SUMMARY_POPUP_PARAM = "summary_popup"
 NESTED_URL_QUERY_KEYS = {"return_url", SUMMARY_POPUP_PARAM}
 
 

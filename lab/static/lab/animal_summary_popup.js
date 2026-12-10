@@ -186,11 +186,15 @@
             if (!popup.dialog.open) popup.dialog.showModal();
         }
 
+        // The server takes the marker out of the query (so no link or form on the
+        // page copies it) and passes it on the body instead.
         const current = new URL(win.location.href);
-        const reopen = current.searchParams.get(REOPEN_PARAM);
-        if (reopen) {
+        const reopen = doc.body.dataset.summaryPopupReopen || current.searchParams.get(REOPEN_PARAM);
+        if (current.searchParams.has(REOPEN_PARAM)) {
             // Drop the marker so a reload or Back does not reopen the popup again.
             win.history.replaceState(win.history.state, '', withoutParam(current, REOPEN_PARAM));
+        }
+        if (reopen) {
             const url = new URL(reopen, win.location.origin + '/');
             if (url.origin === win.location.origin && isSummaryPath(url.pathname)) open(url);
         }
