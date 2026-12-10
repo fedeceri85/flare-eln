@@ -90,6 +90,14 @@ FLARE_AI_AVAILABLE = importlib.util.find_spec("flare_ai") is not None
 FLARE_AI_ENABLED = FLARE_AI_AVAILABLE and env_bool("FLARE_AI_ENABLED", False)
 FLARE_AI_GROUP_NAME = env_first("FLARE_AI_GROUP_NAME", default="FLARE AI users")
 
+# Demonstration site with fictional data (docs/demo.md). Visitors sign in as one
+# Read-only account and nothing can be changed, whoever signs in. The demo
+# passwords are public, so the AI assistant is always off here.
+FLARE_DEMO_MODE = env_bool("FLARE_DEMO_MODE", False)
+FLARE_DEMO_USERNAME = env_first("FLARE_DEMO_USERNAME", default="ines")
+if FLARE_DEMO_MODE:
+    FLARE_AI_ENABLED = False
+
 # Uploaded viewing copies are private and served by authenticated application views.
 RECORDING_MEDIA_ROOT = Path(env_first("FLARE_MEDIA_ROOT", default=str(BASE_DIR / "media")))
 RECORDING_MEDIA_BOUNDARY = env_first("FLARE_MEDIA_BOUNDARY", default="")
@@ -130,6 +138,7 @@ MIDDLEWARE = [
     'lab.middleware.SummaryPopupMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'lab.middleware.DemoModeMiddleware',
     'lab.middleware.RolePermissionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

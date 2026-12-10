@@ -4,6 +4,7 @@ from .views import parentage as parentage_views
 from .views.maintenance import maintenance
 from .views import project_licence as licence_views
 from .views import sharing as sharing_views
+from .views.demo import demo_login
 from .views.animal_reports import animal_report
 from .views.recording_reports import recording_report
 from django.urls import path, register_converter, reverse_lazy
@@ -64,6 +65,7 @@ urlpatterns = [
         ),
         name="login",
     ),
+    path("demo/login/", demo_login, name="demo_login"),
     path(
         "logout/",
         auth_views.LogoutView.as_view(),

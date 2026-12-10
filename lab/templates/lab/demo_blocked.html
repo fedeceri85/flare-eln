@@ -1,0 +1,13 @@
+{% extends "lab/base.html" %}
+
+{% block title %}Not available in the demo{% endblock %}
+{% block page_title %}Not available in the demo{% endblock %}
+{% block main_class %}container container-narrow{% endblock %}
+
+{% block content %}
+    <div class="form-card">
+        <p>This is a public demo, so changes and administration are switched off. Everything else, including filters, summaries and report downloads, works as in a real installation.</p>
+        <p>To try adding and editing records, install FLARE-ELN on your own computer: see the <a href="https://github.com/fedeceri85/flare-eln#quick-start-docker-local">quick start</a>.</p>
+        <div class="actions"><a class="button button-primary" href="{% url 'lab:home' %}">Back to the demo</a></div>
+    </div>
+{% endblock %}
