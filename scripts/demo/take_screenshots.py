@@ -28,7 +28,7 @@ CHAT = {
     "messages": [
         {
             "role": "user",
-            "text": "Which animals in \"ABR after AAV-Otof\" have a click threshold above 60 dB?",
+            "text": "Which animals in \"ABR after noise exposure\" have a click threshold above 60 dB?",
         },
         {
             "role": "assistant",
@@ -36,13 +36,14 @@ CHAT = {
             "kind": "reply",
             "tools": [{"name": "search_experiments", "count": 1}, {"name": "search_recordings", "count": 1}],
             "text": (
-                "Four of the ten recordings in **ABR after AAV-Otof** have a click threshold above 60 dB:\n\n"
-                "- **OTF-0411** (male): 95 dB, recorded 26/11/2026\n"
-                "- **OTF-0419** (female): 88 dB, recorded 10/11/2026\n"
-                "- **OTF-0416** (male): 87 dB, recorded 19/11/2026\n"
-                "- **OTF-0418** (female): 80 dB, recorded 21/11/2026\n\n"
-                "All four are noted as the contralateral (untreated) ear. "
-                "The six treated ears range from 31 to 43 dB."
+                "Five of the ten recordings in **ABR after noise exposure** have a click threshold above 60 dB:\n\n"
+                "- **B6J-0413** (male): 73 dB, recorded 04/11/2026\n"
+                "- **B6J-0417** (male): 72 dB, recorded 23/11/2026\n"
+                "- **B6J-0414** (female): 66 dB, recorded 03/11/2026\n"
+                "- **B6J-0418** (female): 65 dB, recorded 04/12/2026\n"
+                "- **B6J-0420** (female): 61 dB, recorded 28/11/2026\n\n"
+                "All five are noted as noise exposed. "
+                "The five unexposed controls range from 25 to 37 dB."
             ),
         },
     ],

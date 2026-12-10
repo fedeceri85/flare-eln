@@ -31,7 +31,7 @@ from django.db import transaction  # noqa: E402
 from lab.forms.user_access import ROLE_GROUP_NAMES, group_for_permission  # noqa: E402
 from lab.access import CORE_ROLES  # noqa: E402
 from lab.models import (  # noqa: E402
-    Experiment, Mouse, MouseGenotype, MouseLine, Procedure, ProcedureType,
+    Crossing, Experiment, Mouse, MouseGenotype, MouseLine, Procedure, ProcedureType,
     Project, ProjectLicence, Protocol, Recording, RecordingType, Species, UserAppearance,
     resolve_crossing,
 )
@@ -63,6 +63,8 @@ def reset():
     Procedure.all_objects.all().delete()
     MouseGenotype.objects.all().delete()
     Mouse.all_objects.all().delete()
+    Crossing.objects.all().delete()
+    MouseLine.objects.all().delete()
     ProcedureType.objects.all().delete()
     Protocol.objects.all().delete()
     # Licence managers are protected, so clear them before deleting the people.
@@ -90,24 +92,24 @@ def make_genetics():
     lines = {
         name: MouseLine.objects.get_or_create(species=mouse, name=name, defaults={"is_wild_type": wt})[0]
         for name, wt in [
-            ("C57BL/6J", True), ("Otof-flox", False), ("Myo15-Cre", False),
-            ("Ai95 (GCaMP6f)", False), ("Tmc1-KO", False),
+            ("C57BL/6J", True), ("CBA/CaJ", True), ("Sst-Cre", False),
+            ("Pvalb-Cre", False), ("Ai14 (tdTomato)", False), ("Ai32 (ChR2)", False),
         ]
     }
     crossings = {
-        "otof": resolve_crossing(mouse, [lines["Myo15-Cre"], lines["Otof-flox"]])[0],
-        "gcamp": resolve_crossing(mouse, [lines["Myo15-Cre"], lines["Ai95 (GCaMP6f)"]])[0],
-        "tmc1": resolve_crossing(mouse, [lines["Tmc1-KO"]])[0],
-        "wt": resolve_crossing(mouse, [lines["C57BL/6J"]])[0],
+        "b6": resolve_crossing(mouse, [lines["C57BL/6J"]])[0],
+        "sst": resolve_crossing(mouse, [lines["Sst-Cre"], lines["Ai14 (tdTomato)"]])[0],
+        "pv": resolve_crossing(mouse, [lines["Pvalb-Cre"], lines["Ai32 (ChR2)"]])[0],
+        "cba": resolve_crossing(mouse, [lines["CBA/CaJ"]])[0],
     }
     return lines, crossings
 
 
 GENOTYPES = {
-    "otof": [("Myo15-Cre", ["cre", "wt"]), ("Otof-flox", ["hom", "het", "wt"])],
-    "gcamp": [("Myo15-Cre", ["cre", "wt"]), ("Ai95 (GCaMP6f)", ["het", "hom"])],
-    "tmc1": [("Tmc1-KO", ["hom", "het", "wt"])],
-    "wt": [("C57BL/6J", ["wt"])],
+    "b6": [("C57BL/6J", ["wt"])],
+    "sst": [("Sst-Cre", ["cre", "wt"]), ("Ai14 (tdTomato)", ["het", "hom"])],
+    "pv": [("Pvalb-Cre", ["cre", "wt"]), ("Ai32 (ChR2)", ["hom", "het", "wt"])],
+    "cba": [("CBA/CaJ", ["wt"])],
 }
 
 
@@ -115,10 +117,10 @@ def make_animals(users, lines, crossings, protocols):
     breeders = [users["maya"], users["tom"], users["priya"]]
     animals = []
     plan = [
-        ("OTF", "otof", protocols["hearing"], 14, date(2026, 9, 18)),
-        ("GC6", "gcamp", protocols["hearing"], 10, date(2026, 10, 9)),
-        ("TMC", "tmc1", protocols["breeding"], 10, date(2026, 10, 30)),
-        ("B6J", "wt", protocols["breeding"], 6, date(2026, 8, 21)),
+        ("B6J", "b6", protocols["hearing"], 14, date(2026, 9, 18)),
+        ("SST", "sst", protocols["hearing"], 10, date(2026, 8, 7)),
+        ("PVC", "pv", protocols["breeding"], 10, date(2026, 10, 30)),
+        ("CBA", "cba", protocols["breeding"], 6, date(2025, 2, 21)),
     ]
     serial = 410
     for prefix, crossing_key, protocol, count, dob in plan:
@@ -157,34 +159,42 @@ def make_procedures(users, animals):
         for name, desc in [
             ("Ear biopsy", "Ear tissue for genotyping"),
             ("ABR recording", "Auditory brainstem response under anaesthesia"),
-            ("Round-window AAV injection", "Unilateral cochlear injection"),
-            ("Two-photon imaging", "In vivo cochlear imaging"),
+            ("Noise exposure", "Octave-band noise under anaesthesia"),
+            ("Cranial window", "Chronic window over auditory cortex"),
+            ("Two-photon imaging", "In vivo imaging of auditory cortex"),
         ]
     }
+    exposed = set()
     staff = [users["maya"], users["tom"], users["priya"], users["lukas"]]
     for animal in animals:
         Procedure.objects.create(
             mouse=animal, procedure_type=types["Ear biopsy"], performed_by=rng.choice(staff),
             date=animal.date_of_birth + timedelta(days=rng.randint(10, 14)),
         )
-        if animal.mouse_id.startswith("OTF") and rng.random() < 0.7:
+        if animal.mouse_id.startswith("B6J") and rng.random() < 0.6:
+            exposed.add(animal.mouse_id)
             Procedure.objects.create(
-                mouse=animal, procedure_type=types["Round-window AAV injection"], performed_by=users["priya"],
-                date=animal.date_of_birth + timedelta(days=rng.randint(28, 35)), notes="AAV-Otof dual vector, right ear.",
+                mouse=animal, procedure_type=types["Noise exposure"], performed_by=users["priya"],
+                date=animal.date_of_birth + timedelta(days=rng.randint(28, 35)), notes="8-16 kHz, 100 dB SPL, 2 h.",
             )
-        if animal.mouse_id[:3] in {"OTF", "TMC"} and rng.random() < 0.6:
+        if animal.mouse_id[:3] in {"B6J", "CBA"} and rng.random() < 0.7:
             Procedure.objects.create(
                 mouse=animal, procedure_type=types["ABR recording"], performed_by=rng.choice([users["priya"], users["lukas"]]),
-                date=min(TODAY, animal.date_of_birth + timedelta(days=rng.randint(30, 60))),
+                date=min(TODAY, animal.date_of_birth + timedelta(days=rng.randint(45, 70))),
             )
-        if animal.mouse_id.startswith("GC6") and rng.random() < 0.6:
+        if animal.mouse_id.startswith("SST") and rng.random() < 0.7:
+            window = animal.date_of_birth + timedelta(days=rng.randint(56, 63))
+            Procedure.objects.create(
+                mouse=animal, procedure_type=types["Cranial window"], performed_by=users["tom"], date=window,
+            )
             Procedure.objects.create(
                 mouse=animal, procedure_type=types["Two-photon imaging"], performed_by=users["tom"],
-                date=min(TODAY, animal.date_of_birth + timedelta(days=rng.randint(8, 12))),
+                date=min(TODAY, window + timedelta(days=rng.randint(14, 28))),
             )
+    return exposed
 
 
-def make_projects(users, animals):
+def make_projects(users, animals, exposed):
     abr = RecordingType.objects.get(slug="abr")
     imaging = RecordingType.objects.get(slug="imaging")
 
@@ -195,36 +205,36 @@ def make_projects(users, animals):
         item.members.set([owner, *members])
         return item
 
-    otof = project("Otoferlin gene therapy", users["priya"], [users["lukas"], users["maya"]],
-                   "Dual-AAV Otof restoration in hair-cell-specific knockouts.", date(2026, 9, 1))
-    imaging_project = project("Hair-cell calcium imaging", users["tom"], [users["priya"]],
-                              "In vivo GCaMP6f imaging of developing inner hair cells.", date(2026, 10, 1))
-    project("Noise-induced hearing loss", users["lukas"], [users["maya"]],
-            "Threshold shifts after moderate noise exposure.", date(2026, 11, 10))
-    project("Ageing cohort (C57BL/6J)", users["maya"], [],
-            "Longitudinal ABR in wild-type controls.", date(2025, 3, 1), active=False)
+    noise = project("Noise-induced hearing loss", users["priya"], [users["lukas"], users["maya"]],
+                    "Threshold shifts and recovery after a single noise exposure.", date(2026, 9, 1))
+    imaging_project = project("Interneurons in auditory cortex", users["tom"], [users["priya"]],
+                              "Two-photon imaging of Sst interneurons during sound presentation.", date(2026, 10, 1))
+    project("Optogenetics of PV interneurons", users["lukas"], [users["maya"]],
+            "Silencing parvalbumin interneurons during tone detection.", date(2026, 11, 10))
+    project("Ageing cohort (CBA/CaJ)", users["maya"], [],
+            "Longitudinal ABR in a strain without early hearing loss.", date(2025, 3, 1), active=False)
 
     abr_experiment = Experiment.objects.create(
-        project=otof, name="ABR after AAV-Otof", recording_type=abr, created_by=users["priya"],
-        start_date=date(2026, 10, 20), description="Click and tone thresholds 2-6 weeks after injection.",
+        project=noise, name="ABR after noise exposure", recording_type=abr, created_by=users["priya"],
+        start_date=date(2026, 10, 20), description="Click and tone thresholds 2-6 weeks after exposure.",
     )
     Experiment.objects.create(
-        project=otof, name="Baseline ABR, untreated", recording_type=abr, created_by=users["lukas"],
+        project=noise, name="Baseline ABR", recording_type=abr, created_by=users["lukas"],
         start_date=date(2026, 10, 15),
     )
     imaging_experiment = Experiment.objects.create(
-        project=imaging_project, name="P8-P12 spontaneous activity", recording_type=imaging,
+        project=imaging_project, name="Sound-evoked activity", recording_type=imaging,
         created_by=users["tom"], start_date=date(2026, 10, 18),
     )
 
-    for animal in [a for a in animals if a.mouse_id.startswith("OTF")][:10]:
-        treated = rng.random() < 0.6
-        base = 35 if treated else 85
+    for animal in [a for a in animals if a.mouse_id.startswith("B6J")][:10]:
+        treated = animal.mouse_id in exposed
+        base = 65 if treated else 30
         recording = Recording.objects.create(
             experiment=abr_experiment, recording_type=abr, owner=rng.choice([users["priya"], users["lukas"]]),
-            recording_date=animal.date_of_birth + timedelta(days=rng.randint(45, 70)),
+            recording_date=min(TODAY, animal.date_of_birth + timedelta(days=rng.randint(45, 70))),
             data_paths=[f"/data/abr/2026/{animal.mouse_id}"],
-            notes="Treated ear" if treated else "Contralateral (untreated)",
+            notes="Noise exposed" if treated else "Unexposed control",
             values={
                 "anaesthetic": "Ketamine/xylazine",
                 "click_threshold_db": base + rng.randint(-5, 10),
@@ -235,11 +245,11 @@ def make_projects(users, animals):
         )
         recording.mice.set([animal])
 
-    for animal in [a for a in animals if a.mouse_id.startswith("GC6")][:6]:
+    for animal in [a for a in animals if a.mouse_id.startswith("SST")][:6]:
         for sequence in (1, 2):
             recording = Recording.objects.create(
                 experiment=imaging_experiment, recording_type=imaging, owner=users["tom"],
-                recording_date=animal.date_of_birth + timedelta(days=rng.randint(8, 12)),
+                recording_date=min(TODAY, animal.date_of_birth + timedelta(days=rng.randint(75, 100))),
                 data_paths=[f"/data/imaging/{animal.mouse_id}/seq{sequence:02d}"],
                 values={
                     "sequence_number": sequence, "objective": "16x", "pixel_width": 1024, "pixel_height": 256,
@@ -267,18 +277,18 @@ def main():
     protocols = {
         "breeding": Protocol.objects.create(
             licence_reference="PP0000000", protocol_number=1,
-            name="Breeding and maintenance of genetically altered mice", max_severity="Mild",
+            name="Protocol 1", max_severity="Mild",
         ),
         "hearing": Protocol.objects.create(
             licence_reference="PP0000000", protocol_number=2,
-            name="Assessment and restoration of auditory function", max_severity="Moderate",
+            name="Protocol 2", max_severity="Moderate",
         ),
     }
     register_on_licences(users)
     lines, crossings = make_genetics()
     animals = make_animals(users, lines, crossings, protocols)
-    make_procedures(users, animals)
-    make_projects(users, animals)
+    exposed = make_procedures(users, animals)
+    make_projects(users, animals, exposed)
     print(f"Demo data ready: {len(animals)} animals, {Procedure.objects.count()} procedures, "
           f"{Recording.objects.count()} recordings. Sign in as 'maya' / '{DEMO_PASSWORD}'.")
 
