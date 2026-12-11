@@ -15,6 +15,8 @@ authors:
 version: 0.13.0
 date-released: "2026-12-11"
 license: AGPL-3.0-only
+# Zenodo concept DOI: always resolves to the latest archived release.
+doi: 10.5281/zenodo.25093219
 repository-code: "https://github.com/fedeceri85/flare-eln"
 keywords:
   - electronic lab notebook

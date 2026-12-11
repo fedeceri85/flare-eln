@@ -76,6 +76,6 @@ git diff --name-only --diff-filter=A v0.11.1..HEAD -- '*/migrations/0*.py'
    git switch dev_branch
    ```
 4. On GitHub, open **Releases → Draft a new release** and choose the tag. Fill in the four sections above.
-5. **Publish release.** This deploys it: the *Publish release image* workflow runs all the tests and the image smoke test on the tag, and only then builds and publishes the image. NAS updaters install it at their next run.
+5. **Publish release.** This deploys it: the *Publish release image* workflow runs all the tests and the image smoke test on the tag, and only then builds and publishes the image. NAS updaters install it at their next run. Zenodo archives the release by itself and gives it a version DOI; the concept DOI in `CITATION.cff` and the README never changes.
 
 If the publish workflow fails, no image is published and NAS installations stay on the previous version. Fix the problem on `dev_branch` and release the next patch version. Do not reuse a tag.

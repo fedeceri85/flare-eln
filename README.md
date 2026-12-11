@@ -4,6 +4,7 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/fedeceri85/flare-eln/tests.yml?branch=main&label=tests)](https://github.com/fedeceri85/flare-eln/actions/workflows/tests.yml)
 [![Release image](https://img.shields.io/github/actions/workflow/status/fedeceri85/flare-eln/publish-image.yml?label=release%20image)](https://github.com/fedeceri85/flare-eln/actions/workflows/publish-image.yml)
 [![Licence](https://img.shields.io/github/license/fedeceri85/flare-eln)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25093219.svg)](https://doi.org/10.5281/zenodo.25093219)
 
 **FAIR Lab Animal Records & Experiments**: an electronic lab notebook (ELN)
 
@@ -26,6 +27,7 @@ It is a Django application built for small research groups. A typical deployment
 - [Running the tests](#running-the-tests)
 - [Project layout](#project-layout)
 - [Further documentation](#further-documentation)
+- [Citing FLARE-ELN](#citing-flare-eln)
 - [Acknowledgements](#acknowledgements)
 - [License](#license)
 
@@ -213,6 +215,14 @@ compose.*.yml, Dockerfile
 - [AI assistant](flare_ai/README.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md): setting up, checks and how to propose changes
+
+## Citing FLARE-ELN
+
+If you use FLARE-ELN in your research, please cite it. Every release is archived on Zenodo; this DOI always points to the latest one:
+
+> Ceriani, F. *FLARE-ELN: FAIR Lab Animal Records & Experiments*. Zenodo. https://doi.org/10.5281/zenodo.25093219
+
+To cite the exact version you used, open the DOI link and pick that version's own DOI from the **Versions** list. [CITATION.cff](CITATION.cff) has the full metadata, and GitHub's **Cite this repository** button (in the sidebar) gives it as APA or BibTeX.
 
 ## Acknowledgements
 
