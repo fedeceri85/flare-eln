@@ -88,8 +88,10 @@ engine.
   account, base image, and dependencies remain trusted.
 - Permission checks cover Unix owner/mode bits, not the full Synology ACL model.
   Trusted-administrator access must also be enforced through DSM permissions.
-- Concurrent manual changes to Compose, `.env`, container state, or the database
-  during deployment are outside the updater's lock. Do not make those changes
+- The backup, restore and rollback scripts share a lock with the updater: it
+  skips a run while `backup.lock` is held, and they wait while `update.lock` is.
+  Other concurrent manual changes to Compose, `.env`, container state, or the
+  database during deployment are outside the updater's lock. Do not make those changes
   while the task is running.
 - HTTP checks run inside the container. They do not verify public HTTPS, reverse
   proxy configuration, DNS, certificates, or outside connectivity.

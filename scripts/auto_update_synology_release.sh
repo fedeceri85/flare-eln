@@ -138,6 +138,20 @@ if [ -f "$STATE_DIR/FAILED" ]; then
   echo "ERROR: previous deployment failed. Read $STATE_DIR/update.log and the recovery guide."
   exit 1
 fi
+# The backup scripts (backup_flare.sh, scheduled_backup.sh, restore_flare.sh,
+# rollback_upgrade.sh) hold backup.lock here, a folder with their PID. Never stop
+# or migrate the site under them: skip this run, the next scheduled one retries.
+# They in turn wait while update.lock is held, so the two never overlap.
+BACKUP_LOCK="$STATE_DIR/backup.lock"
+[ ! -L "$BACKUP_LOCK" ] || fail "Refusing symbolic link: $BACKUP_LOCK"
+if [ -d "$BACKUP_LOCK" ]; then
+  BACKUP_PID="$(cat "$BACKUP_LOCK/pid" 2>/dev/null || true)"
+  if ! [[ "$BACKUP_PID" =~ ^[0-9]+$ ]] || kill -0 "$BACKUP_PID" 2>/dev/null; then
+    echo "A backup, restore or rollback is running ($BACKUP_LOCK); skipping this run. The next scheduled run will check again."
+    exit 0
+  fi
+  echo "Ignoring $BACKUP_LOCK: the backup that left it is no longer running."
+fi
 
 cd "$PROJECT_DIR"
 if [ ! -f .env ] || [ ! -f "$COMPOSE_FILE" ]; then
@@ -153,6 +167,40 @@ else
   exit 1
 fi
 compose() { "${COMPOSE[@]}" --env-file "$PROJECT_DIR/.env" -f "$COMPOSE_FILE" "$@"; }
+
+# After a successful update, remove FLARE images other than the one now running
+# and the one it replaced (kept so rollback_upgrade.sh can go back to it). Only
+# images from this repository are touched, never one a container still uses
+# (stopped ones included), and nothing here can fail the update.
+IMAGE_REPOSITORY=ghcr.io/fedeceri85/flare-eln
+remove_old_images() {
+  local keep_current="$1" keep_previous="$2" containers in_use id ref removed=0
+  containers="$(docker ps -aq)" || return 1
+  in_use=""
+  if [ -n "$containers" ]; then
+    # shellcheck disable=SC2086 # one container ID per word
+    in_use="$(docker inspect --format '{{.Image}}' $containers)" || return 1
+  fi
+  for id in $(docker image ls --no-trunc --quiet "$IMAGE_REPOSITORY" | sort -u); do
+    if [ "$id" = "$keep_current" ] || [ "$id" = "$keep_previous" ] || grep -qxF "$id" <<< "$in_use"; then
+      continue
+    fi
+    # Remove this repository's tags, then its digests; the image goes with the
+    # last reference. References from other repositories are left alone.
+    for ref in $(docker image inspect --format '{{range .RepoTags}}{{println .}}{{end}}{{range .RepoDigests}}{{println .}}{{end}}' "$id"); do
+      case "$ref" in
+        "$IMAGE_REPOSITORY:"*|"$IMAGE_REPOSITORY@"*) docker image rm "$ref" >/dev/null 2>&1 || true ;;
+      esac
+    done
+    if docker image inspect "$id" >/dev/null 2>&1; then
+      echo "Kept old image ${id#sha256:} (still referenced elsewhere)."
+    else
+      echo "Removed old image ${id#sha256:}."
+      removed=$((removed + 1))
+    fi
+  done
+  echo "Old image clean-up done: $removed removed; kept the current and previous images."
+}
 
 # Older Synology Compose releases lack `config --images`. Validate first, then
 # inspect only web's image/build settings without printing resolved secrets.
@@ -252,6 +300,7 @@ export FLARE_IMAGE
 [[ "$FLARE_IMAGE" =~ ^ghcr\.io/fedeceri85/flare-eln@sha256:[a-f0-9]{64}$ ]] || fail "Invalid image digest returned by the container."
 printf '%s\n' "$FLARE_IMAGE" > "$STATE_DIR/candidate-image"
 docker inspect --format '{{.Config.Image}}' "$WEB_ID" > "$STATE_DIR/previous-image"
+PREVIOUS_IMAGE_ID="$(docker inspect --format '{{.Image}}' "$WEB_ID")"
 
 echo "Checking the downloaded image before stopping the current website..."
 compose run --rm --no-deps -T web python manage.py check
@@ -320,3 +369,6 @@ printf '%s\n' "$FLARE_IMAGE" > "$STATE_DIR/deployed-image"
 docker inspect --format '{{.Image}}' "$(compose ps -q web)" > "$STATE_DIR/deployed-image-id"
 DEPLOYING=0
 echo "SUCCESS: deployed $RELEASE_TAG ($FLARE_IMAGE)."
+echo "Removing old FLARE images (keeping the current and previous ones)..."
+remove_old_images "$(cat "$STATE_DIR/deployed-image-id")" "$PREVIOUS_IMAGE_ID" \
+  || echo "WARNING: could not remove old images. The update itself succeeded."

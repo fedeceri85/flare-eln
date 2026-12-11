@@ -44,6 +44,7 @@ GitHub builds the image; the NAS downloads it, backs up, migrates, and restarts.
 After converting to images, use the scheduled updater instead of the manual
 build-from-source update script above.
 
-Manual Synology backup:
-bash scripts/backup_synology_db.sh
+Backups (database, media and .env, with nightly verify and retention):
+Follow docs/backup-and-recovery.md. For a one-off manual backup on the NAS:
+sudo /volume1/docker/flare-eln/automation/backup_flare.sh
 
