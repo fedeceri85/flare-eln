@@ -12,8 +12,8 @@ authors:
     family-names: Ceriani
     orcid: "https://orcid.org/0000-0002-5366-341X"
     affiliation: University of Sheffield
-version: 0.12.0
-date-released: "2026-12-10"
+version: 0.13.0
+date-released: "2026-12-11"
 license: AGPL-3.0-only
 repository-code: "https://github.com/fedeceri85/flare-eln"
 keywords:
