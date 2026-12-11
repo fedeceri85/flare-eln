@@ -420,6 +420,9 @@ It keeps the image now running and the one it replaced (`previous-image`), which
 a rollback needs. Only `ghcr.io/fedeceri85/flare-eln` images are removed, never
 one that any container still uses, and a failed clean-up only prints a warning:
 the update still counts as successful. Other images on the NAS are not touched.
+To check it after a release, compare `sudo docker image ls ghcr.io/fedeceri85/flare-eln`
+before and after the update: afterwards only the new image and the one before it
+should be listed, and `update.log` should end with "Old image clean-up done".
 
 If a deployment-stage failure occurs, disable the task. The website may be
 stopped or may be running the new image without passing checks. The script does

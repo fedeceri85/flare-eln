@@ -23,7 +23,7 @@ Hyper Backup (or any file-level copy) copies the database's `postgres-data` fold
 
 ## Scripts
 
-All in `scripts/`. Copy them together; they share `flare_backup_common.sh`.
+All in `scripts/`. Copy them together, into one folder; they share `flare_backup_common.sh` and call each other from the folder they are in. Always run them from that folder (on Synology `automation/`), also when testing against another stack with `FLARE_BACKUP_CONFIG`.
 
 | Script | Purpose |
 | --- | --- |
@@ -82,22 +82,30 @@ Both sides need the current scripts: copy the new `auto_update_synology_release.
    sudo chmod 700 backup_flare.sh verify_flare_backup.sh restore_flare.sh rollback_upgrade.sh scheduled_backup.sh
    sudo chmod 600 flare_backup_common.sh
    ```
-   Create `backup.conf` there with your `COMPOSE_PROJECT_NAME` and run `sudo chmod 600 backup.conf`.
+   Give the updater the same owner and `chmod 700` (see [automatic Synology updates](automatic-synology-updates.md)). Create `backup.conf` there with your `COMPOSE_PROJECT_NAME`, the same value as `COMPOSE_PROJECT_NAME` in the updater task's command, then run `sudo chmod 600 backup.conf`.
 2. Run one backup and one full check by hand:
    ```bash
    sudo /volume1/docker/flare-eln/automation/backup_flare.sh
    sudo /volume1/docker/flare-eln/automation/verify_flare_backup.sh --latest
    ```
-   The check should end with `PASS`. Make sure `media.tar.gz` is roughly the size of the `media/` folder.
-3. In DSM, open **Control Panel → Task Scheduler**. If a task already runs the old database-only `backup_synology_db.sh`, edit that task and change its command as below; otherwise choose **Create → Scheduled Task → User-defined script**:
+   The check should end with `PASS`. Make sure the new `backups/flare_<time>/` holds `db.dump`, `media.tar.gz`, `env.backup` and `manifest.json`, and that `media.tar.gz` is roughly the size of the `media/` folder.
+3. Check that the updater skips while a backup runs. Fake a running backup with your SSH shell's process number:
+   ```bash
+   sudo mkdir /volume1/docker/flare-eln/automation/backup.lock
+   echo $$ | sudo tee /volume1/docker/flare-eln/automation/backup.lock/pid
+   ```
+   Add ` --check-only` to the end of the updater task's command and click **Run**. The end of `automation/update.log` should say "skipping this run". Remove ` --check-only` again, then the fake lock (`sudo rm .../backup.lock/pid` and `sudo rmdir .../backup.lock`). A forgotten fake lock is harmless: once that SSH shell is closed it counts as stale.
+4. Before the first scheduled run: retention keeps only the newest 5 `pre_*.sql.gz` updater dumps. Move any older ones you want to keep out of `backups/`.
+5. In DSM, open **Control Panel → Task Scheduler**. If a task already runs the old database-only `backup_synology_db.sh`, edit that task and replace its whole command (including any `cd` and `>> backup-task.log` redirect) as below; otherwise choose **Create → Scheduled Task → User-defined script**:
    - **General:** name it *FLARE-ELN backup*; user **root**.
-   - **Schedule:** daily, at a quiet time *before* the Hyper Backup task (e.g. 01:30).
-   - **Task Settings:** tick **Send run details by email** and **Send run details only when the script terminates abnormally**. Command:
+   - **Schedule:** daily, at a quiet time *before* the Hyper Backup task and away from the top of the hour (e.g. 01:30).
+   - **Task Settings:** tick **Send run details by email**, enter your address in **Email**, and tick **Send run details only when the script terminates abnormally**. Mail is sent through **Control Panel → Notification → Email**, which must be set up; its **Send a test email** checks it. Command (no redirect needed: the script logs to `automation/backup.log` itself):
      ```bash
      bash /volume1/docker/flare-eln/automation/scheduled_backup.sh
      ```
-4. Once a few nightly bundles have passed, delete the old `labdb_*.sql.gz` dumps from `backups/` by hand. Retention never deletes them.
-5. In **Hyper Backup**, check that the backup task includes `docker/flare-eln/backups` (and `automation` for the logs) and runs after the FLARE task. Enable client-side encryption if the destination is off site.
+   Run the task once by hand. `automation/backup.log` should end with `PASS` and "Scheduled backup finished", with no `automation/BACKUP_FAILED`.
+6. Once a few nightly bundles have passed, delete the old `labdb_*.sql.gz` dumps and `backup-task.log` from `backups/` by hand. Retention never deletes them.
+7. In **Hyper Backup**, check that the backup task includes `docker/flare-eln/backups` (and `automation` for the logs) and runs after the FLARE task. Enable client-side encryption if the destination is off site.
 
 ## Other hosts
 
@@ -116,7 +124,47 @@ or with a systemd service plus a timer (`OnCalendar=*-*-* 01:30`). Copy `BACKUP_
   - `WARN`: the bundle restores, but some counts differ slightly, usually because someone was working during the backup.
   - `FAIL`: the run fails, writes `automation/BACKUP_FAILED` and DSM emails you.
 - **Now and then:** read `automation/backup.log` and check that `backups/` holds recent bundles.
-- **Once a year (restore drill):** restore a bundle on a spare machine or a test install (see [Rebuild on a new server](#rebuild-on-a-new-server)) and open a few records and images. This also checks that the off-site copy can be retrieved.
+- **Once a year (restore drill):** restore a bundle on a [test stack](#practise-on-a-test-stack-synology), a spare machine or a test install (see [Rebuild on a new server](#rebuild-on-a-new-server)) and open a few records and images. Taking the bundle from the off-site copy also checks that it can be retrieved.
+
+## Practise on a test stack (Synology)
+
+A second FLARE stack on the same NAS, fully separate from the live one, for trying a restore or a rollback, and for checking new versions of these scripts before relying on them.
+
+> **The copied `.env` points at the live folders.** Until `LABDB_SYNOLOGY_ROOT` is changed, starting the test stack would open the live database files with a second Postgres, which can corrupt them, and a test restore would overwrite live data and media. Do not start it until the check below passes.
+
+1. Create the test folders (Synology's Docker does not create missing mount folders) and copy the project:
+   ```bash
+   sudo mkdir -p /volume1/docker/flare-eln-test/{backups,automation,postgres-data,media,external-imports}
+   sudo cp -a /volume1/docker/flare-eln/project /volume1/docker/flare-eln-test/project
+   cd /volume1/docker/flare-eln-test/project
+   sudo sed -i -e '/^LABDB_SYNOLOGY_ROOT=/d' -e '/^LABDB_WEB_PORT=/d' .env
+   printf 'LABDB_SYNOLOGY_ROOT=/volume1/docker/flare-eln-test\nLABDB_WEB_PORT=8002\n' | sudo tee -a .env
+   grep -E '^LABDB_(SYNOLOGY_ROOT|WEB_PORT)=' .env
+   ```
+   The `grep` must print exactly `LABDB_SYNOLOGY_ROOT=/volume1/docker/flare-eln-test` and `LABDB_WEB_PORT=8002`; if not, fix `.env` first. Any free port works. If the site is normally reached by a domain name only, also add the NAS name or address to `DJANGO_ALLOWED_HOSTS` in this `.env`, or the test site shows "Bad Request (400)".
+2. Start it. On the NAS `compose.synology.yml` uses the published image, so nothing is built; the database starts empty.
+   ```bash
+   sudo docker-compose -p flare-test --env-file .env -f compose.synology.yml up -d
+   ```
+3. Create `/volume1/docker/flare-eln-test/automation/backup.conf`:
+   ```bash
+   PROJECT_DIR=/volume1/docker/flare-eln-test/project
+   BACKUP_DIR=/volume1/docker/flare-eln-test/backups
+   STATE_DIR=/volume1/docker/flare-eln-test/automation
+   COMPOSE_PROJECT_NAME=flare-test
+   ```
+   Run the scripts from the live `automation/` folder with `FLARE_BACKUP_CONFIG=/volume1/docker/flare-eln-test/automation/backup.conf` in front (shortened to `FLARE_BACKUP_CONFIG=...` below). The separate `STATE_DIR` keeps test locks and markers away from the live updater.
+4. **Restore:** copy a live bundle into the test `backups/`, then run `sudo FLARE_BACKUP_CONFIG=... ./restore_flare.sh flare_<time>`. Open `http://<nas>:8002` and check records and attachments. **Never use `--with-env` here:** it would bring back the live `.env`, which points at the live folders.
+5. **Rollback:** copy a live `backups/pre_*.sql.gz` into the test `backups/`, write its full path into the test `automation/latest-backup`, then run `sudo FLARE_BACKUP_CONFIG=... ./rollback_upgrade.sh --database-only`. The site should show that dump's data. The `FAILED` marker it writes is in the test `automation/` only.
+6. **Waiting for an update** (optional): fake a running update with `sudo mkdir /volume1/docker/flare-eln-test/automation/update.lock` and `echo $$ | sudo tee /volume1/docker/flare-eln-test/automation/update.lock/pid`, then run `sudo FLARE_BACKUP_CONFIG=... UPDATE_WAIT_MINUTES=1 ./backup_flare.sh`. It waits a minute, then fails with "An automatic update was still running after 1 minutes". Remove the fake lock (`rm` its `pid`, `rmdir` the folder).
+7. **Clean up:**
+   ```bash
+   cd /volume1/docker/flare-eln-test/project
+   sudo docker-compose -p flare-test --env-file .env -f compose.synology.yml down
+   sudo rm -rf /volume1/docker/flare-eln-test
+   ```
+
+If the test stack was ever started before `.env` was fixed, run the clean-up at once and check that the live site still works.
 
 ## Restore a backup
 
