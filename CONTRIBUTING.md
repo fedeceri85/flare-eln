@@ -70,7 +70,7 @@ The script only runs on a database whose name contains "demo". Sign in as `maya`
 
 ## Checks
 
-GitHub Actions runs these on every push and pull request. Please run them before you open a pull request:
+GitHub Actions runs these on every pull request and every push to a branch other than `main`. Please run them before you open a pull request:
 
 ```bash
 python manage.py test                                    # Django tests (needs a PostgreSQL user that can create databases)

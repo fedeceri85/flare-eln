@@ -1,7 +1,11 @@
 name: Tests
 
 on:
+  # Every branch except main: main only fast-forwards to a dev_branch commit that
+  # was already tested here. A branch filter also skips tag pushes; releases are
+  # tested by the publish workflow, which calls this one before building.
   push:
+    branches-ignore: [main]
   pull_request:
   workflow_dispatch:
   # The release workflow calls this before it publishes an image.
