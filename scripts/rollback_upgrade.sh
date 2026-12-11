@@ -29,6 +29,7 @@
 set -euo pipefail
 umask 077
 . "$(cd "$(dirname "$0")" && pwd)/flare_backup_common.sh"
+run_locked "$0" "$@"
 
 DUMP=""
 IMAGE=""

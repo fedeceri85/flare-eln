@@ -48,12 +48,13 @@ Set these in the environment or in `backup.conf` next to the scripts. A differen
 | `COMPOSE_FILE` | `compose.synology.yml` | Compose filename in `PROJECT_DIR` |
 | `ENV_FILE` | `$PROJECT_DIR/.env` | Configuration to back up |
 | `BACKUP_DIR` | `/volume1/docker/flare-eln/backups` | Where bundles go |
-| `STATE_DIR` | `/volume1/docker/flare-eln/automation` | `backup.log`, `BACKUP_FAILED`, lock |
+| `STATE_DIR` | `/volume1/docker/flare-eln/automation` | `backup.log`, `BACKUP_FAILED` and `backup.lock`. Must be the updater's `STATE_DIR`, so the two see each other's locks (see [Backups and automatic updates](#backups-and-automatic-updates)). |
 | `COMPOSE_PROJECT_NAME` | folder name | The Compose project name. On Synology this is the Container Manager project name, the same one the updater uses. |
 | `MIN_FREE_MB` | `1024` | Free space required before backing up |
 | `KEEP_RECENT_HOURS` | `48` | Every bundle younger than this is kept |
 | `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MONTHLY` | `7` / `4` / `12` | Newest bundle kept for each of the last N days / ISO weeks / months |
 | `KEEP_PRE_UPDATE` | `5` | Newest updater dumps (`pre_*.sql.gz`) kept |
+| `UPDATE_WAIT_MINUTES` | `60` | How long a backup, restore or rollback waits for a running automatic update before giving up |
 
 Retention only deletes `flare_*` bundles and `pre_*.sql.gz` updater dumps inside `BACKUP_DIR`. Other files, including older `labdb_*.sql.gz` manual dumps, are never touched. The newest bundle is never deleted.
 
@@ -63,9 +64,18 @@ Example `backup.conf`:
 COMPOSE_PROJECT_NAME=flare-eln
 ```
 
+## Backups and automatic updates
+
+The hourly [automatic updater](automatic-synology-updates.md) stops the site and migrates the database, so it must never run at the same time as a backup, restore or rollback. They keep out of each other's way with two lock folders in `automation/`:
+
+- `backup_flare.sh`, `scheduled_backup.sh`, `restore_flare.sh` and `rollback_upgrade.sh` hold `backup.lock` while they run. If the updater holds `update.lock`, they wait for it to finish, for up to `UPDATE_WAIT_MINUTES`, then give up with an error (a nightly run then writes `BACKUP_FAILED`).
+- The updater skips its run while `backup.lock` is held and logs "skipping this run" in `update.log`. The next hourly run tries again.
+
+Both sides need the current scripts: copy the new `auto_update_synology_release.sh` together with the backup scripts. A lock whose process has stopped (after a power cut, say) is ignored or taken over, so it never blocks later runs.
+
 ## Set up nightly backups (Synology)
 
-1. Copy the six scripts to `/volume1/docker/flare-eln/automation/` and protect them. Over SSH:
+1. Copy the six scripts to `/volume1/docker/flare-eln/automation/`, and replace `auto_update_synology_release.sh` there with the current version (see [Backups and automatic updates](#backups-and-automatic-updates)). Protect the scripts over SSH:
    ```bash
    cd /volume1/docker/flare-eln/automation
    sudo chown root:root backup_flare.sh verify_flare_backup.sh restore_flare.sh rollback_upgrade.sh scheduled_backup.sh flare_backup_common.sh
@@ -79,14 +89,15 @@ COMPOSE_PROJECT_NAME=flare-eln
    sudo /volume1/docker/flare-eln/automation/verify_flare_backup.sh --latest
    ```
    The check should end with `PASS`. Make sure `media.tar.gz` is roughly the size of the `media/` folder.
-3. In DSM, open **Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script**:
+3. In DSM, open **Control Panel → Task Scheduler**. If a task already runs the old database-only `backup_synology_db.sh`, edit that task and change its command as below; otherwise choose **Create → Scheduled Task → User-defined script**:
    - **General:** name it *FLARE-ELN backup*; user **root**.
    - **Schedule:** daily, at a quiet time *before* the Hyper Backup task (e.g. 01:30).
    - **Task Settings:** tick **Send run details by email** and **Send run details only when the script terminates abnormally**. Command:
      ```bash
      bash /volume1/docker/flare-eln/automation/scheduled_backup.sh
      ```
-4. In **Hyper Backup**, check that the backup task includes `docker/flare-eln/backups` (and `automation` for the logs) and runs after the FLARE task. Enable client-side encryption if the destination is off site.
+4. Once a few nightly bundles have passed, delete the old `labdb_*.sql.gz` dumps from `backups/` by hand. Retention never deletes them.
+5. In **Hyper Backup**, check that the backup task includes `docker/flare-eln/backups` (and `automation` for the logs) and runs after the FLARE task. Enable client-side encryption if the destination is off site.
 
 ## Other hosts
 
@@ -182,7 +193,9 @@ Media is not changed by upgrades, so it needs no rollback. Never start an older 
 ## Troubleshooting
 
 - **`BACKUP_FAILED` exists:** read the end of `automation/backup.log`. The next successful run removes the marker; backups are not blocked.
-- **`backup.lock exists`:** another run is in progress, or one was interrupted (e.g. by a power cut). If no backup is running, remove the empty `automation/backup.lock` folder.
+- **`Another backup, restore or rollback is running`:** one is still in progress; wait for it. A lock left by a run that stopped (e.g. a power cut) is taken over automatically. If the message persists and no backup is running, remove the `automation/backup.lock` folder.
+- **`An automatic update was still running after N minutes`:** read the end of `automation/update.log`. Raise `UPDATE_WAIT_MINUTES` if updates are just slow.
+- **`update.log` says "skipping this run":** a backup, restore or rollback was running; the updater tries again at its next run. Nothing to do.
 - **`No db/web container found`:** set `COMPOSE_PROJECT_NAME` (Synology: the Container Manager project name) and check `PROJECT_DIR` and `COMPOSE_FILE`.
 - **`Less than N MB free`:** free space, or lower the retention settings.
 - **Verify says `WARN`:** the bundle restores, but some row counts changed while the backup ran. If it happens every night, move the task to a quieter time.

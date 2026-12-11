@@ -5,6 +5,7 @@
 #   2. fully verifies the new bundle (verify_flare_backup.sh --latest);
 #   3. appends everything to STATE_DIR/backup.log.
 #
+# If an automatic update is running it waits for it first (UPDATE_WAIT_MINUTES).
 # On failure it writes STATE_DIR/BACKUP_FAILED (with the time and reason) and exits
 # non-zero, so the scheduler can email you. The next successful run removes the
 # marker; unlike the updater, a failed backup does not block later backups.
@@ -24,16 +25,12 @@ if [ "${FLARE_BACKUP_LOGGING:-0}" != 1 ]; then
   exit "$result"
 fi
 
-LOCK="$STATE_DIR/backup.lock"
-if ! mkdir "$LOCK" 2>/dev/null; then
-  echo "ERROR: $LOCK exists; another backup may be running. Remove it only if no backup is running." >&2
-  exit 1
-fi
+take_backup_lock
 STAGE="starting"
 finish() {
   local result=$?
   trap - EXIT
-  rmdir "$LOCK" 2>/dev/null || true
+  release_backup_lock
   if [ "$result" -ne 0 ]; then
     printf '%s backup failed while %s; see %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$STAGE" "$LOG_FILE" > "$MARKER"
     log "FAILED while $STAGE. Marker written: $MARKER"
@@ -45,6 +42,8 @@ finish() {
 trap finish EXIT
 
 log "=== Scheduled backup ==="
+STAGE="waiting for an automatic update to finish"
+wait_for_update
 STAGE="making the backup"
 "$SCRIPT_DIR/backup_flare.sh" --prune
 STAGE="verifying the backup"

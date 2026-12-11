@@ -138,6 +138,20 @@ if [ -f "$STATE_DIR/FAILED" ]; then
   echo "ERROR: previous deployment failed. Read $STATE_DIR/update.log and the recovery guide."
   exit 1
 fi
+# The backup scripts (backup_flare.sh, scheduled_backup.sh, restore_flare.sh,
+# rollback_upgrade.sh) hold backup.lock here, a folder with their PID. Never stop
+# or migrate the site under them: skip this run, the next scheduled one retries.
+# They in turn wait while update.lock is held, so the two never overlap.
+BACKUP_LOCK="$STATE_DIR/backup.lock"
+[ ! -L "$BACKUP_LOCK" ] || fail "Refusing symbolic link: $BACKUP_LOCK"
+if [ -d "$BACKUP_LOCK" ]; then
+  BACKUP_PID="$(cat "$BACKUP_LOCK/pid" 2>/dev/null || true)"
+  if ! [[ "$BACKUP_PID" =~ ^[0-9]+$ ]] || kill -0 "$BACKUP_PID" 2>/dev/null; then
+    echo "A backup, restore or rollback is running ($BACKUP_LOCK); skipping this run. The next scheduled run will check again."
+    exit 0
+  fi
+  echo "Ignoring $BACKUP_LOCK: the backup that left it is no longer running."
+fi
 
 cd "$PROJECT_DIR"
 if [ ! -f .env ] || [ ! -f "$COMPOSE_FILE" ]; then

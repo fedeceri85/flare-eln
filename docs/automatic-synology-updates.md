@@ -160,8 +160,9 @@ Recording image uploads use the persistent `media` folder, mounted at `/media`
 in the web container. For an existing installation, create this host folder and
 add the media mount from the supplied Compose file before enabling image uploads;
 an image-only application update does not add new mounts to an installed Compose
-configuration. Application backup scripts remain database-only and do not copy
-image files. Use your existing NAS backup arrangements for media if required.
+configuration. The updater's own pre-update backup is database-only; the nightly
+backups in [backup and recovery](backup-and-recovery.md) also copy media and
+`.env`.
 
 If your directory or YAML filename differs, substitute the real values in all
 commands and in the scheduled task. If multiple Compose files are listed or you
@@ -408,6 +409,7 @@ run the task again. That preflight error does not stop or change the website.
 
 | Failure | What happens |
 | --- | --- |
+| A backup, restore or rollback is running | Run skipped before any change; next check retries |
 | GitHub API/image download fails | Website keeps running; next check retries |
 | Downloaded image fails its initial Django check | Website keeps running; next check retries |
 | Backup fails before migrations | Original web container is restarted; a `FAILED` marker blocks further deployments |
@@ -450,13 +452,18 @@ Run the task manually, verify the public website, then re-enable its schedule.
 If you have an old Git-updater `FAILED` marker, review that failure before
 removing it; replacing the updater does not resolve an earlier failed migration.
 
+The updater skips its run, logging "skipping this run", while a backup, restore
+or rollback holds `automation/backup.lock`; those in turn wait while an update
+runs (see [backup and recovery](backup-and-recovery.md#backups-and-automatic-updates)).
+Keep `STATE_DIR` the same for both.
+
 The `update.lock` directory prevents concurrent runs. A power failure can leave
 it behind. Disable the task, confirm no updater is running in DSM's process view
 (the PID is in `update.lock/pid`), then remove that PID file and empty directory.
 Never remove an active lock.
 
-Backups, downloaded images, and `update.log` accumulate. This script does not
-delete backups or prune Docker images. The nightly backup task in
+Backups and `update.log` accumulate. This script does not delete backups; it
+removes only old FLARE images (see above). The nightly backup task in
 [backup and recovery](backup-and-recovery.md) keeps the newest five
 `pre_*.sql.gz` updater dumps and removes older ones; that guide also covers
 rolling back a failed upgrade.

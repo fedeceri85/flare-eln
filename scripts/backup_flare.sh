@@ -31,6 +31,7 @@ case "${1:-}" in
   --prune-only) MODE=prune ;;
   *) fail "Usage: $0 [--prune | --prune-only]" ;;
 esac
+run_locked "$0" "$@"
 
 mkdir -p "$BACKUP_DIR"
 BACKUP_DIR="$(cd "$BACKUP_DIR" && pwd)"

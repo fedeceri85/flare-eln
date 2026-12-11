@@ -26,6 +26,7 @@
 set -euo pipefail
 umask 077
 . "$(cd "$(dirname "$0")" && pwd)/flare_backup_common.sh"
+run_locked "$0" "$@"
 
 WITH_ENV=0
 SAFETY_BACKUP=1
