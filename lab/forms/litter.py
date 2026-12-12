@@ -110,7 +110,7 @@ class LitterCreateForm(MouseStructuredGeneticsMixin, forms.Form):
     severity = forms.ChoiceField(
         required=False,
         choices=[("", "---------"), *MAX_SEVERITY_CHOICES],
-        label="Max severity",
+        label="Max severity experienced",
     )
     notes = forms.CharField(
         required=False,

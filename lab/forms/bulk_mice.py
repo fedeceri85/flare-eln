@@ -80,12 +80,12 @@ class BulkMouseUpdateForm(forms.Form):
 
     update_severity = forms.BooleanField(
         required=False,
-        label="Update max severity",
+        label="Update max severity experienced",
     )
     severity = forms.ChoiceField(
         required=False,
         choices=[("", "---------"), *MAX_SEVERITY_CHOICES],
-        label="Max severity",
+        label="Max severity experienced",
     )
 
     update_protocol = forms.BooleanField(

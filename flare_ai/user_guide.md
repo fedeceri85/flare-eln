@@ -163,7 +163,8 @@ lab/templates/lab/components/mouse_ids_editor.html.
 4. In **Animal details**, fill shared origin, animal status and protocol values.
    **Protocol** is required even when no regulated procedures are planned.
    Choose the configured appropriate protocol. **Protocol start date** differs
-   from birth date. **Max severity** and **Cull date** describe the animal.
+   from birth date. **Max severity experienced** (the worst severity the animal actually
+   experienced, not the protocol's limit) and **Cull date** describe the animal.
    Expand **Notes (optional)** for shared notes.
 5. Select an existing **Crossing** from suggestions. Fill each animal's Local
    identifier, Sex and per-line genotype. Multiple animals use **Genotype

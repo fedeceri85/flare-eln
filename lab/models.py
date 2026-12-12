@@ -458,10 +458,12 @@ class Mouse(models.Model):
         choices=SEX_CHOICES,
         blank=True,
     )
+    # What the animal experienced, not the protocol's limit (Protocol.max_severity).
     severity = models.CharField(
         max_length=15,
         choices=MAX_SEVERITY_CHOICES,
         blank=True,
+        verbose_name="Max severity experienced",
     )
 
     @property
