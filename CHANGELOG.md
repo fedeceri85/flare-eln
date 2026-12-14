@@ -4,6 +4,8 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Fixed: in Add animals, the **Crossing** field lost focus after a few letters, so you had to click it again to keep typing.
+- The **Name** column of the Experiments table is wider, so long experiment names wrap less.
 - The animal's **Max severity** is now labelled **Max severity experienced** (animal forms, Add animals, bulk edit, animal summary and history), so it is not confused with the protocol's maximum severity, which keeps its name.
 
 ## 0.13.0 (2026-12-11)

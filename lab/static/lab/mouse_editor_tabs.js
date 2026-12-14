@@ -87,6 +87,11 @@ document.addEventListener('DOMContentLoaded', function () {
             markErrors();
         }
     });
+    // Re-inserting an element, even where it already is, blurs the input being
+    // typed in. This runs after every row refresh, so only move on a real change.
+    function moveTo(slot, element) {
+        if (element.parentElement !== slot) slot.appendChild(element);
+    }
     function updateMouseCount(count) {
         const widget = editor.querySelector('[data-litter-individual-editor]');
         const singleSlot = editor.querySelector('[data-single-mouse-slot]');
@@ -96,10 +101,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const tab = tabs.find(tab => tab.dataset.mouseTab === 'individual');
         if (tab) tab.hidden = single;
         editor.querySelectorAll('[data-multiple-mice-only]').forEach(element => { element.hidden = single; });
-        (single ? singleSlot : multipleSlot).appendChild(widget);
+        moveTo(single ? singleSlot : multipleSlot, widget);
         const genetics = editor.querySelector('[data-genetics-editor]');
         const geneticsSlot = editor.querySelector(single ? '[data-single-genetics-slot]' : '[data-multiple-genetics-slot]');
-        if (genetics && geneticsSlot) geneticsSlot.appendChild(genetics);
+        if (genetics && geneticsSlot) moveTo(geneticsSlot, genetics);
         if (single && activeInput.value === 'individual') activate('shared');
         else activate(activeInput.value);
         markErrors();

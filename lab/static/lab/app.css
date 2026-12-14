@@ -1719,6 +1719,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .drilldown-count.is-empty:hover, .drilldown-count.is-empty:focus-visible { color: var(--level); background: var(--level-soft); box-shadow: none; }
 .data-table.procedure-matrix.experiments-table { table-layout: auto; min-width: 950px; }
 .data-table.experiments-table .compact-text-cell { min-width: 140px; max-width: 280px; }
+.data-table.experiments-table .compact-text-cell:first-child { min-width: 260px; max-width: 420px; }
 .data-table.experiments-table .notes-cell { width: auto; min-width: 220px; max-width: 480px; }
 .data-table.experiments-table .date-cell { width: 95px; min-width: 95px; white-space: nowrap; }
 .data-table.experiments-table .action-cell { width: 70px; }

@@ -123,7 +123,7 @@
 {% block scripts %}
     {% include "lab/components/remove_parent_dialog.html" %}
     <script src="{% static 'lab/parentage.js' %}?v=litter-overrides-1"></script>
-    <script src="{% static 'lab/mouse_editor_tabs.js' %}?v=preserve-edit-tab-1"></script>
+    <script src="{% static 'lab/mouse_editor_tabs.js' %}?v=keep-focus-1"></script>
     {{ protocol_procedure_permissions|json_script:"protocol-procedure-permissions" }}
     <script src="{% static 'lab/litter_protocol_permissions.js' %}"></script>
     {% include "lab/components/crossing_selector_assets.html" %}

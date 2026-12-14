@@ -166,6 +166,21 @@ test('one/multiple count moves the same individual widget and preserves draft va
   assert.equal(ui.activeInput.value, 'shared');
 });
 
+test('a refresh with the same count does not re-insert the editors, which would blur the crossing input', () => {
+  const ui = fixture({ dynamic: true, active: 'individual' });
+  let moves = 0;
+  [ui.singleSlot, ui.multipleSlot, ui.singleGeneticsSlot, ui.multipleGeneticsSlot].forEach(slot => {
+    slot.appendChild = node => { moves++; node.parentElement = slot; return node; };
+  });
+  ui.count(3);
+  ui.count(4);
+  assert.equal(moves, 0);
+  ui.count(1);
+  assert.equal(moves, 2);
+  ui.count(1);
+  assert.equal(moves, 2);
+});
+
 test('IDs is the first tab and keyboard navigation skips the hidden individual tab', () => {
   const ui = fixture({ dynamic: true, active: 'ids' });
   ui.count(1);
