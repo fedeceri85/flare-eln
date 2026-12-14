@@ -4,6 +4,8 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+## 0.13.1 (2026-12-14)
+
 - **Needs attention** has a new check, **Alive with a cull date**: animals that have a cull date but are still marked Alive.
 - Fixed: importing recordings from a spreadsheet saved a matched person in a user field as raw text such as `{'user_id': 3, ...}` instead of linking the person. Recordings imported before this fix keep the raw text until they are edited.
 - Fixed: in Add animals, the **Crossing** field lost focus after a few letters, so you had to click it again to keep typing.
