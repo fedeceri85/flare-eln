@@ -130,6 +130,27 @@ class SpreadsheetImportTests(TestCase):
             {"from": "", "to": "Black"},
         )
 
+    def test_user_fields_are_imported_as_linked_people_or_plain_text(self):
+        person = get_user_model().objects.create_user(username="ada", first_name="Ada", last_name="Lovelace")
+        for key, data_type in (("operator", RecordingField.USER_OR_TEXT), ("analyst", RecordingField.USER_FULLNAME_OR_TEXT)):
+            RecordingField.objects.create(
+                recording_type=self.recording_type, key=key, label=key.title(), data_type=data_type,
+            )
+        draft = self.draft(
+            "Date,Mouse ID,Folder,Operator,Analyst\n"
+            "28.04.26,OFFICIAL-1,/a,ada,Ada Lovelace\n"
+            "28.04.26,OFFICIAL-1,/b,Visiting scientist,AL\n"
+        )
+        self.reviewed(draft)
+
+        commit_import(draft.pk, self.user, self.experiment, [])
+
+        by_path = {recording.data_paths[0]: recording.values for recording in Recording.objects.all()}
+        initials = {"user_id": person.pk, "text": "AL", "username": "ada"}
+        full_name = {"user_id": person.pk, "text": "Ada Lovelace", "username": "ada"}
+        self.assertEqual(by_path["/a"], {"operator": initials, "analyst": full_name})
+        self.assertEqual(by_path["/b"], {"operator": "Visiting scientist", "analyst": full_name})
+
     def test_committed_recording_records_import_actor_source_and_animals(self):
         draft = self.draft()
         self.reviewed(draft)

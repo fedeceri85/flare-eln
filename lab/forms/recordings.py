@@ -87,6 +87,9 @@ class UserOrTextField(forms.CharField):
         super().__init__(*args, **kwargs)
 
     def clean(self, value):
+        # The spreadsheet import submits values it already matched to a person.
+        if isinstance(value, dict):
+            value = value.get("username")
         text = super().clean(value)
         if not text:
             return ""
