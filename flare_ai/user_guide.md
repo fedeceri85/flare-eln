@@ -695,7 +695,9 @@ Expanded rows show each animal's own people. Everyone sees every problem. Archiv
 **Temporary ID after P21** (Alive, ID status Temporary, older than 21 days;
 animals with an Unknown ID status predate ID statuses and are not listed); **Not culled after 180 days** (Alive, older than 180 days
 from birth, on a protocol that allows regulated procedures, whether or not the
-animal had one); **Deceased without a cull date**; **Procedures without a
+animal had one); **Deceased without a cull date**; **Alive with a
+cull date** (still marked Alive although a cull date is set: mark them Deceased
+or remove the date); **Procedures without a
 severity** (alive or deceased animals with at least one procedure, cancelled
 procedures excluded, but no severity experienced set).
 

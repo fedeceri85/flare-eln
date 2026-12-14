@@ -57,6 +57,16 @@ class LabChecksTests(AuthenticatedTestCase):
         self.mouse("DEAD-DATED", 40, status="Deceased", cull_date=TODAY)
         self.assertEqual(self.ids("missing-cull-date"), {"DEAD-NO-DATE", "DEAD-NO-DOB"})
 
+    def test_alive_with_cull_date(self):
+        self.mouse("ALIVE-DATED", 40, cull_date=TODAY)
+        self.mouse("ALIVE-DATED-NO-DOB", cull_date=TODAY)
+        self.mouse("ALIVE-NO-DATE", 40)
+        self.mouse("DEAD-DATED", 40, status="Deceased", cull_date=TODAY)
+        self.mouse("ARCHIVED-DATED", 40, cull_date=TODAY, archived_at=timezone.now())
+        self.assertEqual(self.ids("alive-with-cull-date"), {"ALIVE-DATED", "ALIVE-DATED-NO-DOB"})
+        self.assertEqual(count_problem_animals(TODAY), 2)
+        self.assertContains(self.client.get(reverse("lab:lab_checks")), "Alive with a cull date (2)")
+
     def test_procedures_without_severity(self):
         kind = ProcedureType.objects.create(name="Injection")
         for mouse_id, fields in [
