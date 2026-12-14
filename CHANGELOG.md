@@ -4,6 +4,8 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Security: Django is updated from 5.2.18 to 5.2.20, which fixes 9 known vulnerabilities.
+
 ## 0.13.1 (2026-12-14)
 
 - **Needs attention** has a new check, **Alive with a cull date**: animals that have a cull date but are still marked Alive.
