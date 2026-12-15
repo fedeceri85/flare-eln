@@ -4,6 +4,8 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Fixed: saving **Add animals** from its popup left a blank page instead of returning to the table with the new animals' summary, and reloading that page tried to add the same animals again (they had already been saved).
+
 ## 0.13.2 (2026-12-14)
 
 - Security: Django is updated from 5.2.18 to 5.2.20, which fixes 9 known vulnerabilities.

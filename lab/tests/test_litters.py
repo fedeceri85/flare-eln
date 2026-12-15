@@ -220,6 +220,9 @@ class AddLitterTests(AuthenticatedTestCase):
         response = self.client.get(url_with_query_params(self.add_litter_url, embed="1"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+        # Otherwise the form posts to the whole window, which then shows the blank
+        # "saved" page, and reloading it submits the animals again.
+        self.assertContains(response, '<base target="_self">')
 
     def test_add_litter_in_popup_returns_to_page_with_summary_popup(self):
         page = f"{self.protocol_url}?page=2"
