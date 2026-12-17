@@ -12,8 +12,8 @@ authors:
     family-names: Ceriani
     orcid: "https://orcid.org/0000-0002-5366-341X"
     affiliation: University of Sheffield
-version: 0.13.2
-date-released: "2026-12-14"
+version: 0.13.3
+date-released: "2026-12-17"
 license: AGPL-3.0-only
 # Zenodo concept DOI: always resolves to the latest archived release.
 doi: 10.5281/zenodo.25093219
