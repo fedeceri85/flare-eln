@@ -256,6 +256,43 @@ class AnimalRecordingCreationTests(AuthenticatedTestCase):
         self.assertEqual(Procedure.objects.count(), len(self.mice))
         self.assertEqual(set(Mouse.objects.values_list("status", flat=True)), {"Deceased"})
 
+    def test_add_record_works_for_many_animals_with_long_ids(self):
+        # The continuation lists every animal, nested in its return URLs: with
+        # temporary IDs, 14 animals already exceeded Django's 2048-character limit.
+        self.mice = [
+            Mouse.objects.create(mouse_id=f"20261201GCAMP6FXNEUROD1BP12-{number:02d}", protocol=self.protocol)
+            for number in range(30)
+        ]
+        ids = [mouse.pk for mouse in self.mice]
+        summary = reverse("lab:view_selected_mice_all") + "?" + urlencode(
+            [("selected_mouse", pk) for pk in ids] + [("return_url", self.return_url)]
+        )
+        self.return_url = reverse("lab:mice_page") + "?" + urlencode({"summary_popup": summary})
+        page = self.client.get(self.url, {"selected_mouse": ids, "return_url": self.return_url})
+        resume = self.url + "?" + urlencode(
+            [("selected_mouse", pk) for pk in ids] + [("return_url", self.return_url), ("mouse_editor_tab", "services")]
+        )
+        continuation = reverse("lab:add_recording", args=[self.project.pk, self.experiment.pk]) + "?" + urlencode(
+            {"return_url": resume, "mice": ",".join(ids)}
+        )
+        self.assertGreater(len(continuation), 4000)
+        self.assertEqual(page.context["return_url"], self.return_url)
+
+        response = self.client.post(self.url, self.save_payload(save_and_continue_url="http://testserver" + continuation))
+
+        self.assertEqual(response.status_code, 302)
+        destination = urlsplit(response["Location"])
+        self.assertEqual(destination.path, reverse("lab:add_recording", args=[self.project.pk, self.experiment.pk]))
+        self.assertEqual(parse_qs(destination.query)["mice"], [",".join(ids)])
+        self.assertEqual(Procedure.objects.count(), len(ids))
+
+    def test_long_continuation_to_another_site_is_still_rejected(self):
+        response = self.client.post(self.url, self.save_payload(
+            save_and_continue_url="https://example.invalid/steal?" + "x" * 3000,
+        ))
+        self.assertContains(response, "requested recording page is unavailable")
+        self.assertFalse(Procedure.objects.exists())
+
     def test_unsafe_save_continuation_is_rejected_without_saving(self):
         response = self.client.post(self.url, self.save_payload(
             save_and_continue_url="https://example.invalid/steal",

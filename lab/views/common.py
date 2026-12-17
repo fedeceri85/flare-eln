@@ -11,11 +11,10 @@ from django.db.models import F, Prefetch, Q, prefetch_related_objects
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
-
 from ..forms import RecordingForm
 from ..animal_summary import build_animal_summary
 from ..history import build_animal_history_tables
+from ..navigation import is_local_url
 from ..models import (
     CrossingLine,
     Experiment,
@@ -36,11 +35,7 @@ def safe_return_url(request, fallback_url):
         or ""
     )
 
-    if return_url and url_has_allowed_host_and_scheme(
-        return_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
+    if is_local_url(request, return_url):
         return return_url
 
     return fallback_url

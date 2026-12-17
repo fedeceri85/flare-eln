@@ -1,8 +1,9 @@
 """Navigation built from resolved routes and objects already loaded by views."""
+import re
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from django.urls import Resolver404, resolve, reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import MAX_URL_REDIRECT_LENGTH, url_has_allowed_host_and_scheme
 
 
 SECTIONS = (
@@ -75,10 +76,22 @@ def route_name(url):
         return ""
 
 
+def is_local_url(request, url):
+    """Whether ``url`` stays on this site. Django refuses any URL over 2048
+    characters, but return and continue links list every selected animal, often
+    more than once, so 14 animals with temporary IDs already exceed it. Only the
+    part before the query decides where the browser goes, so check that part and
+    allow the whole URL up to Django's redirect limit."""
+    if not url or len(url) > MAX_URL_REDIRECT_LENGTH:
+        return False
+    target = re.split(r"[?#]", url, maxsplit=1)[0] or "/"
+    return url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    )
+
+
 def safe_local_url(request, url):
-    return url if url and url_has_allowed_host_and_scheme(
-        url, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
-    ) else ""
+    return url if is_local_url(request, url) else ""
 
 
 def contextual_url(url, request):

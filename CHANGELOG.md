@@ -4,6 +4,7 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 
 ## Unreleased
 
+- Fixed: in an animal's edit form, **Add record** on the Services tab failed with "The requested recording page is unavailable" when many animals were selected (from about 14 with temporary IDs). The same limit could also send you back to the wrong page after saving. Selections of up to about 60 animals now work.
 - Fixed: saving **Add animals** from its popup left a blank page instead of returning to the table with the new animals' summary, and reloading that page tried to add the same animals again (they had already been saved).
 
 ## 0.13.2 (2026-12-14)

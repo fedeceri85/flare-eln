@@ -18,12 +18,12 @@ from django.db.models import Model, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve, reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
+from ..navigation import is_local_url
 from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
 from ..parentage import apply_parentage, parentage_transaction
 from ..family import parent_group_version
@@ -292,11 +292,7 @@ ANIMAL_EDITOR_CONTINUATION_ROUTES = {"add_experiment", "add_recording"}
 def animal_editor_continuation_url(request):
     """Return a safe recording workflow URL submitted by the animal editor."""
     raw_url = (request.POST.get("save_and_continue_url") or "").strip()
-    if not raw_url or not url_has_allowed_host_and_scheme(
-        raw_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
+    if not is_local_url(request, raw_url):
         return None
     parts = urlsplit(raw_url)
     try:
