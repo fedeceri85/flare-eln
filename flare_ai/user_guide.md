@@ -517,6 +517,10 @@ links. Its **Add recording** row lets you choose Recording type → Project →
 Experiment, then **Add record** to open a compatible form with those animals.
 Only available compatible destinations appear. Save new animals first. Existing
 records in that tab offer **See in Experiment** to open their originating list.
+**Add record** works for about 60 selected animals with long temporary IDs, or
+about 110 with short IDs. With more, FLARE-ELN refuses before saving anything:
+select fewer animals, or open the experiment, click **Add one recording** and
+choose the animals there.
 
 Sources: lab/forms/recordings.py; lab/models.py (Recording.can_be_modified_by);
 lab/templates/lab/recordings_page.html; lab/templates/lab/components/recording_form_fields.html;

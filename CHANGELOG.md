@@ -5,7 +5,7 @@ Changes by release, newest first. Entries under **Unreleased** are on `dev_branc
 ## Unreleased
 
 - Fixed: changing an animal's birth date could be refused with "This local identifier is already used by another animal with the same birth date, breeding pair, crossing and Local ID type", even though the two were different animals with different IDs. The check is now limited to animals with a temporary ID and a breeding pair, which is when those details really identify one litter. It no longer applies to animals whose ID status is Unknown (added before FLARE recorded it) or that have no breeding pair. This release includes a database migration that relaxes the matching rule.
-- Fixed: in an animal's edit form, **Add record** on the Services tab failed with "The requested recording page is unavailable" when many animals were selected (from about 14 with temporary IDs). The same limit could also send you back to the wrong page after saving. Selections of up to about 60 animals now work.
+- Fixed: in an animal's edit form, **Add record** on the Services tab failed with "The requested recording page is unavailable" when many animals were selected (from about 14 with temporary IDs). The same limit could also send you back to the wrong page after saving. It now works for about 60 animals with long temporary IDs, or about 110 with short IDs. For larger selections, FLARE says so before saving anything and suggests selecting fewer animals or using **Add one recording** on the experiment page.
 - Fixed: saving **Add animals** from its popup left a blank page instead of returning to the table with the new animals' summary, and reloading that page tried to add the same animals again (they had already been saved).
 
 ## 0.13.2 (2026-12-14)

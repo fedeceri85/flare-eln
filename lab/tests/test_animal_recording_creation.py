@@ -286,6 +286,38 @@ class AnimalRecordingCreationTests(AuthenticatedTestCase):
         self.assertEqual(parse_qs(destination.query)["mice"], [",".join(ids)])
         self.assertEqual(Procedure.objects.count(), len(ids))
 
+    def use_many_animals(self, count=120):
+        self.mice = [
+            Mouse.objects.create(mouse_id=f"20261201GCAMP6FXNEUROD1BP12-{number:03d}", protocol=self.protocol)
+            for number in range(count)
+        ]
+
+    def test_too_many_animals_for_add_record_are_refused_before_saving(self):
+        self.use_many_animals()
+        ids = [mouse.pk for mouse in self.mice]
+        continuation = reverse("lab:add_recording", args=[self.project.pk, self.experiment.pk]) + "?" + urlencode(
+            {"return_url": self.url, "mice": ",".join(ids)}
+        )
+        response = self.client.post(self.url, self.save_payload(
+            save_and_continue_url="http://testserver" + continuation, update_status="on", status="Deceased",
+        ))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Too many animals are selected to add a recording from here")
+        self.assertContains(response, "No changes were saved.")
+        self.assertFalse(Procedure.objects.exists())
+        self.assertEqual(set(Mouse.objects.values_list("status", flat=True)), {"Alive"})
+
+    def test_too_many_animals_for_a_new_recording_destination_are_refused(self):
+        self.use_many_animals()
+        response = self.client.post(self.url, self.save_payload(**self.selection_data(), update_status="on", status="Deceased"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "or open the experiment, click Add one recording")
+        self.assertFalse(Procedure.objects.exists())
+
+        response = self.client.post(self.url, self.selection_data(), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Too many animals are selected to add a recording from here")
+
     def test_long_continuation_to_another_site_is_still_rejected(self):
         response = self.client.post(self.url, self.save_payload(
             save_and_continue_url="https://example.invalid/steal?" + "x" * 3000,

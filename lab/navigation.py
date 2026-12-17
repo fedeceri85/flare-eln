@@ -76,6 +76,12 @@ def route_name(url):
         return ""
 
 
+# Longest link FLARE builds on purpose. The image lets gunicorn accept request
+# lines up to 8190 bytes (Dockerfile); keep a margin for the method, the protocol
+# and animal IDs that change while saving.
+MAX_LINK_LENGTH = 8000
+
+
 def is_local_url(request, url):
     """Whether ``url`` stays on this site. Django refuses any URL over 2048
     characters, but return and continue links list every selected animal, often

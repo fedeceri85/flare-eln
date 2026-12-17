@@ -23,7 +23,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
 
-from ..navigation import is_local_url
+from ..navigation import MAX_LINK_LENGTH, is_local_url
 from ..access import can_modify_mouse, can_use_services, can_work_on_protocol, workable_protocols
 from ..parentage import apply_parentage, parentage_transaction
 from ..family import parent_group_version
@@ -287,6 +287,12 @@ POSSIBLE_DUPLICATE_SIGNATURE_FIELD = "possible_duplicate_signature"
 
 
 ANIMAL_EDITOR_CONTINUATION_ROUTES = {"add_experiment", "add_recording"}
+
+
+TOO_MANY_ANIMALS_FOR_RECORDING_LINK = (
+    "Too many animals are selected to add a recording from here. Select fewer animals, "
+    "or open the experiment, click Add one recording and choose the animals there."
+)
 
 
 def animal_editor_continuation_url(request):
@@ -824,13 +830,23 @@ def _edit_selected_mice(request, selected_protocol=None):
         else False
     )
     saving_before_recording = selecting_recording and "apply_bulk_edit" in request.POST
-    if selecting_recording and recording_destination_valid and not saving_before_recording:
+
+    def recording_link(continuation_url=None):
+        """The recording page the animals are sent to, before any rename."""
+        if continuation_url:
+            return refresh_animal_editor_continuation(continuation_url, recording_return_url, mouse_ids)
         experiment = recording_destination_form.cleaned_data["experiment"]
-        return redirect(url_with_query_params(
+        return url_with_query_params(
             add_recording_url(experiment.project, experiment),
             return_url=recording_return_url,
-            mice=recording_mice_query_value([mouse.pk for mouse in selected_mice]),
-        ))
+            mice=recording_mice_query_value(mouse_ids),
+        )
+
+    if selecting_recording and recording_destination_valid and not saving_before_recording:
+        destination = recording_link()
+        if len(destination) <= MAX_LINK_LENGTH:
+            return redirect(destination)
+        messages.error(request, TOO_MANY_ANIMALS_FOR_RECORDING_LINK)
 
     if request.method == "POST" and "preview_generated_ids" in request.POST:
         # Build temporary IDs from the unsaved form values; nothing is written.
@@ -863,6 +879,11 @@ def _edit_selected_mice(request, selected_protocol=None):
                 form.add_error(None, "The requested recording page is unavailable. No changes were saved.")
                 form_valid = False
             if selecting_recording and not recording_destination_valid:
+                form_valid = False
+            # Every selected animal travels in the recording page's address; past
+            # the server's limit it would fail after saving, so refuse first.
+            if form_valid and (selecting_recording or continuation_url) and len(recording_link(continuation_url)) > MAX_LINK_LENGTH:
+                form.add_error(None, TOO_MANY_ANIMALS_FOR_RECORDING_LINK + " No changes were saved.")
                 form_valid = False
 
         if "preview_individual_mice" not in request.POST and form_valid:
