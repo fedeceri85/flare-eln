@@ -508,7 +508,10 @@ class Mouse(models.Model):
                     "tattoo",
                     "marking_type",
                 ],
-                condition=~models.Q(tattoo="") & models.Q(id_status__in=["temporary", "unknown"]),
+                # Only a temporary ID is built from these details, so only there do
+                # they identify one litter and a repeated mark means a duplicate entry.
+                # Without a breeding pair, litters born the same day are not told apart.
+                condition=~models.Q(tattoo="") & ~models.Q(breeding_pair="") & models.Q(id_status="temporary"),
                 name="unique_mouse_birth_pair_crossing_marking",
             ),
         ]

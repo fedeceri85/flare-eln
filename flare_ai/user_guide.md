@@ -114,6 +114,13 @@ other marking types. A marking such as `3` can recur in different litters; it
 is not globally unique. Use birth date, breeding pair and crossing to distinguish
 them. Matching local markings do not prove two references mean the same animal.
 
+Within one litter, animals with a **temporary ID** cannot share a local identifier
+of the same type: FLARE-ELN refuses two such animals with the same birth date,
+breeding pair, crossing, Local ID type and Local identifier, because they look like
+the same animal entered twice. Animals with an assigned or unknown ID, and animals
+without a breeding pair, are not checked, because their details do not identify a
+single litter.
+
 Example: Animal ID `LAB-00123`, Local ID type **Ear clip**, Local identifier `3`.
 Use the unique Animal ID when linking that animal to a recording. When importing
 local markings, explicitly confirm the actual animal match.

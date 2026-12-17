@@ -67,6 +67,7 @@ class BulkIndividualMouseTests(TestCase):
             mouse.marking_type = "tattoo"
             mouse.date_of_birth = date(2026, 10, 1)
             mouse.breeding_pair = "BP-ID"
+            mouse.id_status = Mouse.ID_TEMPORARY
             mouse.save()
 
     def test_individual_local_identifiers_render_and_accept_numbers_or_strings(self):
@@ -104,12 +105,26 @@ class BulkIndividualMouseTests(TestCase):
     def test_local_identifier_conflict_with_unselected_mouse_is_rejected(self):
         self.set_local_identifiers()
         Mouse.objects.create(mouse_id="Unselected", protocol=self.protocol, tattoo="outside", marking_type="tattoo",
-                             date_of_birth=date(2026, 10, 1), breeding_pair="BP-ID", crossing_definition=self.crossing)
+                             date_of_birth=date(2026, 10, 1), breeding_pair="BP-ID", crossing_definition=self.crossing,
+                             id_status=Mouse.ID_TEMPORARY)
         data = self.row_data()
         data[self.name(0, "local_identifier")] = "outside"
         form = BulkMouseUpdateForm(data, selected_mice=self.mice)
         self.assertFalse(form.is_valid())
         self.assertIn(self.name(0, "local_identifier"), form.errors)
+
+    def test_animals_with_real_ids_can_share_a_mark_with_a_litter_born_the_same_day(self):
+        # Older animals have an Unknown ID status and often no breeding pair: two
+        # litters of the same crossing, both with an "LE", are different animals.
+        for mouse, dob in zip(self.mice, (date(2026, 9, 4), date(2026, 9, 19))):
+            mouse.tattoo, mouse.marking_type, mouse.breeding_pair = "LE", "other", ""
+            mouse.date_of_birth, mouse.crossing_definition = dob, self.crossing
+            mouse.save()
+        data = self.row_data()
+        data[self.name(1, "override_date_of_birth_enabled")] = "on"
+        data[self.name(1, "override_date_of_birth")] = "2026-09-04"
+        self.apply(data)
+        self.assertEqual([mouse.date_of_birth for mouse in self.mice], [date(2026, 9, 4)] * 2)
 
     def test_identifiers_can_be_swapped_atomically(self):
         self.set_local_identifiers()

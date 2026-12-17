@@ -270,10 +270,18 @@ class MouseDuplicateWarningTests(TestCase):
         self.assertEqual(mouse.id_status, Mouse.ID_UNKNOWN)
         self.assertNotIn("id_status", MouseEditForm(instance=mouse).fields)
 
-    def test_unresolved_records_still_reject_identical_nonblank_local_identifiers(self):
+    def test_temporary_ids_reject_identical_local_identifiers_in_one_litter(self):
         self.candidate(tattoo="07", marking_type="tattoo", breeding_pair="Pair 1")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            self.candidate("OTHER-UNKNOWN", id_status=Mouse.ID_UNKNOWN, tattoo="07", marking_type="tattoo", breeding_pair="Pair 1")
+            self.candidate("OTHER-TEMPORARY", tattoo="07", marking_type="tattoo", breeding_pair="Pair 1")
+
+    def test_identical_local_identifiers_allowed_without_a_temporary_id_or_breeding_pair(self):
+        # Only a temporary ID with a breeding pair identifies one litter.
+        self.candidate(tattoo="07", marking_type="tattoo", breeding_pair="Pair 1", id_status=Mouse.ID_UNKNOWN)
+        self.candidate("SECOND-UNKNOWN", tattoo="07", marking_type="tattoo", breeding_pair="Pair 1", id_status=Mouse.ID_UNKNOWN)
+        self.candidate("NO-PAIR-1", tattoo="08", marking_type="tattoo")
+        self.candidate("NO-PAIR-2", tattoo="08", marking_type="tattoo")
+        self.assertEqual(Mouse.objects.filter(tattoo__in=["07", "08"]).count(), 4)
 
     def test_assigned_litter_can_share_details_with_other_assigned_ids(self):
         self.candidate(id_status=Mouse.ID_ASSIGNED, tattoo="07", marking_type="tattoo", breeding_pair="Pair 1")

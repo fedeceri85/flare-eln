@@ -568,25 +568,25 @@ class BulkMouseUpdateForm(forms.Form):
 
     def validate_local_identifiers(self, cleaned_data):
         # Match the existing database rule against the final state of the batch.
-        # Assigned mice and blank identifiers are excluded by that rule.
+        # It only covers temporary IDs with a breeding pair and a local identifier.
         # Animals getting a self-created ID become temporary, so they join the rule.
         candidates = []
         generated = cleaned_data.get("mouse_id_generated", {})
         for mouse, stem, _, _, _ in self.individual_row_details:
             if mouse.pk not in generated and (
                 mouse.pk in cleaned_data.get("mouse_id_renames", {})
-                or mouse.id_status not in {Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN}
+                or mouse.id_status != Mouse.ID_TEMPORARY
             ):
                 continue
             values = self.final_identity_values(mouse, cleaned_data)
             identifier, dob = values["tattoo"], values["date_of_birth"]
             crossing_id = getattr(values["crossing"], "pk", None)
-            if identifier and dob is not None and crossing_id is not None:
+            if identifier and values["breeding_pair"] and dob is not None and crossing_id is not None:
                 candidates.append((stem, (dob, values["breeding_pair"], crossing_id, identifier, values["marking_type"])))
         if not candidates:
             return
         outside_keys = set(Mouse.all_objects.exclude(pk__in=[mouse.pk for mouse in self.selected_mice]).filter(
-            id_status__in=[Mouse.ID_TEMPORARY, Mouse.ID_UNKNOWN],
+            id_status=Mouse.ID_TEMPORARY,
             tattoo__in={key[3] for _, key in candidates},
         ).values_list("date_of_birth", "breeding_pair", "crossing_definition_id", "tattoo", "marking_type"))
         seen = set()

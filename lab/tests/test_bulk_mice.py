@@ -293,6 +293,7 @@ class EditSelectedMiceTests(AuthenticatedTestCase):
             mouse.date_of_birth = dob
             mouse.tattoo = "LE"
             mouse.breeding_pair = "Pair"
+            mouse.id_status = Mouse.ID_TEMPORARY
             mouse.save()
         response = self.post_detail_overrides({"date_of_birth": "2026-01-02"})
         self.assertEqual(response.status_code, 200)
